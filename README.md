@@ -12,6 +12,16 @@ A lightweight, secure internal administration web application designed to simpli
 
 ## Quick Start (Local Development)
 
+### Automated Persistent Local Services (Recommended on Fedora Linux)
+```bash
+./scripts/setup-local.sh    # Install deps, run migrations, seed synthetic data, build frontend
+./scripts/start-local.sh    # Start persistent systemd --user services (vmch-backend & vmch-frontend)
+./scripts/check-local.sh    # Verify unit status, health endpoints, and localhost:3000 / 127.0.0.1:3000
+./scripts/stop-local.sh     # Stop both local services cleanly
+```
+
+### Manual Startup (Alternative)
+
 ### 1. Backend
 ```bash
 cd backend

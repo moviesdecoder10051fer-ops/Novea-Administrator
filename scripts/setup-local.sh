@@ -26,6 +26,11 @@ else
   echo "    frontend/node_modules already present (pass --install to re-install)."
 fi
 
+if [ ! -d "frontend/.next" ] || [ "${1:-}" = "--install" ]; then
+  echo "==> Building frontend production bundle..."
+  (cd frontend && npm run build)
+fi
+
 if [ ! -f ".env" ] && [ -f ".env.example" ]; then
   echo "==> Creating .env from .env.example..."
   cp .env.example .env
