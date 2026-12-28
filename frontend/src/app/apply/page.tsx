@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { CheckCircle2, FileText, Plus, Search, ShieldCheck, Trash2, Upload } from "lucide-react";
+import { NoveaBrand } from "@/components/ui/NoveaBrand";
 
 interface PublicMeta {
   public_apply_enabled: boolean;
@@ -210,14 +211,17 @@ export default function PublicApplyPage() {
             <Image src="/vmch-logo.svg" alt="VMCH Logo" width={44} height={44} unoptimized className="h-11 w-11" />
             <div>
               <h1 className="text-sm sm:text-base font-bold text-[#153e75]">
-                Vinayaka Missions Medical College and Hospital - Karaikal
+                VMCH
               </h1>
-              <p className="text-xs text-slate-600">Online Faculty &amp; Staff Recruitment Portal</p>
+              <p className="text-xs text-slate-600">Internal Administration &amp; Automation System &bull; Recruitment Portal</p>
             </div>
           </div>
-          <Link href="/login" className="text-xs font-semibold text-[#153e75] hover:underline">
-            Staff Login
-          </Link>
+          <div className="flex items-center gap-4">
+            <NoveaBrand className="hidden sm:inline-flex" align="right" />
+            <Link href="/login" className="text-xs font-semibold text-[#153e75] hover:underline">
+              Staff Login
+            </Link>
+          </div>
         </div>
       </header>
 

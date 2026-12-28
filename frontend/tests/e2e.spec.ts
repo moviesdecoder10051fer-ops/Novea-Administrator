@@ -23,7 +23,7 @@ test.describe("VMCH Phase 1 End-to-End Browser Verification", () => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto("/login");
     await expect(
-      page.getByRole("heading", { name: "Vinayaka Missions Medical College and Hospital - Karaikal" })
+      page.getByRole("heading", { name: "VMCH" })
     ).toBeVisible();
     await expect(page.getByRole("heading", { name: "Administration Login" })).toBeVisible();
     await page.waitForTimeout(350);

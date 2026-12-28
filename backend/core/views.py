@@ -19,6 +19,7 @@ from accounts.permissions import IsAdministrator, ReadOnlyOrAdmin
 from employees.models import Employee
 from students.models import PGStudent
 from .audit import log_audit
+from .master_views import MasterAuditMixin
 from .models import (
     AcademicYear,
     AuditLog,
@@ -45,50 +46,64 @@ from .serializers import (
 )
 
 
-class DepartmentViewSet(viewsets.ModelViewSet):
-    queryset = Department.objects.all()
+class DepartmentViewSet(MasterAuditMixin, viewsets.ModelViewSet):
+    queryset = Department.objects.select_related("created_by", "updated_by").all()
     serializer_class = DepartmentSerializer
-    permission_classes = [ReadOnlyOrAdmin]
-    pagination_class = None
+    master_resource_type = "Department"
 
     def get_queryset(self):
         qs = super().get_queryset()
         if self.request.query_params.get("active_only") == "true":
             qs = qs.filter(is_active=True)
+        search = (self.request.query_params.get("search") or "").strip()
+        if search:
+            qs = qs.filter(Q(name__icontains=search) | Q(code__icontains=search))
         return qs
 
 
-class DesignationViewSet(viewsets.ModelViewSet):
-    queryset = Designation.objects.all()
+class DesignationViewSet(MasterAuditMixin, viewsets.ModelViewSet):
+    queryset = Designation.objects.select_related("created_by", "updated_by").all()
     serializer_class = DesignationSerializer
-    permission_classes = [ReadOnlyOrAdmin]
-    pagination_class = None
+    master_resource_type = "Designation"
 
     def get_queryset(self):
         qs = super().get_queryset()
         if self.request.query_params.get("active_only") == "true":
             qs = qs.filter(is_active=True)
+        search = (self.request.query_params.get("search") or "").strip()
+        if search:
+            qs = qs.filter(Q(title__icontains=search) | Q(code__icontains=search))
         return qs
 
 
-class CourseViewSet(viewsets.ModelViewSet):
-    queryset = Course.objects.select_related("department").all()
+class CourseViewSet(MasterAuditMixin, viewsets.ModelViewSet):
+    queryset = Course.objects.select_related("department", "created_by", "updated_by").all()
     serializer_class = CourseSerializer
-    permission_classes = [ReadOnlyOrAdmin]
-    pagination_class = None
+    master_resource_type = "Course"
 
     def get_queryset(self):
         qs = super().get_queryset()
         if self.request.query_params.get("active_only") == "true":
             qs = qs.filter(is_active=True)
+        search = (self.request.query_params.get("search") or "").strip()
+        if search:
+            qs = qs.filter(Q(name__icontains=search) | Q(code__icontains=search))
         return qs
 
 
-class AcademicYearViewSet(viewsets.ModelViewSet):
-    queryset = AcademicYear.objects.all()
+class AcademicYearViewSet(MasterAuditMixin, viewsets.ModelViewSet):
+    queryset = AcademicYear.objects.select_related("created_by", "updated_by").all()
     serializer_class = AcademicYearSerializer
-    permission_classes = [ReadOnlyOrAdmin]
-    pagination_class = None
+    master_resource_type = "AcademicYear"
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if self.request.query_params.get("active_only") == "true":
+            qs = qs.filter(is_active=True)
+        search = (self.request.query_params.get("search") or "").strip()
+        if search:
+            qs = qs.filter(label__icontains=search)
+        return qs
 
 
 class PublicBrandingView(APIView):
@@ -124,9 +139,11 @@ class DashboardView(APIView):
         total_students = stu_qs.count()
         active_pg_students = stu_qs.filter(student_status=PGStudent.StudentStatus.ACTIVE).count()
         students_joined_this_month = stu_qs.filter(date_of_joining__gte=month_start).count()
-        current_ay = AcademicYear.objects.filter(is_current=True).first()
+        current_ay = AcademicYear.objects.filter(is_current=True, is_active=True).first()
+        if current_ay is None:
+            current_ay = AcademicYear.objects.filter(is_active=True).order_by("-start_date").first()
         current_ay_students = (
-            stu_qs.filter(academic_year=current_ay).count() if current_ay else 0
+            stu_qs.filter(academic_year=current_ay).count() if current_ay else total_students
         )
 
         recent_employees = list(
@@ -224,7 +241,7 @@ class DashboardView(APIView):
                     "active_pg_students": active_pg_students,
                     "students_joined_this_month": students_joined_this_month,
                     "current_academic_year_students": current_ay_students,
-                    "current_academic_year_label": current_ay.label if current_ay else "N/A",
+                    "current_academic_year_label": current_ay.label if current_ay else "Active Cohort",
                 },
                 "recent_employees": recent_employees,
                 "recent_students": recent_students,

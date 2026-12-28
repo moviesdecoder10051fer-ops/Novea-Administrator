@@ -24,6 +24,7 @@ class Employee(models.Model):
         TEMPORARY = "Temporary", "Temporary"
 
     class EmploymentStatus(models.TextChoices):
+        DRAFT = "Draft", "Draft"
         ACTIVE = "Active", "Active"
         INACTIVE = "Inactive", "Inactive"
         ON_LEAVE = "On Leave", "On Leave"
@@ -34,10 +35,10 @@ class Employee(models.Model):
     employee_id = models.CharField(max_length=32, unique=True, db_index=True)
     full_name = models.CharField(max_length=150, db_index=True)
     date_of_birth = models.DateField()
-    gender = models.CharField(max_length=16, choices=Gender.choices)
-    contact_number = models.CharField(max_length=20)
-    email = models.EmailField(unique=True)
-    address = models.TextField()
+    gender = models.CharField(max_length=16, choices=Gender.choices, blank=True, default="")
+    contact_number = models.CharField(max_length=20, blank=True, default="")
+    email = models.EmailField(unique=True, null=True, blank=True)
+    address = models.TextField(blank=True, default="")
 
     department = models.ForeignKey(
         Department, on_delete=models.PROTECT, related_name="employees"
@@ -46,12 +47,12 @@ class Employee(models.Model):
         Designation, on_delete=models.PROTECT, related_name="employees"
     )
     employee_category = models.CharField(
-        max_length=30, choices=Category.choices, default=Category.TEACHING
+        max_length=60, default=Category.TEACHING, blank=True
     )
     date_of_joining = models.DateField(db_index=True)
     employment_end_date = models.DateField(null=True, blank=True)
     employment_type = models.CharField(
-        max_length=30, choices=EmploymentType.choices, default=EmploymentType.PERMANENT
+        max_length=60, default=EmploymentType.PERMANENT, blank=True
     )
     employment_status = models.CharField(
         max_length=30,
@@ -59,7 +60,7 @@ class Employee(models.Model):
         default=EmploymentStatus.ACTIVE,
         db_index=True,
     )
-    qualification = models.CharField(max_length=200)
+    qualification = models.CharField(max_length=200, blank=True, default="")
     experience_years = models.DecimalField(max_digits=4, decimal_places=1, default=0)
     remarks = models.TextField(blank=True, default="")
     extra_fields = models.JSONField(default=dict, blank=True)

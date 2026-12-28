@@ -14,10 +14,54 @@ export interface User {
   can_evaluate_interviews?: boolean;
   can_verify_onboarding?: boolean;
   can_convert_applicants?: boolean;
+  can_manage_developer_masters?: boolean;
+  must_change_password?: boolean;
   is_active: boolean;
   last_login: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface MasterItem {
+  id: number;
+  category: string;
+  category_display?: string;
+  code: string;
+  name: string;
+  description: string;
+  display_order: number;
+  is_active: boolean;
+  metadata?: Record<string, unknown>;
+  created_by_name?: string;
+  updated_by_name?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface DeveloperConfig {
+  id: number;
+  key: string;
+  display_name: string;
+  description: string;
+  config: Record<string, unknown>;
+  is_active: boolean;
+  updated_by_name?: string;
+  updated_at?: string;
+}
+
+export interface MasterOptionsResponse {
+  departments: Department[];
+  designations: Designation[];
+  courses: Course[];
+  academic_years: AcademicYear[];
+  masters: Record<string, MasterItem[]>;
+  configs: {
+    employee_id_config: { prefix: string; padding: number; separator: string; auto_generate: boolean };
+    application_id_config: { prefix: string; padding: number; include_year: boolean };
+    form_field_config: { employee_required_fields: string[]; configurable_optional_fields: string[] };
+    recruitment_config: { application_base_url: string; applicant_retention_days: number; public_apply_enabled: boolean };
+    report_config: { default_paper_size: string; default_orientation: string; include_logo: boolean };
+  };
 }
 
 export interface Department {

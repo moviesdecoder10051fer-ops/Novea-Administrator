@@ -23,14 +23,17 @@ import {
   Moon,
   Settings,
   Sun,
+  Terminal,
   UserCheck,
   UserPlus,
   Users,
   X,
   ZapOff,
 } from "lucide-react";
+import { apiFetch } from "@/lib/api";
 import { useAuth, useToast } from "@/components/providers/AppProviders";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { NoveaBrand } from "@/components/ui/NoveaBrand";
 
 interface NavChild {
   label: string;
@@ -84,6 +87,17 @@ const NAV_ITEMS: NavItem[] = [
       { label: "Recruitment Reports", href: "/hr/reports", icon: FileBarChart },
     ],
   },
+  {
+    key: "reports",
+    label: "Reports",
+    icon: FileBarChart,
+    children: [
+      { label: "Employee Report", href: "/employees/reports", icon: FileBarChart },
+      { label: "Student Report", href: "/students/reports", icon: FileBarChart },
+      { label: "Recruitment Reports", href: "/hr/reports", icon: FileBarChart },
+    ],
+  },
+  { key: "developer", label: "Developer Console", icon: Terminal, href: "/developer" },
   { key: "auto-trigger", label: "Auto Trigger", icon: ZapOff, href: "/auto-trigger" },
   { key: "about", label: "About Us", icon: Info, href: "/about" },
   { key: "settings", label: "Settings", icon: Settings, href: "/settings" },
@@ -104,6 +118,7 @@ const ROUTE_TITLES: Record<string, { title: string; crumbs: string[] }> = {
   "/hr/interviews": { title: "Interview Management", crumbs: ["Home", "HR Management", "Interview Management"] },
   "/hr/onboarding": { title: "Onboarding & Conversion", crumbs: ["Home", "HR Management", "Onboarding"] },
   "/hr/reports": { title: "Recruitment Reports", crumbs: ["Home", "HR Management", "Recruitment Reports"] },
+  "/developer": { title: "Developer Console", crumbs: ["Home", "Developer Console"] },
   "/auto-trigger": { title: "Auto Trigger (Disabled)", crumbs: ["Home", "Auto Trigger"] },
   "/about": { title: "About Us", crumbs: ["Home", "About Us"] },
   "/settings": { title: "Settings", crumbs: ["Home", "Settings"] },
@@ -112,7 +127,7 @@ const ROUTE_TITLES: Record<string, { title: string; crumbs: string[] }> = {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, loading, branding, logout } = useAuth();
+  const { user, loading, branding, logout, refreshUser } = useAuth();
   const { toast } = useToast();
   const { setTheme, resolvedTheme } = useTheme();
 
@@ -120,6 +135,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [pwdOld, setPwdOld] = useState("");
+  const [pwdNew, setPwdNew] = useState("");
+  const [pwdConfirm, setPwdConfirm] = useState("");
+  const [pwdError, setPwdError] = useState("");
+  const [pwdSaving, setPwdSaving] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [nowText, setNowText] = useState("");
 
@@ -212,7 +232,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               />
               <div className="min-w-0">
                 <p className="truncate text-sm sm:text-base font-bold text-[#153e75] dark:text-blue-400 leading-tight">
-                  {branding?.institution_name || "Vinayaka Missions Medical College and Hospital - Karaikal"}
+                  {branding?.institution_name || "VMCH"}
                 </p>
                 <p className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-tight">
                   Internal Administration &amp; Automation System
@@ -221,7 +241,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
           </div>
 
-          {/* Right: Date/Time + CSVS Branding + Theme + Profile + Logout */}
+          {/* Right: Date/Time + NOVEA Branding + Theme + Profile + Logout */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {nowText && (
               <div className="hidden xl:flex items-center gap-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
@@ -230,14 +250,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             )}
 
-            <Image
-              src="/csvs-logo.svg"
-              alt="CSVS IT Tech"
-              width={96}
-              height={32}
-              unoptimized
-              className="hidden md:block h-8 w-auto object-contain"
-            />
+            <NoveaBrand className="hidden md:inline-flex" align="right" />
 
             {mounted && (
               <button
@@ -317,6 +330,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           <div className="max-w-[1600px] mx-auto px-4 sm:px-6 flex items-center gap-1 h-11">
             {NAV_ITEMS.filter((item) => {
+              if (item.key === "developer") {
+                return Boolean(user.can_manage_developer_masters);
+              }
               if (item.key !== "hr") return true;
               return (
                 user.role === "admin" ||
@@ -448,6 +464,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
               <nav className="flex-1 overflow-y-auto p-3 space-y-1">
                 {NAV_ITEMS.filter((item) => {
+                  if (item.key === "developer") {
+                    return Boolean(user.can_manage_developer_masters);
+                  }
                   if (item.key !== "hr") return true;
                   return (
                     user.role === "admin" ||
@@ -555,6 +574,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {children}
       </motion.main>
 
+      <footer className="border-t border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 py-2.5 px-4 sm:px-6 no-print">
+        <div className="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+          <span>{branding?.institution_name || "VMCH"} &mdash; Internal Administration &amp; Automation System</span>
+          <div className="flex items-center gap-2">
+            <span className="font-semibold tracking-wider text-slate-700 dark:text-slate-200">NOVEA</span>
+            <span className="text-[9.5px] text-slate-400 dark:text-slate-500">Developed by Martin</span>
+          </div>
+        </div>
+      </footer>
+
       <ConfirmDialog
         open={logoutConfirmOpen}
         title="Confirm Sign Out"
@@ -564,6 +593,98 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         onConfirm={handleLogout}
         onCancel={() => setLogoutConfirmOpen(false)}
       />
+
+      {user.must_change_password && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 shadow-2xl space-y-4">
+            <div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                Password Change Required
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                For security, you must set a new personal password before continuing.
+              </p>
+            </div>
+            {pwdError && (
+              <div className="rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
+                {pwdError}
+              </div>
+            )}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setPwdError("");
+                if (pwdNew.length < 8) {
+                  setPwdError("New password must be at least 8 characters.");
+                  return;
+                }
+                if (pwdNew !== pwdConfirm) {
+                  setPwdError("New passwords do not match.");
+                  return;
+                }
+                setPwdSaving(true);
+                try {
+                  await apiFetch("/auth/change-password/", {
+                    method: "POST",
+                    body: JSON.stringify({ old_password: pwdOld, new_password: pwdNew }),
+                  });
+                  toast({ title: "Password updated", type: "success" });
+                  await refreshUser();
+                } catch (err) {
+                  setPwdError(err instanceof Error ? err.message : "Failed to update password.");
+                } finally {
+                  setPwdSaving(false);
+                }
+              }}
+              className="space-y-3"
+            >
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Current Temporary Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={pwdOld}
+                  onChange={(e) => setPwdOld(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  New Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={pwdNew}
+                  onChange={(e) => setPwdNew(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Confirm New Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={pwdConfirm}
+                  onChange={(e) => setPwdConfirm(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={pwdSaving}
+                className="w-full rounded-lg bg-[#153e75] hover:bg-[#1e4e8c] text-white py-2 text-xs font-semibold disabled:opacity-50"
+              >
+                {pwdSaving ? "Updating..." : "Update Password & Continue"}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

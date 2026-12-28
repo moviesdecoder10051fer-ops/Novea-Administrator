@@ -46,6 +46,7 @@ class Command(BaseCommand):
                     "role": role,
                     "is_staff": is_super,
                     "is_superuser": is_super,
+                    "can_manage_developer_masters": is_super,
                 },
             )
             if created:

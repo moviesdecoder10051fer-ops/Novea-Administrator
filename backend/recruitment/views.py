@@ -15,7 +15,7 @@ from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
 from core.audit import log_audit
-from core.models import AuditLog, Department, Designation
+from core.models import AuditLog, Department, Designation, DeveloperConfig, MasterItem
 
 
 def get_client_ip(request) -> str:
@@ -96,13 +96,16 @@ def _generate_reference_number() -> str:
 
 
 def _next_employee_id(settings_obj: RecruitmentSettings, joining_date: date) -> str:
-    prefix = f"{(settings_obj.employee_id_prefix or 'EMP').strip()}-{joining_date.year}-"
-    pad = max(3, min(8, int(settings_obj.employee_id_padding or 4)))
-    last = Employee.objects.filter(employee_id__startswith=prefix).order_by("-employee_id").first()
+    dev_cfg = DeveloperConfig.get_config("employee_id_config")
+    raw_prefix = str(dev_cfg.get("prefix") or settings_obj.employee_id_prefix or "EMP").strip()
+    sep = str(dev_cfg.get("separator") or "-")
+    prefix = f"{raw_prefix}{sep}{joining_date.year}{sep}" if sep else f"{raw_prefix}-{joining_date.year}-"
+    pad = max(3, min(8, int(dev_cfg.get("padding") or settings_obj.employee_id_padding or 4)))
+    last = Employee.objects.select_for_update().filter(employee_id__startswith=prefix).order_by("-employee_id").first()
     seq = 1
     if last:
         try:
-            seq = int(last.employee_id.split("-")[-1]) + 1
+            seq = int(last.employee_id.replace(prefix, "")) + 1
         except (ValueError, IndexError):
             seq = Employee.objects.count() + 1
     candidate = f"{prefix}{seq:0{pad}d}"
@@ -122,8 +125,9 @@ class PublicMetaView(APIView):
     def get(self, request):
         cfg = RecruitmentSettings.get_solo()
         jobs = JobOpening.objects.filter(is_published=True).select_related("department", "designation")
-        depts = Department.objects.filter(is_active=True).order_by("name")
-        desigs = Designation.objects.filter(is_active=True).order_by("title")
+        depts = Department.objects.filter(is_active=True).order_by("display_order", "name")
+        desigs = Designation.objects.filter(is_active=True).order_by("display_order", "title")
+        quals = MasterItem.objects.filter(category="qualification", is_active=True).order_by("display_order", "name")
         return Response({
             "public_apply_enabled": cfg.public_apply_enabled,
             "application_base_url": cfg.application_base_url,
@@ -131,6 +135,7 @@ class PublicMetaView(APIView):
             "job_openings": JobOpeningSerializer(jobs, many=True).data,
             "departments": [{"id": d.id, "name": d.name, "code": d.code} for d in depts],
             "designations": [{"id": g.id, "title": g.title, "code": g.code} for g in desigs],
+            "qualifications": [{"id": q.id, "code": q.code, "name": q.name} for q in quals],
         })
 
 
@@ -378,12 +383,26 @@ class RecruitmentDashboardView(APIView):
         return Response({
             "total_openings": JobOpening.objects.filter(is_published=True).count(),
             "total_applications": total_apps,
+            "pending_review_count": (
+                by_status.get(Application.Status.SUBMITTED, 0)
+                + by_status.get(Application.Status.UNDER_REVIEW, 0)
+            ),
             "shortlisted_count": by_status.get(Application.Status.SHORTLISTED, 0),
+            "interview_scheduled_count": by_status.get(Application.Status.INTERVIEW_SCHEDULED, 0),
+            "interview_completed_count": by_status.get(Application.Status.INTERVIEW_COMPLETED, 0),
             "interview_count": (
                 by_status.get(Application.Status.INTERVIEW_SCHEDULED, 0)
                 + by_status.get(Application.Status.INTERVIEW_COMPLETED, 0)
             ),
             "selected_count": by_status.get(Application.Status.SELECTED, 0),
+            "rejected_count": by_status.get(Application.Status.REJECTED, 0),
+            "waitlisted_count": by_status.get(Application.Status.WAITLISTED, 0),
+            "offer_issued_count": by_status.get(Application.Status.OFFER_ISSUED, 0),
+            "joining_pending_count": (
+                by_status.get(Application.Status.OFFER_ACCEPTED, 0)
+                + by_status.get(Application.Status.DOCUMENT_VERIFICATION, 0)
+                + by_status.get(Application.Status.JOINING_CONFIRMED, 0)
+            ),
             "onboarding_count": (
                 by_status.get(Application.Status.OFFER_ISSUED, 0)
                 + by_status.get(Application.Status.OFFER_ACCEPTED, 0)
@@ -468,13 +487,23 @@ class ApplicationListView(APIView):
             )
         st = (request.query_params.get("status") or "").strip()
         if st:
-            qs = qs.filter(status=st)
+            statuses = [s.strip() for s in st.split(",") if s.strip()]
+            if len(statuses) == 1:
+                qs = qs.filter(status=statuses[0])
+            else:
+                qs = qs.filter(status__in=statuses)
         dept = request.query_params.get("department")
         if dept:
             qs = qs.filter(preferred_department_id=dept)
         desig = request.query_params.get("designation")
         if desig:
             qs = qs.filter(preferred_designation_id=desig)
+        submitted_from = request.query_params.get("submitted_from")
+        if submitted_from:
+            qs = qs.filter(submitted_at__date__gte=submitted_from)
+        submitted_to = request.query_params.get("submitted_to")
+        if submitted_to:
+            qs = qs.filter(submitted_at__date__lte=submitted_to)
         return Response(ApplicationListSerializer(qs, many=True).data)
 
 
@@ -909,11 +938,12 @@ class ApplicationConvertView(APIView):
             updated_by=request.user,
         )
 
+        appointment_type = request.data.get("appointment_type") or (offer.appointment_type if offer else "Regular")
         profile = EmployeeDeclarationProfile.objects.create(
             employee=emp,
             present_address=applicant.present_address,
             permanent_address=applicant.permanent_address or applicant.present_address,
-            appointment_type=offer.appointment_type if offer else "Regular",
+            appointment_type=appointment_type,
             aebas_id_encrypted=rec.aebas_id_encrypted,
             hpr_id_encrypted=rec.hpr_id_encrypted,
             abha_id_encrypted=rec.abha_id_encrypted,

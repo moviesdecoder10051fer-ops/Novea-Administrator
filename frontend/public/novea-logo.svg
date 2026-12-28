@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 28" fill="none" role="img" aria-label="NOVEA">
+  <rect x="1" y="3" width="22" height="22" rx="6" fill="#153E75"/>
+  <path d="M7.5 19.5V8.5L16.5 19.5V8.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="16.5" cy="8.5" r="1.5" fill="#38BDF8"/>
+  <text x="30" y="19.5" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="800" letter-spacing="2.2" fill="#0F172A">NOVEA</text>
+</svg>

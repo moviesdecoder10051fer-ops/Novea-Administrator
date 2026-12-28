@@ -1,5 +1,16 @@
 # Changelog
 
+## Phase 1.5 — Windows Setup, Branding, Developer Masters, Single-Page Employee Creation & HR Integration
+- **Branding**: Replaced placeholder institutional and vendor branding with **VMCH** (`Internal Administration & Automation System`) and **NOVEA** (`Developed by Martin`), including safe idempotent data migration preserving custom administrator settings.
+- **Windows 11 Setup**: Added `scripts/setup-local.ps1`, `scripts/start-local.ps1`, `scripts/stop-local.ps1`, `scripts/check-local.ps1`, `scripts/backup-local.ps1`, and `WINDOWS_SETUP.md`.
+- **Migration Fix**: Replaced OS-specific `FileSystemStorage` literals in `declarations` and `recruitment` with `@deconstructible` storage classes (`PrivateDeclarationStorage`, `PrivateRecruitmentStorage`) so `makemigrations --check --dry-run` passes across Windows and Linux.
+- **Developer Console & 25 Masters**: Added `can_manage_developer_masters` permission, `MasterItem` & `DeveloperConfig` models, `/api/v1/masters/options/`, `/api/v1/master-items/`, `/api/v1/developer-configs/`, and `/developer` UI with search, filter, sort, CSV/XLSX import, CSV export, deactivation instead of deletion, and audit history.
+- **Single-Page Employee Creation**: Replaced the 6-step wizard at `/employees/entry` with a single-page responsive form with 5 mandatory fields, 12 collapsible sections (A–L), sticky action bar (`Cancel`, `Save Draft`, `Save Employee`, `Save & Add Another`), nullable `email` supporting multiple missing emails, and Developer-configurable mandatory fields.
+- **HR Integration**: Added 11-card HR dashboard KPIs, comma-separated status & date filtering, `Qualification` master exposure in `/apply`, and Developer `employee_id_config` integration in `ConvertToEmployeeView`.
+- **Operator Provisioning**: Added idempotent `provision_arun` management command with `ARUN_BOOTSTRAP_PASSWORD` / hidden prompt and `must_change_password=True` enforcement.
+
+
+
 ## [1.5.0-phase1-hr-recruitment] - 2026-12-28
 ### Added & Changed
 - Added complete `recruitment` backend app (`RecruitmentSettings`, `JobOpening`, `Applicant`, `Application`, `ApplicantQualification`, `ApplicantExperience`, `ApplicantDocument`, `Interview`, `InterviewEvaluation`, `ApplicationStatusHistory`, `EmploymentOffer`, `OnboardingRecord`) with controlled status transitions, private document storage, and atomic `Convert to Employee` workflow.

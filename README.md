@@ -12,7 +12,18 @@ A lightweight, secure internal administration web application designed to simpli
 
 ## Quick Start (Local Development)
 
-### Automated Persistent Local Services (Recommended on Fedora Linux)
+### Automated Local Services (Windows 11 PowerShell)
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\setup-local.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\start-local.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\check-local.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\backup-local.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\stop-local.ps1
+```
+
+See [WINDOWS_SETUP.md](WINDOWS_SETUP.md) for full Windows 11 setup details (including WeasyPrint DLL configuration and `provision_arun`).
+
+### Automated Persistent Local Services (Fedora Linux)
 ```bash
 ./scripts/setup-local.sh    # Install deps, run migrations, seed synthetic data, build frontend
 ./scripts/start-local.sh    # Start persistent systemd --user services (vmch-backend & vmch-frontend)

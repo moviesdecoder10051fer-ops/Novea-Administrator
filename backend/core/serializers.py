@@ -7,46 +7,119 @@ from .models import (
     Course,
     Department,
     Designation,
+    DeveloperConfig,
     InstitutionSettings,
+    MasterItem,
     ReportSettings,
     UserTablePreference,
 )
 
 
 class DepartmentSerializer(serializers.ModelSerializer):
+    created_by_name = serializers.CharField(source="created_by.full_name", read_only=True, default="")
+    updated_by_name = serializers.CharField(source="updated_by.full_name", read_only=True, default="")
+
     class Meta:
         model = Department
-        fields = ["id", "name", "code", "description", "is_active", "created_at", "updated_at"]
+        fields = [
+            "id", "name", "code", "description", "display_order", "is_active",
+            "created_by", "created_by_name", "updated_by", "updated_by_name",
+            "created_at", "updated_at",
+        ]
+        read_only_fields = ["created_by", "updated_by", "created_at", "updated_at"]
 
 
 class DesignationSerializer(serializers.ModelSerializer):
+    created_by_name = serializers.CharField(source="created_by.full_name", read_only=True, default="")
+    updated_by_name = serializers.CharField(source="updated_by.full_name", read_only=True, default="")
+
     class Meta:
         model = Designation
-        fields = ["id", "title", "code", "is_active", "created_at", "updated_at"]
+        fields = [
+            "id", "title", "code", "description", "display_order", "is_active",
+            "created_by", "created_by_name", "updated_by", "updated_by_name",
+            "created_at", "updated_at",
+        ]
+        read_only_fields = ["created_by", "updated_by", "created_at", "updated_at"]
 
 
 class CourseSerializer(serializers.ModelSerializer):
     department_name = serializers.CharField(source="department.name", read_only=True)
+    created_by_name = serializers.CharField(source="created_by.full_name", read_only=True, default="")
+    updated_by_name = serializers.CharField(source="updated_by.full_name", read_only=True, default="")
 
     class Meta:
         model = Course
         fields = [
-            "id",
-            "name",
-            "code",
-            "department",
-            "department_name",
-            "duration_years",
-            "is_active",
-            "created_at",
-            "updated_at",
+            "id", "name", "code", "department", "department_name", "duration_years",
+            "description", "display_order", "is_active",
+            "created_by", "created_by_name", "updated_by", "updated_by_name",
+            "created_at", "updated_at",
         ]
+        read_only_fields = ["created_by", "updated_by", "created_at", "updated_at"]
 
 
 class AcademicYearSerializer(serializers.ModelSerializer):
+    created_by_name = serializers.CharField(source="created_by.full_name", read_only=True, default="")
+    updated_by_name = serializers.CharField(source="updated_by.full_name", read_only=True, default="")
+
     class Meta:
         model = AcademicYear
-        fields = ["id", "label", "start_date", "end_date", "is_current", "is_active", "created_at", "updated_at"]
+        fields = [
+            "id", "label", "start_date", "end_date", "description", "display_order",
+            "is_current", "is_active",
+            "created_by", "created_by_name", "updated_by", "updated_by_name",
+            "created_at", "updated_at",
+        ]
+        read_only_fields = ["created_by", "updated_by", "created_at", "updated_at"]
+
+
+class MasterItemSerializer(serializers.ModelSerializer):
+    category_display = serializers.CharField(source="get_category_display", read_only=True)
+    created_by_name = serializers.CharField(source="created_by.full_name", read_only=True, default="")
+    updated_by_name = serializers.CharField(source="updated_by.full_name", read_only=True, default="")
+
+    class Meta:
+        model = MasterItem
+        fields = [
+            "id", "category", "category_display", "code", "name", "description",
+            "display_order", "is_active", "metadata",
+            "created_by", "created_by_name", "updated_by", "updated_by_name",
+            "created_at", "updated_at",
+        ]
+        read_only_fields = ["created_by", "updated_by", "created_at", "updated_at"]
+
+    def validate(self, attrs):
+        category = attrs.get("category", getattr(self.instance, "category", None))
+        code = (attrs.get("code", getattr(self.instance, "code", "")) or "").strip()
+        name = (attrs.get("name", getattr(self.instance, "name", "")) or "").strip()
+        if not code:
+            raise serializers.ValidationError({"code": "Code is required."})
+        if not name:
+            raise serializers.ValidationError({"name": "Display name is required."})
+        attrs["code"] = code
+        attrs["name"] = name
+
+        qs = MasterItem.objects.filter(category=category)
+        if self.instance:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.filter(code__iexact=code).exists():
+            raise serializers.ValidationError({"code": f"Code '{code}' already exists in this master."})
+        if qs.filter(name__iexact=name).exists():
+            raise serializers.ValidationError({"name": f"Name '{name}' already exists in this master."})
+        return attrs
+
+
+class DeveloperConfigSerializer(serializers.ModelSerializer):
+    updated_by_name = serializers.CharField(source="updated_by.full_name", read_only=True, default="")
+
+    class Meta:
+        model = DeveloperConfig
+        fields = [
+            "id", "key", "display_name", "description", "config", "is_active",
+            "updated_by", "updated_by_name", "created_at", "updated_at",
+        ]
+        read_only_fields = ["key", "updated_by", "created_at", "updated_at"]
 
 
 class InstitutionSettingsSerializer(serializers.ModelSerializer):

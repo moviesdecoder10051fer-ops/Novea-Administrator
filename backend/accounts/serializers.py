@@ -22,6 +22,8 @@ class UserSerializer(serializers.ModelSerializer):
             "can_evaluate_interviews",
             "can_verify_onboarding",
             "can_convert_applicants",
+            "can_manage_developer_masters",
+            "must_change_password",
             "is_active",
             "last_login",
             "created_at",
@@ -39,6 +41,7 @@ class UserCreateSerializer(serializers.ModelSerializer):
             "id", "username", "email", "full_name", "role", "department_name",
             "can_view_sensitive_declarations", "can_admin_recruitment", "can_screen_applications",
             "can_evaluate_interviews", "can_verify_onboarding", "can_convert_applicants",
+            "can_manage_developer_masters", "must_change_password",
             "is_active", "password",
         ]
 
@@ -61,6 +64,7 @@ class UserUpdateSerializer(serializers.ModelSerializer):
             "email", "full_name", "role", "department_name",
             "can_view_sensitive_declarations", "can_admin_recruitment", "can_screen_applications",
             "can_evaluate_interviews", "can_verify_onboarding", "can_convert_applicants",
+            "can_manage_developer_masters", "must_change_password",
             "is_active",
         ]
 

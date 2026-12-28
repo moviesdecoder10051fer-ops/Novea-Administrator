@@ -8,7 +8,7 @@ from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
-from core.models import AcademicYear, Course, Department, Designation
+from core.models import AcademicYear, Course, Department, Designation, DeveloperConfig
 from employees.models import Employee
 from students.models import PGStudent
 from .exporters import sanitize_csv_cell
@@ -20,17 +20,17 @@ EMPLOYEE_IMPORT_FIELDS = [
     ("employee_id", "Employee ID (Optional - auto if blank)", False),
     ("full_name", "Full Name", True),
     ("date_of_birth", "Date of Birth (YYYY-MM-DD)", True),
-    ("gender", "Gender (Male/Female/Other)", True),
-    ("contact_number", "Contact Number", True),
-    ("email", "Email", True),
-    ("address", "Address", True),
+    ("gender", "Gender (Male/Female/Other - Optional)", False),
+    ("contact_number", "Contact Number (Optional)", False),
+    ("email", "Email (Optional)", False),
+    ("address", "Address (Optional)", False),
     ("department", "Department (Name or Code)", True),
     ("designation", "Designation (Title or Code)", True),
     ("employee_category", "Category (Teaching/Non-Teaching/Technical/Administrative/Support)", False),
     ("date_of_joining", "Date of Joining (YYYY-MM-DD)", True),
     ("employment_type", "Employment Type (Permanent/Contractual/Visiting/Probation/Temporary)", False),
-    ("employment_status", "Employment Status (Active/Inactive/On Leave/Resigned/Retired)", False),
-    ("qualification", "Qualification", True),
+    ("employment_status", "Employment Status (Active/Draft/Inactive/On Leave/Resigned/Retired)", False),
+    ("qualification", "Qualification (Optional)", False),
     ("experience_years", "Experience Years", False),
     ("remarks", "Remarks", False),
 ]
@@ -215,7 +215,15 @@ def validate_employee_rows(raw_rows: list[dict[str, str]], mapping: dict[str, st
     desigs.update({d.code.lower(): d for d in Designation.objects.all()})
 
     existing_ids = set(Employee.objects.values_list("employee_id", flat=True))
-    existing_emails = {e.lower() for e in Employee.objects.values_list("email", flat=True)}
+    existing_emails = {
+        e.lower() for e in Employee.objects.exclude(email__isnull=True).values_list("email", flat=True) if e
+    }
+    field_cfg = DeveloperConfig.get_config("form_field_config")
+    required_fields = set(
+        field_cfg.get("employee_required_fields")
+        or ["full_name", "date_of_birth", "department", "designation", "date_of_joining"]
+    )
+    required_fields.update({"full_name", "date_of_birth", "department", "designation", "date_of_joining"})
     seen_emails: set[str] = set()
     seen_ids: set[str] = set()
 
@@ -229,7 +237,7 @@ def validate_employee_rows(raw_rows: list[dict[str, str]], mapping: dict[str, st
                 mapped[target_field] = (raw.get(src_col) or "").strip()
 
         errors = []
-        for req in ("full_name", "date_of_birth", "gender", "contact_number", "email", "address", "department", "designation", "date_of_joining", "qualification"):
+        for req in sorted(required_fields):
             if not mapped.get(req):
                 errors.append(f"Missing required field: {req}")
 
@@ -296,9 +304,9 @@ def validate_employee_rows(raw_rows: list[dict[str, str]], mapping: dict[str, st
                 "employee_id": emp_id,
                 "full_name": mapped.get("full_name", ""),
                 "date_of_birth": dob.isoformat() if dob else mapped.get("date_of_birth", ""),
-                "gender": gender or "Male",
+                "gender": gender or "",
                 "contact_number": mapped.get("contact_number", ""),
-                "email": mapped.get("email", ""),
+                "email": mapped.get("email") or None,
                 "address": mapped.get("address", ""),
                 "department": dept_obj.id if dept_obj else None,
                 "department_label": dept_obj.name if dept_obj else mapped.get("department", ""),
@@ -426,9 +434,9 @@ def validate_student_rows(raw_rows: list[dict[str, str]], mapping: dict[str, str
                 "admission_number": adm_no,
                 "full_name": mapped.get("full_name", ""),
                 "date_of_birth": dob.isoformat() if dob else mapped.get("date_of_birth", ""),
-                "gender": gender or "Male",
+                "gender": gender or "",
                 "contact_number": mapped.get("contact_number", ""),
-                "email": mapped.get("email", ""),
+                "email": mapped.get("email") or None,
                 "address": mapped.get("address", ""),
                 "academic_year": ay_obj.id if ay_obj else None,
                 "academic_year_label": ay_obj.label if ay_obj else mapped.get("academic_year", ""),

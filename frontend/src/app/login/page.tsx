@@ -10,6 +10,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Eye, EyeOff, Lock, ShieldCheck, User as UserIcon, UserCheck } from "lucide-react";
 import { apiFetch, ApiError, ensureCsrfToken } from "@/lib/api";
 import { useAuth, useToast } from "@/components/providers/AppProviders";
+import { NoveaBrand } from "@/components/ui/NoveaBrand";
 import type { User } from "@/types";
 
 const loginSchema = z.object({
@@ -94,7 +95,7 @@ export default function LoginPage() {
             />
             <div className="min-w-0">
               <h1 className="truncate text-sm sm:text-lg font-bold tracking-tight text-[#153e75]">
-                Vinayaka Missions Medical College and Hospital - Karaikal
+                {branding?.institution_name || "VMCH"}
               </h1>
               <p className="truncate text-[11px] sm:text-xs font-medium text-slate-600">
                 Internal Administration &amp; Automation System
@@ -103,14 +104,7 @@ export default function LoginPage() {
           </div>
 
           <div className="hidden sm:flex items-center shrink-0">
-            <Image
-              src="/csvs-logo.svg"
-              alt="CSVS IT Tech"
-              width={120}
-              height={40}
-              unoptimized
-              className="h-10 w-auto object-contain"
-            />
+            <NoveaBrand align="right" />
           </div>
         </div>
       </header>
@@ -268,8 +262,13 @@ export default function LoginPage() {
         </motion.div>
       </main>
 
-      <footer className="relative z-10 py-3 px-4 text-center text-[11px] text-blue-100/75">
-        Vinayaka Missions Medical College and Hospital - Karaikal &bull; Version {branding?.app_version || "1.0.0-phase1"}
+      <footer className="relative z-10 py-3 px-4 text-center text-[11px] text-blue-100/80 flex flex-col items-center gap-1">
+        <span>
+          {branding?.institution_name || "VMCH"} &bull; Internal Administration &amp; Automation System &bull; Version {branding?.app_version || "1.5.0"}
+        </span>
+        <span className="text-[9.5px] text-blue-200/75">
+          NOVEA &bull; Developed by Martin
+        </span>
       </footer>
     </div>
   );

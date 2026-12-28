@@ -23,6 +23,8 @@ class User(AbstractUser):
     can_evaluate_interviews = models.BooleanField(default=False)
     can_verify_onboarding = models.BooleanField(default=False)
     can_convert_applicants = models.BooleanField(default=False)
+    can_manage_developer_masters = models.BooleanField(default=False)
+    must_change_password = models.BooleanField(default=False)
     failed_login_attempts = models.PositiveIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -78,6 +80,10 @@ class User(AbstractUser):
     @property
     def has_hr_conversion(self) -> bool:
         return self.is_admin_role or self.can_admin_recruitment or self.can_convert_applicants
+
+    @property
+    def has_developer_access(self) -> bool:
+        return bool(self.is_active and self.can_manage_developer_masters)
 
     @property
     def has_any_hr_access(self) -> bool:

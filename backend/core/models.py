@@ -6,12 +6,19 @@ class Department(models.Model):
     name = models.CharField(max_length=120, unique=True)
     code = models.CharField(max_length=20, unique=True)
     description = models.TextField(blank=True, default="")
+    display_order = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True, db_index=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["name"]
+        ordering = ["display_order", "name"]
 
     def __str__(self) -> str:
         return f"{self.name} ({self.code})"
@@ -20,12 +27,20 @@ class Department(models.Model):
 class Designation(models.Model):
     title = models.CharField(max_length=120, unique=True)
     code = models.CharField(max_length=20, unique=True)
+    description = models.TextField(blank=True, default="")
+    display_order = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True, db_index=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["title"]
+        ordering = ["display_order", "title"]
 
     def __str__(self) -> str:
         return self.title
@@ -36,12 +51,20 @@ class Course(models.Model):
     code = models.CharField(max_length=30, unique=True)
     department = models.ForeignKey(Department, on_delete=models.PROTECT, related_name="courses")
     duration_years = models.PositiveSmallIntegerField(default=3)
+    description = models.TextField(blank=True, default="")
+    display_order = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True, db_index=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["name"]
+        ordering = ["display_order", "name"]
         unique_together = [("name", "department")]
 
     def __str__(self) -> str:
@@ -52,13 +75,21 @@ class AcademicYear(models.Model):
     label = models.CharField(max_length=20, unique=True)  # e.g. 2025-2026
     start_date = models.DateField()
     end_date = models.DateField()
+    description = models.TextField(blank=True, default="")
+    display_order = models.PositiveIntegerField(default=0)
     is_current = models.BooleanField(default=False, db_index=True)
     is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["-start_date"]
+        ordering = ["display_order", "-start_date"]
 
     def __str__(self) -> str:
         return self.label
@@ -67,7 +98,7 @@ class AcademicYear(models.Model):
 class InstitutionSettings(models.Model):
     institution_name = models.CharField(
         max_length=200,
-        default="Vanguard Medical College & Hospital (Placeholder)",
+        default="VMCH",
     )
     short_name = models.CharField(max_length=30, default="VMCH")
     logo = models.ImageField(upload_to="institution/", null=True, blank=True)
@@ -87,10 +118,10 @@ class InstitutionSettings(models.Model):
     app_purpose = models.TextField(
         default="Streamline daily administrative workflows, eliminate duplicate manual entry, and generate standardized printable reports, Excel workbooks, and CSV exports."
     )
-    app_version = models.CharField(max_length=20, default="1.0.0-phase1")
+    app_version = models.CharField(max_length=20, default="1.5.0")
     developer_info = models.CharField(
         max_length=200,
-        default="Internal Systems Engineering Team (Placeholder)",
+        default="NOVEA — Developed by Martin",
     )
     support_contact = models.CharField(
         max_length=200,
@@ -146,6 +177,128 @@ class ReportSettings(models.Model):
     def get_solo(cls):
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
+
+
+class MasterItem(models.Model):
+    class Category(models.TextChoices):
+        QUALIFICATION = "qualification", "Qualification"
+        SPECIALIZATION = "specialization", "Specialization"
+        EMPLOYEE_CATEGORY = "employee_category", "Employee Category"
+        TEACHING_CATEGORY = "teaching_category", "Teaching / Non-Teaching Category"
+        EMPLOYMENT_TYPE = "employment_type", "Employment Type"
+        APPOINTMENT_TYPE = "appointment_type", "Appointment Type"
+        BATCH = "batch", "Batch"
+        UNIVERSITY = "university", "University"
+        MEDICAL_COUNCIL = "medical_council", "Medical Council"
+        REGISTRATION_TYPE = "registration_type", "Registration Type"
+        DOCUMENT_TYPE = "document_type", "Document Type"
+        EXPERIENCE_CATEGORY = "experience_category", "Experience Category"
+        INSTITUTION = "institution", "Institution"
+        RECRUITMENT_JOB_CATEGORY = "recruitment_job_category", "Recruitment Job Category"
+        INTERVIEW_TYPE = "interview_type", "Interview Type"
+        INTERVIEW_PANEL = "interview_panel", "Interview Panel"
+
+    category = models.CharField(max_length=50, choices=Category.choices, db_index=True)
+    code = models.CharField(max_length=40)
+    name = models.CharField(max_length=200)
+    description = models.TextField(blank=True, default="")
+    display_order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True, db_index=True)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["category", "display_order", "name"]
+        unique_together = [("category", "code"), ("category", "name")]
+        indexes = [
+            models.Index(fields=["category", "is_active"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.get_category_display()}: {self.name} ({self.code})"
+
+
+class DeveloperConfig(models.Model):
+    CONFIG_DEFAULTS = {
+        "employee_id_config": {
+            "display_name": "Employee ID Configuration",
+            "description": "Controls automatic Employee ID prefix, zero-padding, separator, and auto-generation.",
+            "config": {"prefix": "EMP", "padding": 4, "separator": "", "auto_generate": True},
+        },
+        "application_id_config": {
+            "display_name": "Application ID Configuration",
+            "description": "Controls automatic Application Reference Number prefix, padding, and year format.",
+            "config": {"prefix": "VMCH-APP", "padding": 4, "include_year": True},
+        },
+        "form_field_config": {
+            "display_name": "Form Field Configuration",
+            "description": "Configure which optional Employee fields are required during creation.",
+            "config": {
+                "employee_required_fields": [
+                    "full_name",
+                    "date_of_birth",
+                    "department",
+                    "designation",
+                    "date_of_joining",
+                ],
+                "configurable_optional_fields": [
+                    "gender",
+                    "contact_number",
+                    "email",
+                    "address",
+                    "qualification",
+                    "employee_category",
+                    "employment_type",
+                ],
+            },
+        },
+        "recruitment_config": {
+            "display_name": "Recruitment Configuration",
+            "description": "Controls public recruitment portal URL, retention days, and public apply availability.",
+            "config": {
+                "application_base_url": "https://vmch.vercel.app/apply",
+                "applicant_retention_days": 365,
+                "public_apply_enabled": True,
+            },
+        },
+        "report_config": {
+            "display_name": "Report Configuration",
+            "description": "Controls default A4 report header, footer, orientation, and signatory labels.",
+            "config": {
+                "default_paper_size": "A4",
+                "default_orientation": "portrait",
+                "include_logo": True,
+            },
+        },
+    }
+
+    key = models.CharField(max_length=64, unique=True, db_index=True)
+    display_name = models.CharField(max_length=150)
+    description = models.TextField(blank=True, default="")
+    config = models.JSONField(default=dict, blank=True)
+    is_active = models.BooleanField(default=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["key"]
+
+    @classmethod
+    def get_config(cls, key: str) -> dict:
+        obj = cls.objects.filter(key=key).first()
+        if obj and isinstance(obj.config, dict):
+            return obj.config
+        return dict(cls.CONFIG_DEFAULTS.get(key, {}).get("config", {}))
 
 
 class UserTablePreference(models.Model):

@@ -35,3 +35,26 @@ class ReadOnlyOrAdmin(BasePermission):
         if request.method in SAFE_METHODS:
             return True
         return request.user.is_admin_role
+
+
+class CanManageDeveloperMasters(BasePermission):
+    message = "Developer master-management privileges are required for this action."
+
+    def has_permission(self, request, view):
+        return bool(
+            request.user
+            and request.user.is_authenticated
+            and request.user.is_active
+            and getattr(request.user, "can_manage_developer_masters", False)
+        )
+
+
+class ReadOnlyOrDeveloper(BasePermission):
+    message = "Only authorized Developer accounts can modify master data."
+
+    def has_permission(self, request, view):
+        if not (request.user and request.user.is_authenticated and request.user.is_active):
+            return False
+        if request.method in SAFE_METHODS:
+            return True
+        return bool(getattr(request.user, "can_manage_developer_masters", False))

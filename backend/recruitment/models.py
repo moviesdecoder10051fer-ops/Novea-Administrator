@@ -2,12 +2,20 @@ from django.conf import settings
 from django.core.files.storage import FileSystemStorage
 from django.db import models
 from django.utils import timezone
+from django.utils.deconstruct import deconstructible
 
 from core.models import Department, Designation
 from declarations.encryption import decrypt_value, encrypt_value, mask_sensitive
 from employees.models import Employee
 
-private_recruitment_storage = FileSystemStorage(location=settings.PRIVATE_RECRUITMENT_ROOT)
+
+@deconstructible
+class PrivateRecruitmentStorage(FileSystemStorage):
+    def __init__(self):
+        super().__init__(location=str(settings.PRIVATE_RECRUITMENT_ROOT))
+
+
+private_recruitment_storage = PrivateRecruitmentStorage()
 
 
 class RecruitmentSettings(models.Model):
@@ -22,7 +30,7 @@ class RecruitmentSettings(models.Model):
     privacy_notice_text = models.TextField(
         default=(
             "Information submitted in this application is used solely for institutional recruitment "
-            "and onboarding verification at Vinayaka Missions Medical College and Hospital - Karaikal. "
+            "and onboarding verification at VMCH. "
             "Sensitive identity numbers (PAN, Aadhaar, AEBAS, HPR, ABHA) are collected only after selection."
         )
     )

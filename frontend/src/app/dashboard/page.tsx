@@ -107,7 +107,12 @@ export default function DashboardPage() {
           iconColor: "text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60",
         },
         {
-          label: `AY ${data.stats.current_academic_year_label} Students`,
+          label:
+            !data.stats.current_academic_year_label ||
+            data.stats.current_academic_year_label === "N/A" ||
+            data.stats.current_academic_year_label === "Active Cohort"
+              ? "Active Academic Cohort Students"
+              : `AY ${data.stats.current_academic_year_label} Students`,
           value: data.stats.current_academic_year_students,
           icon: Activity,
           border: "border-l-violet-600",

@@ -2,10 +2,18 @@ import json
 from django.conf import settings
 from django.core.files.storage import FileSystemStorage
 from django.db import models
+from django.utils.deconstruct import deconstructible
 from employees.models import Employee
 from .encryption import decrypt_value, encrypt_value, mask_sensitive
 
-private_storage = FileSystemStorage(location=str(settings.PRIVATE_DECLARATION_ROOT))
+
+@deconstructible
+class PrivateDeclarationStorage(FileSystemStorage):
+    def __init__(self):
+        super().__init__(location=str(settings.PRIVATE_DECLARATION_ROOT))
+
+
+private_storage = PrivateDeclarationStorage()
 
 DOCUMENT_KEYS = [
     "photo",

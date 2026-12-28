@@ -25,10 +25,10 @@ export default function AboutUsPage() {
             </div>
             <div>
               <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
-                {inst?.institution_name || "Vanguard Medical College & Hospital (Placeholder)"}
+                {inst?.institution_name || "VMCH"}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Internal Administration & Automation System &bull; Version {inst?.app_version || "1.0.0-phase1"}
+                Internal Administration &amp; Automation System &bull; Version {inst?.app_version || "1.5.0"}
               </p>
             </div>
           </div>
@@ -76,7 +76,7 @@ export default function AboutUsPage() {
               <Code2 className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold text-slate-700 dark:text-slate-200">Developer Information</p>
-                <p className="text-slate-500 dark:text-slate-400">{inst?.developer_info || "-"}</p>
+                <p className="text-slate-500 dark:text-slate-400">{inst?.developer_info || "NOVEA — Developed by Martin"}</p>
               </div>
             </div>
 

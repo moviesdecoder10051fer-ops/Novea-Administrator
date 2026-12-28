@@ -9,9 +9,16 @@ import { apiFetch, ApiError } from "@/lib/api";
 interface HRDashboardData {
   total_openings: number;
   total_applications: number;
+  pending_review_count: number;
   shortlisted_count: number;
+  interview_scheduled_count: number;
+  interview_completed_count: number;
   interview_count: number;
   selected_count: number;
+  rejected_count: number;
+  waitlisted_count: number;
+  offer_issued_count: number;
+  joining_pending_count: number;
   onboarding_count: number;
   converted_count: number;
   recent_applications: {
@@ -53,12 +60,17 @@ export default function HRDashboardPage() {
   }
 
   const kpis = [
-    { label: "Published Openings", value: data?.total_openings ?? 0, icon: Briefcase, href: "/hr/jobs" },
     { label: "Total Applications", value: data?.total_applications ?? 0, icon: Users, href: "/hr/applications" },
+    { label: "Pending Review", value: data?.pending_review_count ?? 0, icon: Briefcase, href: "/hr/applications?status=Submitted,Under Review" },
     { label: "Shortlisted", value: data?.shortlisted_count ?? 0, icon: UserCheck, href: "/hr/applications?status=Shortlisted" },
-    { label: "Interviews", value: data?.interview_count ?? 0, icon: CalendarCheck, href: "/hr/interviews" },
-    { label: "Onboarding / Selected", value: (data?.selected_count ?? 0) + (data?.onboarding_count ?? 0), icon: ClipboardCheck, href: "/hr/onboarding" },
-    { label: "Converted to Employee", value: data?.converted_count ?? 0, icon: CheckCircle2, href: "/employees" },
+    { label: "Interview Scheduled", value: data?.interview_scheduled_count ?? 0, icon: CalendarCheck, href: "/hr/applications?status=Interview Scheduled" },
+    { label: "Interview Completed", value: data?.interview_completed_count ?? 0, icon: CalendarCheck, href: "/hr/applications?status=Interview Completed" },
+    { label: "Selected", value: data?.selected_count ?? 0, icon: CheckCircle2, href: "/hr/applications?status=Selected" },
+    { label: "Rejected", value: data?.rejected_count ?? 0, icon: Users, href: "/hr/applications?status=Rejected" },
+    { label: "Waiting List", value: data?.waitlisted_count ?? 0, icon: Users, href: "/hr/applications?status=Waitlisted" },
+    { label: "Offer Issued", value: data?.offer_issued_count ?? 0, icon: ClipboardCheck, href: "/hr/applications?status=Offer Issued" },
+    { label: "Joining Pending", value: data?.joining_pending_count ?? 0, icon: ClipboardCheck, href: "/hr/applications?status=Offer Accepted,Document Verification,Joining Confirmed" },
+    { label: "Converted to Employee", value: data?.converted_count ?? 0, icon: CheckCircle2, href: "/hr/applications?status=Converted to Employee" },
   ];
 
   return (

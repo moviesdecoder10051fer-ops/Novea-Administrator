@@ -2,6 +2,7 @@ from datetime import date
 from django.db import transaction
 from rest_framework import serializers
 from core.calculations import calculate_employee_experience
+from core.models import DeveloperConfig
 from .models import Employee
 
 
@@ -52,6 +53,13 @@ class EmployeeSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "created_at", "updated_at"]
         extra_kwargs = {
             "employee_id": {"required": False, "allow_blank": True},
+            "email": {"required": False, "allow_blank": True, "allow_null": True},
+            "gender": {"required": False, "allow_blank": True},
+            "contact_number": {"required": False, "allow_blank": True},
+            "address": {"required": False, "allow_blank": True},
+            "qualification": {"required": False, "allow_blank": True},
+            "employee_category": {"required": False, "allow_blank": True},
+            "employment_type": {"required": False, "allow_blank": True},
         }
 
     def get_calculated_experience(self, obj):
@@ -102,36 +110,66 @@ class EmployeeSerializer(serializers.ModelSerializer):
             "total_teaching_experience": f"{ty} years, {tm} months",
         }
 
+    def validate_email(self, value):
+        cleaned = (value or "").strip()
+        if not cleaned:
+            return None
+        qs = Employee.objects.filter(email__iexact=cleaned)
+        if self.instance:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError("An employee with this email already exists.")
+        return cleaned
+
     def validate(self, attrs):
         dob = attrs.get("date_of_birth") or (self.instance.date_of_birth if self.instance else None)
         doj = attrs.get("date_of_joining") or (self.instance.date_of_joining if self.instance else None)
+        end_date = attrs.get("employment_end_date", self.instance.employment_end_date if self.instance else None)
         today = date.today()
         if dob and dob >= today:
             raise serializers.ValidationError({"date_of_birth": "Date of birth must be in the past."})
         if dob and doj and doj <= dob:
             raise serializers.ValidationError({"date_of_joining": "Date of joining must be after date of birth."})
+        if doj and end_date and end_date < doj:
+            raise serializers.ValidationError({"employment_end_date": "Employment end date cannot be before date of joining."})
+
+        emp_status = attrs.get("employment_status") or (self.instance.employment_status if self.instance else Employee.EmploymentStatus.ACTIVE)
+        if emp_status != Employee.EmploymentStatus.DRAFT:
+            field_cfg = DeveloperConfig.get_config("form_field_config")
+            required_fields = field_cfg.get("employee_required_fields") or []
+            for req_field in required_fields:
+                if req_field in ("full_name", "date_of_birth", "department", "designation", "date_of_joining"):
+                    continue
+                val = attrs.get(req_field) if req_field in attrs else (getattr(self.instance, req_field, None) if self.instance else None)
+                if val is None or (isinstance(val, str) and not val.strip()):
+                    raise serializers.ValidationError({req_field: f"{req_field.replace('_', ' ').title()} is required by institutional configuration."})
         return attrs
 
     @transaction.atomic
     def create(self, validated_data):
         emp_id = (validated_data.get("employee_id") or "").strip()
         if not emp_id or emp_id.upper() == "AUTO":
+            cfg = DeveloperConfig.get_config("employee_id_config")
+            raw_prefix = str(cfg.get("prefix") or "EMP").strip()
+            padding = int(cfg.get("padding") or 4)
+            sep = str(cfg.get("separator") or "-")
             year = (validated_data.get("date_of_joining") or date.today()).year
-            prefix = f"EMP-{year}-"
+            prefix = f"{raw_prefix}{sep}{year}{sep}" if sep else f"{raw_prefix}-{year}-"
             last = (
-                Employee.objects.filter(employee_id__startswith=prefix)
+                Employee.objects.select_for_update()
+                .filter(employee_id__startswith=prefix)
                 .order_by("-employee_id")
                 .first()
             )
             seq = 1
             if last:
                 try:
-                    seq = int(last.employee_id.split("-")[-1]) + 1
+                    seq = int(last.employee_id.replace(prefix, "")) + 1
                 except (ValueError, IndexError):
                     seq = Employee.objects.count() + 1
-            emp_id = f"{prefix}{seq:04d}"
+            emp_id = f"{prefix}{seq:0{padding}d}"
             while Employee.objects.filter(employee_id=emp_id).exists():
                 seq += 1
-                emp_id = f"{prefix}{seq:04d}"
+                emp_id = f"{prefix}{seq:0{padding}d}"
             validated_data["employee_id"] = emp_id
         return super().create(validated_data)

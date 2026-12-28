@@ -158,6 +158,7 @@ class ChangePasswordView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         user.set_password(serializer.validated_data["new_password"])
+        user.must_change_password = False
         user.save()
         login(request, user)
         log_audit(
@@ -167,7 +168,7 @@ class ChangePasswordView(APIView):
             resource_id=str(user.id),
             outcome=AuditLog.Outcome.SUCCESS,
         )
-        return Response({"detail": "Password updated successfully."})
+        return Response({"detail": "Password updated successfully.", "user": UserSerializer(user).data})
 
 
 class UserManagementViewSet(viewsets.ModelViewSet):
@@ -182,7 +183,10 @@ class UserManagementViewSet(viewsets.ModelViewSet):
         return UserSerializer
 
     def perform_create(self, serializer):
-        user = serializer.save()
+        extra = {}
+        if not getattr(self.request.user, "can_manage_developer_masters", False):
+            extra["can_manage_developer_masters"] = False
+        user = serializer.save(**extra)
         log_audit(
             self.request,
             action="USER_CREATED",
@@ -192,7 +196,10 @@ class UserManagementViewSet(viewsets.ModelViewSet):
         )
 
     def perform_update(self, serializer):
-        user = serializer.save()
+        extra = {}
+        if not getattr(self.request.user, "can_manage_developer_masters", False):
+            extra["can_manage_developer_masters"] = serializer.instance.can_manage_developer_masters
+        user = serializer.save(**extra)
         log_audit(
             self.request,
             action="USER_UPDATED",
