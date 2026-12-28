@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -83,9 +84,12 @@ export default function LoginPage() {
       <header className="relative z-10 bg-white border-b border-slate-200 shadow-sm">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-3 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
-            <img
+            <Image
               src="/vmch-logo.svg"
               alt="VMCH Emblem"
+              width={48}
+              height={48}
+              unoptimized
               className="h-11 w-11 sm:h-12 sm:w-12 shrink-0 object-contain"
             />
             <div className="min-w-0">
@@ -99,9 +103,12 @@ export default function LoginPage() {
           </div>
 
           <div className="hidden sm:flex items-center shrink-0">
-            <img
+            <Image
               src="/csvs-logo.svg"
               alt="CSVS IT Tech"
+              width={120}
+              height={40}
+              unoptimized
               className="h-10 w-auto object-contain"
             />
           </div>

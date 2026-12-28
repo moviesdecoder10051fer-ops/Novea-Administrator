@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { FileText, Printer, Search } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
@@ -205,7 +206,7 @@ function StudentReportInner() {
           <div className="space-y-5">
             <div className="flex items-start justify-between border-b-2 border-[#153e75] pb-4">
               <div className="flex items-center gap-3">
-                <img src="/vmch-logo.svg" alt="VMCH Logo" className="h-12 w-12 object-contain" />
+                <Image src="/vmch-logo.svg" alt="VMCH Logo" width={48} height={48} unoptimized className="h-12 w-12 object-contain" />
                 <div>
                   <h1 className="text-base font-bold text-[#153e75]">{data.institution.institution_name}</h1>
                   <p className="text-xs text-slate-600">{data.institution.address}</p>

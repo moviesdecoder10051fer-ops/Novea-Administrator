@@ -244,6 +244,7 @@ def serialize_employee_declaration(
 
     payload = {
         "full_name": employee.full_name,
+        "salutation_name": re.sub(r"^\s*dr\.?\s+", "", employee.full_name or "", flags=re.IGNORECASE).strip() or employee.full_name,
         "dob": employee.date_of_birth.isoformat() if employee.date_of_birth else "",
         "age": age,
         "department": employee.department.name if employee.department else "",

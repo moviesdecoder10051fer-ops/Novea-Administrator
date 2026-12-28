@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.4.1-phase1-declarations-polish] - 2026-12-28
+### Fixed & Improved
+- Fixed duplicate `Dr.` salutations across all three declaration templates (`faculty`, `faculty_sr_tutor`, `resident_sr`) via `salutation_name` normalization in `backend/declarations/services.py` and added regression test `test_salutation_age_and_non_overlapping_experience`.
+- Replaced `<img>` elements with `next/image` (`<Image unoptimized />`) across login, AppShell, declaration preview, and printable report headers, reducing ESLint warnings from 10 to 2 informational TanStack Table notices.
+
 ## [1.4.0-phase1-declarations] - 2026-12-28
 ### Added & Changed
 - Integrated all three NMC/VMCH Employee Declaration forms (`faculty`, `faculty_sr_tutor`, `resident_sr`) plus combined 3-form PDF generation via `backend/declarations/` (Jinja2 + WeasyPrint 70.0 + `pypdf`) with SSRF-hardened `url_fetcher` and `Cache-Control: no-store`.

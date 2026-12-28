@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -177,9 +178,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
 
             <Link href="/dashboard" className="flex items-center gap-3 min-w-0">
-              <img
+              <Image
                 src="/vmch-logo.svg"
                 alt="VMCH Logo"
+                width={40}
+                height={40}
+                unoptimized
                 className="h-10 w-10 shrink-0 object-contain"
               />
               <div className="min-w-0">
@@ -202,9 +206,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             )}
 
-            <img
+            <Image
               src="/csvs-logo.svg"
               alt="CSVS IT Tech"
+              width={96}
+              height={32}
+              unoptimized
               className="hidden md:block h-8 w-auto object-contain"
             />
 
@@ -393,7 +400,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <div className="flex items-center justify-between px-4 h-16 border-b border-white/10">
                 <div className="flex items-center gap-2.5">
-                  <img src="/vmch-logo.svg" alt="VMCH" className="h-8 w-8" />
+                  <Image src="/vmch-logo.svg" alt="VMCH" width={32} height={32} unoptimized className="h-8 w-8" />
                   <span className="text-sm font-bold">VMCH Admin</span>
                 </div>
                 <button

@@ -187,3 +187,43 @@ def test_declaration_rendering_zero_values_and_combined_pdf(decl_env):
     tpl = client.get("/api/v1/declarations/import-template/?file_format=xlsx")
     assert tpl.status_code == 200
     assert "Declaration_Import_Template.xlsx" in tpl["Content-Disposition"]
+
+
+@pytest.mark.django_db
+def test_salutation_age_and_non_overlapping_experience(decl_env):
+    from datetime import date
+    from declarations.models import EmployeeExperiencePeriod
+    from declarations.services import serialize_employee_declaration, render_declaration_pdf
+
+    emp = decl_env["emp"]
+    emp.full_name = "Dr. Martin (TEST DATA)"
+    emp.date_of_birth = date(1982, 5, 14)
+    emp.save(update_fields=["full_name", "date_of_birth"])
+
+    # Clear fixture periods so we test exact union of overlapping periods:
+    # 2012-08-01..2015-08-01 and 2014-08-01..2016-08-01 -> union 2012-08-01..2016-08-01 = 4 years, 0 months
+    EmployeeExperiencePeriod.objects.filter(employee=emp).delete()
+    EmployeeExperiencePeriod.objects.create(
+        employee=emp, role_key="tutor", department="Anatomy", institution="Test College A",
+        from_date=date(2012, 8, 1), to_date=date(2015, 8, 1),
+    )
+    EmployeeExperiencePeriod.objects.create(
+        employee=emp, role_key="asst_prof", department="Anatomy", institution="Test College B",
+        from_date=date(2014, 8, 1), to_date=date(2016, 8, 1),
+    )
+
+    ser = serialize_employee_declaration(
+        emp, "faculty", academic_year="2026-27", financial_year="2026-27", as_of_date=date(2026, 12, 28)
+    )
+    assert ser["context"]["age"] == 44
+    assert ser["context"]["salutation_name"] == "Martin (TEST DATA)"
+    assert ser["context"]["total_teaching_experience"] == "4 years, 0 months"
+
+    for fid in ("faculty", "faculty_sr_tutor", "resident_sr"):
+        pdf_bytes = render_declaration_pdf(
+            emp, fid, academic_year="2026-27", financial_year="2026-27", as_of_date=date(2026, 12, 28), draft_mode=True
+        )
+        extracted = "\n".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(pdf_bytes)).pages)
+        assert "Dr. Dr." not in extracted, f"Duplicate Dr. found in {fid} PDF"
+        assert "Dr. Martin (TEST DATA)" in extracted
+

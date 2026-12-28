@@ -146,7 +146,7 @@ International conference: {{ nz(o.international) }}</p>
 <div class="pb">
 <h2>DECLARATION</h2>
 <ol>
-<li>I, Dr. {{ f(e.full_name) }} am working in the capacity of {{ f(e.designation, 150) }} in the Department of {{ f(e.department, 150) }} at {{ f(e.college_name, 200) }} Medical College and do hereby give an undertaking that I am employed as a full time teaching faculty, working from {{ f(e.work_from, 50) }} A.M. to {{ f(e.work_to, 50) }} P.M. daily at this Institute.</li>
+<li>I, Dr. {{ f(e.salutation_name) }} am working in the capacity of {{ f(e.designation, 150) }} in the Department of {{ f(e.department, 150) }} at {{ f(e.college_name, 200) }} Medical College and do hereby give an undertaking that I am employed as a full time teaching faculty, working from {{ f(e.work_from, 50) }} A.M. to {{ f(e.work_to, 50) }} P.M. daily at this Institute.</li>
 <li>I have not made myself available to any other Medical College/Institution in any discipline, in the capacity of a teaching faculty, administrator or advisor in the current academic year for the purpose of NMC/MCI assessments.</li>
 <li>I do hereby solemnly declare that (tick the applicable clause):<br>
 {% set pp = e.private_practice or {} %}
@@ -164,7 +164,7 @@ International conference: {{ nz(o.international) }}</p>
 <h2>ENDORSEMENT</h2>
 <ol>
 <li>This endorsement is the certification that the undersigned has satisfied herself/himself about the correctness, authenticity and veracity of the content of this declaration form in its entirety and endorsed the above declaration as true and correct. <b>I have personally verified all the certificates/documents submitted by the teaching faculty with the original certificates and documents that were submitted by her/him to the Institute and confirmed the same with the concerned Institute and have found them to be correct and authentic.</b></li>
-<li>I also confirm that Dr. {{ f(e.full_name) }} is not indulging in private practice of any kind or carrying out any other professional or other commercial activity during college working hours, from {{ f(e.work_from, 50) }} AM to {{ f(e.work_to, 50) }} PM, since she/he has joined the Institute.</li>
+<li>I also confirm that Dr. {{ f(e.salutation_name) }} is not indulging in private practice of any kind or carrying out any other professional or other commercial activity during college working hours, from {{ f(e.work_from, 50) }} AM to {{ f(e.work_to, 50) }} PM, since she/he has joined the Institute.</li>
 <li>In the event of this declaration turning out to be false or incorrect or any part of this declaration subsequently turning out to be false or incorrect or it comes to light that there has been suppression of any material information, it is understood and accepted that the undersigned shall also be equally responsible besides the declarant herself/himself, for the misdeclaration or misstatement.</li>
 </ol>
 <p>Date:<br>Place:</p>

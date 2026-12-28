@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -285,7 +286,7 @@ function DeclarationsInner() {
                   <div className="flex items-center gap-3">
                     <div className="h-14 w-12 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 overflow-hidden flex items-center justify-center shrink-0">
                       {photoUrl ? (
-                        <img src={photoUrl} alt="Employee" className="h-full w-full object-cover" />
+                        <Image src={photoUrl} alt="Employee" width={48} height={56} unoptimized className="h-full w-full object-cover" />
                       ) : (
                         <UserIcon className="h-6 w-6 text-slate-400" />
                       )}
