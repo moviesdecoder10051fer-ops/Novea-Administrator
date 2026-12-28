@@ -46,6 +46,7 @@ const DEFAULT_VISIBLE_COLS: VisibilityState = {
   registration_number: true,
   full_name: true,
   academic_year_label: true,
+  calculated_academic_year: true,
   course_name: true,
   department_name: true,
   specialization: false,
@@ -62,6 +63,7 @@ const ALL_DATA_COLS = [
   { key: "registration_number", label: "Registration No." },
   { key: "full_name", label: "Full Name" },
   { key: "academic_year_label", label: "Academic Year" },
+  { key: "calculated_academic_year", label: "Current Study Year" },
   { key: "course_name", label: "Course" },
   { key: "department_name", label: "Department" },
   { key: "specialization", label: "Specialization" },
@@ -299,6 +301,15 @@ export default function PGStudentListingPage() {
       },
       { accessorKey: "full_name", header: "Full Name" },
       { accessorKey: "academic_year_label", header: "Academic Year" },
+      {
+        id: "calculated_academic_year",
+        header: "Current Study Year",
+        cell: ({ row }) => (
+          <span className={row.original.calculated_progression?.review_required ? "font-semibold text-amber-700 dark:text-amber-400" : ""}>
+            {row.original.calculated_progression?.display || row.original.academic_year_label}
+          </span>
+        ),
+      },
       { accessorKey: "course_name", header: "Course" },
       { accessorKey: "department_name", header: "Department" },
       { accessorKey: "specialization", header: "Specialization" },
@@ -898,6 +909,7 @@ export default function PGStudentListingPage() {
                 <div><span className="text-slate-500">Course:</span> <strong>{viewStudent.course_name}</strong></div>
                 <div><span className="text-slate-500">Department:</span> <strong>{viewStudent.department_name}</strong></div>
                 <div><span className="text-slate-500">Academic Year:</span> <strong>{viewStudent.academic_year_label}</strong></div>
+                <div><span className="text-slate-500">Current Study Year:</span> <strong>{viewStudent.calculated_progression?.display || "-"}</strong></div>
                 <div><span className="text-slate-500">Admission No:</span> <strong className="font-mono">{viewStudent.admission_number}</strong></div>
                 <div><span className="text-slate-500">Admission:</span> <StatusBadge status={viewStudent.admission_status} /></div>
                 <div><span className="text-slate-500">Status:</span> <StatusBadge status={viewStudent.student_status} /></div>

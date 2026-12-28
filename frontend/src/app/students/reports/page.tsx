@@ -238,7 +238,7 @@ function StudentReportInner() {
                     <th className="border border-slate-300 px-2 py-1.5 text-left">Reg. No.</th>
                     <th className="border border-slate-300 px-2 py-1.5 text-left">Full Name</th>
                     <th className="border border-slate-300 px-2 py-1.5 text-left">Course</th>
-                    <th className="border border-slate-300 px-2 py-1.5 text-left">Academic Year</th>
+                    <th className="border border-slate-300 px-2 py-1.5 text-left">Current Study Year</th>
                     <th className="border border-slate-300 px-2 py-1.5 text-left">Status</th>
                   </tr>
                 </thead>
@@ -250,7 +250,7 @@ function StudentReportInner() {
                       <td className="border border-slate-300 px-2 py-1.5 font-mono">{stu.registration_number}</td>
                       <td className="border border-slate-300 px-2 py-1.5 font-medium">{stu.full_name}</td>
                       <td className="border border-slate-300 px-2 py-1.5">{stu.course_name}</td>
-                      <td className="border border-slate-300 px-2 py-1.5">{stu.academic_year_label}</td>
+                      <td className="border border-slate-300 px-2 py-1.5">{stu.calculated_progression?.display || stu.academic_year_label}</td>
                       <td className="border border-slate-300 px-2 py-1.5">{stu.student_status}</td>
                     </tr>
                   ))}

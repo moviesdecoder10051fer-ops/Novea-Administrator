@@ -6,6 +6,7 @@ from decimal import Decimal, InvalidOperation
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.datavalidation import DataValidation
 
 from core.models import AcademicYear, Course, Department, Designation
 from employees.models import Employee
@@ -454,20 +455,42 @@ def validate_student_rows(raw_rows: list[dict[str, str]], mapping: dict[str, str
     }
 
 
-def build_import_template(module: str, fmt: str = "xlsx") -> bytes:
+def build_import_template(module: str, fmt: str = "xlsx", mode: str = "sample") -> bytes:
     if module == "employees":
+        sheet_name = "Employees"
         headers = [
             "employee_id", "full_name", "date_of_birth", "gender", "contact_number",
             "email", "address", "department", "designation", "employee_category",
             "date_of_joining", "employment_type", "employment_status", "qualification",
-            "experience_years", "remarks",
+            "remarks",
         ]
-        sample = [
-            "EMP-2025-9001", "Dr. Sample Name", "1985-05-15", "Female", "0900009001",
-            "sample.emp@demo.local", "Campus Block A", "General Medicine", "Professor",
-            "Teaching", "2025-07-01", "Permanent", "Active", "MD", "5.0", "Sample row (replace or delete)",
+        samples = [
+            [
+                "EMP-2025-9001", "Dr. Sample Faculty One", "1985-05-15", "Female", "0900009001",
+                "sample.emp1@demo.local", "Campus Block A", "General Medicine", "Professor",
+                "Teaching", "2022-06-15", "Permanent", "Active", "MD", "Synthetic sample row",
+            ],
+            [
+                "", "Sample Staff Two", "1990-11-20", "Male", "0900009002",
+                "sample.emp2@demo.local", "Campus Block B", "Administration", "Administrative Officer",
+                "Administrative", "2024-01-10", "Permanent", "Active", "MBA", "Leave employee_id blank for auto-ID",
+            ],
+        ]
+        required_notes = [
+            ("employee_id", "Optional — leave blank to auto-generate (EMP-YYYY-XXXX). Leading zeros preserved."),
+            ("full_name", "Required — full name of employee."),
+            ("date_of_birth", "Required — YYYY-MM-DD format."),
+            ("gender", "Required — Male, Female, or Other."),
+            ("contact_number", "Required — phone number (text formatted to preserve leading zeros)."),
+            ("email", "Required — unique institutional or contact email."),
+            ("address", "Required — residential address."),
+            ("department", "Required — exact Department name or code from system master list."),
+            ("designation", "Required — exact Designation title or code from system master list."),
+            ("date_of_joining", "Required — YYYY-MM-DD format. Experience is calculated automatically by the system."),
+            ("qualification", "Required — highest qualification."),
         ]
     else:
+        sheet_name = "Students"
         headers = [
             "student_id", "registration_number", "admission_number", "full_name",
             "date_of_birth", "gender", "contact_number", "email", "address",
@@ -475,36 +498,104 @@ def build_import_template(module: str, fmt: str = "xlsx") -> bytes:
             "date_of_joining", "previous_qualification", "previous_institution",
             "admission_status", "student_status", "remarks",
         ]
-        sample = [
-            "STU-2025-9001", "0025STU09001", "ADM-2025-09001", "Sample Student",
-            "1999-04-20", "Male", "0800009001", "sample.stu@demo.local", "Hostel Block B",
-            "2025-2026", "MD General Medicine", "General Medicine", "General Track",
-            "2025-08-01", "MBBS", "Demo Medical College", "Confirmed", "Active", "Sample row (replace or delete)",
+        samples = [
+            [
+                "STU-2025-9001", "0025STU09001", "ADM-2025-09001", "Sample Student One",
+                "1999-04-20", "Male", "0800009001", "sample.stu1@demo.local", "Hostel Block B",
+                "2025-2026", "MD General Medicine", "General Medicine", "General Track",
+                "2025-08-01", "MBBS", "Demo Medical College", "Confirmed", "Active", "Synthetic sample row",
+            ],
+            [
+                "", "0025STU09002", "ADM-2025-09002", "Sample Student Two",
+                "2000-09-12", "Female", "0800009002", "sample.stu2@demo.local", "Hostel Block C",
+                "2025-2026", "MS General Surgery", "General Surgery", "Surgical Track",
+                "2025-08-05", "MBBS", "Demo Medical College", "Confirmed", "Active", "Current academic year is auto-calculated",
+            ],
+        ]
+        required_notes = [
+            ("student_id", "Optional — leave blank to auto-generate. Leading zeros preserved."),
+            ("registration_number", "Required — unique registration number (leading zeros preserved)."),
+            ("admission_number", "Required — unique admission number."),
+            ("full_name", "Required — student full name."),
+            ("date_of_birth", "Required — YYYY-MM-DD format."),
+            ("gender", "Required — Male, Female, or Other."),
+            ("contact_number", "Required — phone number."),
+            ("email", "Required — unique email address."),
+            ("address", "Required — residential/hostel address."),
+            ("academic_year", "Required — e.g. 2025-2026. Study year is calculated automatically."),
+            ("course", "Required — exact Course name or code."),
+            ("department", "Required — exact Department name or code."),
+            ("date_of_joining", "Required — YYYY-MM-DD format."),
+            ("previous_qualification", "Required — e.g. MBBS, B.Sc."),
+            ("previous_institution", "Required — previous institution name."),
         ]
 
     if fmt == "csv":
         buf = io.StringIO()
         writer = csv.writer(buf)
         writer.writerow(headers)
-        writer.writerow([sanitize_csv_cell(v) for v in sample])
+        if mode != "blank":
+            for s in samples:
+                writer.writerow([sanitize_csv_cell(v) for v in s])
         return buf.getvalue().encode("utf-8-sig")
 
     wb = Workbook()
     ws = wb.active
-    ws.title = "Import Template"
+    ws.title = sheet_name
     ws.append(headers)
-    ws.append(sample)
+    if mode != "blank":
+        for s in samples:
+            ws.append(s)
+
     fill = PatternFill(start_color="153E75", end_color="153E75", fill_type="solid")
     font = Font(bold=True, color="FFFFFF")
     for idx in range(1, len(headers) + 1):
         c = ws.cell(row=1, column=idx)
         c.fill = fill
         c.font = font
-        ws.column_dimensions[get_column_letter(idx)].width = max(16, len(headers[idx - 1]) + 4)
-    # Preserve leading zeros on text IDs
-    for col_idx in (1, 2, 3, 5, 7):
-        ws.cell(row=2, column=col_idx).number_format = "@"
+        ws.column_dimensions[get_column_letter(idx)].width = max(18, len(headers[idx - 1]) + 4)
+
+    # Preserve leading zeros & date formats
+    text_cols = {1, 5} if module == "employees" else {1, 2, 3, 7}
+    date_cols = {3, 11} if module == "employees" else {5, 14}
+    max_data_row = max(20, len(samples) + 1)
+    for r in range(2, max_data_row + 1):
+        for c_idx in text_cols:
+            ws.cell(row=r, column=c_idx).number_format = "@"
+        for c_idx in date_cols:
+            ws.cell(row=r, column=c_idx).number_format = "yyyy-mm-dd"
+
+    # Dropdown validations for master data
+    depts = list(Department.objects.filter(is_active=True).values_list("name", flat=True)[:25])
+    gender_dv = DataValidation(type="list", formula1='"Male,Female,Other"', allow_blank=True)
+    ws.add_data_validation(gender_dv)
+    gender_dv.add(f"{'D' if module == 'employees' else 'F'}2:{'D' if module == 'employees' else 'F'}500")
+
+    if depts:
+        dept_formula = '"' + ",".join(d.replace('"', "") for d in depts)[:250] + '"'
+        dept_dv = DataValidation(type="list", formula1=dept_formula, allow_blank=True)
+        ws.add_data_validation(dept_dv)
+        dept_col = "H" if module == "employees" else "L"
+        dept_dv.add(f"{dept_col}2:{dept_col}500")
+
     ws.freeze_panes = "A2"
+
+    # Instructions worksheet
+    ws_info = wb.create_sheet(title="Instructions")
+    ws_info.append(["VMCH Bulk Import Template Instructions"])
+    ws_info["A1"].font = Font(bold=True, size=13, color="153E75")
+    ws_info.append(["1. Enter or paste records into the first worksheet without renaming header columns."])
+    ws_info.append(["2. Dates must use YYYY-MM-DD format (e.g., 2025-07-01)."])
+    ws_info.append(["3. Calculated fields (Employee Experience & Student Current Year) are computed automatically after import."])
+    ws_info.append([])
+    ws_info.append(["Column Name", "Requirement & Format"])
+    ws_info["A6"].font = Font(bold=True)
+    ws_info["B6"].font = Font(bold=True)
+    for field_name, note in required_notes:
+        ws_info.append([field_name, note])
+    ws_info.column_dimensions["A"].width = 26
+    ws_info.column_dimensions["B"].width = 80
+
     out = io.BytesIO()
     wb.save(out)
     return out.getvalue()

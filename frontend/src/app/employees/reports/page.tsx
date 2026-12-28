@@ -239,6 +239,7 @@ function EmployeeReportInner() {
                     <th className="border border-slate-300 px-2 py-1.5 text-left">Department</th>
                     <th className="border border-slate-300 px-2 py-1.5 text-left">Designation</th>
                     <th className="border border-slate-300 px-2 py-1.5 text-left">Joining Date</th>
+                    <th className="border border-slate-300 px-2 py-1.5 text-left">Experience</th>
                     <th className="border border-slate-300 px-2 py-1.5 text-left">Status</th>
                   </tr>
                 </thead>
@@ -251,6 +252,7 @@ function EmployeeReportInner() {
                       <td className="border border-slate-300 px-2 py-1.5">{emp.department_name}</td>
                       <td className="border border-slate-300 px-2 py-1.5">{emp.designation_title}</td>
                       <td className="border border-slate-300 px-2 py-1.5">{emp.date_of_joining}</td>
+                      <td className="border border-slate-300 px-2 py-1.5">{emp.calculated_experience?.display || "N/A"}</td>
                       <td className="border border-slate-300 px-2 py-1.5">{emp.employment_status}</td>
                     </tr>
                   ))}

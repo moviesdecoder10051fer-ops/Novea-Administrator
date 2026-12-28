@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 
 from accounts.permissions import CanWriteRecords
 from core.audit import log_audit
+from core.calculations import calculate_employee_experience, calculate_student_progression
 from core.models import AcademicYear, Course, Department, Designation, InstitutionSettings, ReportSettings
 from employees.models import Employee
 from employees.serializers import EmployeeSerializer
@@ -41,7 +42,7 @@ EMPLOYEE_COLUMNS = [
     ("contact_number", "Contact Number"),
     ("email", "Email"),
     ("qualification", "Qualification"),
-    ("experience_years", "Experience (Yrs)"),
+    ("calculated_experience", "Experience"),
     ("gender", "Gender"),
     ("date_of_birth", "Date of Birth"),
     ("address", "Address"),
@@ -56,6 +57,7 @@ STUDENT_COLUMNS = [
     ("admission_number", "Admission No."),
     ("full_name", "Full Name"),
     ("academic_year_label", "Academic Year"),
+    ("calculated_academic_year", "Current Study Year"),
     ("course_name", "Course"),
     ("department_name", "Department"),
     ("specialization", "Specialization"),
@@ -163,6 +165,12 @@ def _extract_emp_value(emp: Employee, key: str):
         return emp.department.name if emp.department else ""
     if key == "designation_title":
         return emp.designation.title if emp.designation else ""
+    if key == "calculated_experience":
+        return calculate_employee_experience(
+            emp.date_of_joining,
+            employment_end_date=emp.employment_end_date,
+            employment_status=emp.employment_status,
+        )["display"]
     return getattr(emp, key, "")
 
 
@@ -173,6 +181,20 @@ def _extract_stu_value(stu: PGStudent, key: str):
         return stu.course.name if stu.course else ""
     if key == "department_name":
         return stu.department.name if stu.department else ""
+    if key == "calculated_academic_year":
+        inst = InstitutionSettings.get_solo()
+        start_date = stu.academic_start_date or (stu.academic_year.start_date if stu.academic_year else stu.date_of_joining)
+        duration = stu.programme_duration_years or (stu.course.duration_years if stu.course else 3)
+        return calculate_student_progression(
+            academic_start_date=start_date,
+            programme_duration_years=duration,
+            progression_exception=stu.progression_exception,
+            progression_offset_years=stu.progression_offset_years,
+            completion_confirmed=stu.completion_confirmed,
+            student_status=stu.student_status,
+            calendar_start_month=inst.academic_year_start_month,
+            calendar_start_day=inst.academic_year_start_day,
+        )["display"]
     return getattr(stu, key, "")
 
 
@@ -438,16 +460,18 @@ class ImportTemplateView(APIView):
         if module not in ("employees", "students"):
             return Response({"detail": "Invalid module."}, status=status.HTTP_400_BAD_REQUEST)
         fmt = (request.query_params.get("file_format") or request.query_params.get("fmt") or "xlsx").lower()
+        mode = (request.query_params.get("mode") or "sample").lower()
         if fmt not in ("xlsx", "csv"):
             return Response({"detail": "Format must be xlsx or csv."}, status=status.HTTP_400_BAD_REQUEST)
-        payload = build_import_template(module, fmt)
+        payload = build_import_template(module, fmt, mode=mode)
         ctype = (
             "text/csv; charset=utf-8"
             if fmt == "csv"
             else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         )
+        prefix = "Employee_Import_Template" if module == "employees" else "Student_Import_Template"
         resp = HttpResponse(payload, content_type=ctype)
-        resp["Content-Disposition"] = f'attachment; filename="{module}_import_template.{fmt}"'
+        resp["Content-Disposition"] = f'attachment; filename="{prefix}.{fmt}"'
         return resp
 
 

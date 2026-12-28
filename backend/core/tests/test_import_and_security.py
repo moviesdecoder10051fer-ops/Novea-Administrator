@@ -62,7 +62,7 @@ def test_import_permissions_template_and_csv_workflow(seed_import_env):
     tpl = client.get("/api/v1/imports/employees/template/?file_format=xlsx")
     assert tpl.status_code == 200
     wb_tpl = load_workbook(io.BytesIO(tpl.content))
-    assert wb_tpl.active.title == "Import Template"
+    assert wb_tpl.active.title == "Employees"
 
     f_op = SimpleUploadedFile("emps.csv", csv_bytes, content_type="text/csv")
     prev = client.post("/api/v1/imports/employees/preview/", {"file": f_op}, format="multipart")

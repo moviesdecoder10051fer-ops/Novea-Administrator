@@ -79,6 +79,8 @@ class InstitutionSettings(models.Model):
     website = models.URLField(blank=True, default="https://institution.example.org")
     date_format = models.CharField(max_length=20, default="YYYY-MM-DD")
     time_zone = models.CharField(max_length=64, default="Asia/Kolkata")
+    academic_year_start_month = models.PositiveSmallIntegerField(default=6)
+    academic_year_start_day = models.PositiveSmallIntegerField(default=1)
     about_description = models.TextField(
         default="Internal Administration & Automation System designed to centralize employee and postgraduate student records under the principle: Enter data once. Reuse it everywhere."
     )

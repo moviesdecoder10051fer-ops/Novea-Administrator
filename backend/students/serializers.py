@@ -1,6 +1,8 @@
 from datetime import date
 from django.db import transaction
 from rest_framework import serializers
+from core.calculations import calculate_student_progression
+from core.models import InstitutionSettings
 from .models import PGStudent
 
 
@@ -11,6 +13,7 @@ class PGStudentSerializer(serializers.ModelSerializer):
     department_name = serializers.CharField(source="department.name", read_only=True)
     created_by_username = serializers.CharField(source="created_by.username", read_only=True)
     updated_by_username = serializers.CharField(source="updated_by.username", read_only=True)
+    calculated_progression = serializers.SerializerMethodField()
 
     class Meta:
         model = PGStudent
@@ -33,6 +36,13 @@ class PGStudentSerializer(serializers.ModelSerializer):
             "department",
             "department_name",
             "specialization",
+            "batch_label",
+            "academic_start_date",
+            "programme_duration_years",
+            "progression_exception",
+            "progression_offset_years",
+            "completion_confirmed",
+            "calculated_progression",
             "date_of_joining",
             "previous_qualification",
             "previous_institution",
@@ -50,6 +60,21 @@ class PGStudentSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             "student_id": {"required": False, "allow_blank": True},
         }
+
+    def get_calculated_progression(self, obj):
+        inst = InstitutionSettings.get_solo()
+        start_date = obj.academic_start_date or (obj.academic_year.start_date if obj.academic_year else obj.date_of_joining)
+        duration = obj.programme_duration_years or (obj.course.duration_years if obj.course else 3)
+        return calculate_student_progression(
+            academic_start_date=start_date,
+            programme_duration_years=duration,
+            progression_exception=obj.progression_exception,
+            progression_offset_years=obj.progression_offset_years,
+            completion_confirmed=obj.completion_confirmed,
+            student_status=obj.student_status,
+            calendar_start_month=inst.academic_year_start_month,
+            calendar_start_day=inst.academic_year_start_day,
+        )
 
     def validate(self, attrs):
         dob = attrs.get("date_of_birth") or (self.instance.date_of_birth if self.instance else None)

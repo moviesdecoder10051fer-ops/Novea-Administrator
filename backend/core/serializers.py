@@ -65,6 +65,8 @@ class InstitutionSettingsSerializer(serializers.ModelSerializer):
             "website",
             "date_format",
             "time_zone",
+            "academic_year_start_month",
+            "academic_year_start_day",
             "about_description",
             "app_purpose",
             "app_version",

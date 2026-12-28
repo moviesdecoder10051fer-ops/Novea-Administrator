@@ -1,6 +1,7 @@
 from datetime import date
 from django.db import transaction
 from rest_framework import serializers
+from core.calculations import calculate_employee_experience
 from .models import Employee
 
 
@@ -10,6 +11,7 @@ class EmployeeSerializer(serializers.ModelSerializer):
     designation_title = serializers.CharField(source="designation.title", read_only=True)
     created_by_username = serializers.CharField(source="created_by.username", read_only=True)
     updated_by_username = serializers.CharField(source="updated_by.username", read_only=True)
+    calculated_experience = serializers.SerializerMethodField()
 
     class Meta:
         model = Employee
@@ -29,10 +31,12 @@ class EmployeeSerializer(serializers.ModelSerializer):
             "designation_title",
             "employee_category",
             "date_of_joining",
+            "employment_end_date",
             "employment_type",
             "employment_status",
             "qualification",
             "experience_years",
+            "calculated_experience",
             "remarks",
             "extra_fields",
             "is_archived",
@@ -45,6 +49,13 @@ class EmployeeSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             "employee_id": {"required": False, "allow_blank": True},
         }
+
+    def get_calculated_experience(self, obj):
+        return calculate_employee_experience(
+            obj.date_of_joining,
+            employment_end_date=obj.employment_end_date,
+            employment_status=obj.employment_status,
+        )
 
     def validate(self, attrs):
         dob = attrs.get("date_of_birth") or (self.instance.date_of_birth if self.instance else None)

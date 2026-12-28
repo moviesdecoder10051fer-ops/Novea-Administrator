@@ -92,7 +92,7 @@ test.describe("VMCH Phase 1 End-to-End Browser Verification", () => {
       page.waitForEvent("download"),
       page.click('button:has-text("Excel Template")'),
     ]);
-    expect(tplDl.suggestedFilename()).toContain("employees_import_template.xlsx");
+    expect(tplDl.suggestedFilename()).toContain("Employee_Import_Template.xlsx");
     await page.click('button:has-text("Close")');
 
     // Download Excel & CSV & PDF
@@ -110,9 +110,10 @@ test.describe("VMCH Phase 1 End-to-End Browser Verification", () => {
     ]);
     expect(csvDl.suggestedFilename()).toContain(".csv");
 
-    // 4. Employee Entry & Report
+    // 4. Add Employee & Employee Report
     await page.goto("/employees/entry");
-    await expect(page.getByRole("heading", { name: "New Employee Entry" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Add Employee" })).toBeVisible();
+    await expect(page.getByText("Automatically Calculated Experience")).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "05-employee-entry.png") });
 
     await page.goto("/employees/reports");
@@ -126,6 +127,7 @@ test.describe("VMCH Phase 1 End-to-End Browser Verification", () => {
 
     await page.goto("/students/joining");
     await expect(page.getByRole("heading", { name: "Add Student" })).toBeVisible();
+    await expect(page.getByText("Automatically Calculated Current Academic Year")).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "08-student-joining.png") });
 
     await page.goto("/students/reports");

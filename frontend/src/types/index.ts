@@ -64,10 +64,19 @@ export interface Employee {
   designation_title: string;
   employee_category: string;
   date_of_joining: string;
+  employment_end_date?: string | null;
   employment_type: string;
   employment_status: string;
   qualification: string;
   experience_years: string | number;
+  calculated_experience?: {
+    years: number;
+    months: number;
+    total_months: number;
+    display: string;
+    as_of: string;
+    is_future: boolean;
+  };
   remarks: string;
   extra_fields?: Record<string, unknown>;
   is_archived: boolean;
@@ -96,6 +105,21 @@ export interface PGStudent {
   department: number;
   department_name: string;
   specialization: string;
+  batch_label?: string;
+  academic_start_date?: string | null;
+  programme_duration_years?: number | null;
+  progression_exception?: string;
+  progression_offset_years?: number;
+  completion_confirmed?: boolean;
+  calculated_progression?: {
+    current_academic_period: string;
+    study_year: number;
+    study_year_label: string;
+    programme_duration_years: number;
+    review_required: boolean;
+    status_note: string;
+    display: string;
+  };
   date_of_joining: string;
   previous_qualification: string;
   previous_institution: string;
@@ -127,6 +151,8 @@ export interface InstitutionSettings {
   website: string;
   date_format: string;
   time_zone: string;
+  academic_year_start_month: number;
+  academic_year_start_day: number;
   about_description: string;
   app_purpose: string;
   app_version: string;

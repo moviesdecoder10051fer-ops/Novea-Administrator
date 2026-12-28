@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.3.0-phase1-ux-calculations] - 2026-12-28
+### Added & Changed
+- Added authoritative backend calculation services (`backend/core/calculations.py`) for automatic Employee Experience (`years, months`) and Student Academic Year Progression (`Year X (YYYY–YYYY)` with institution academic calendar & `Review Required` safeguard).
+- Simplified Dashboard, Add Employee, Add Student (with searchable dropdowns & live calculated previews), and Settings (7 role-filtered tabs including `Academic Calendar` & `Departments & Courses`).
+- Upgraded Excel & CSV import templates (`Employee_Import_Template.xlsx/.csv`, `Student_Import_Template.xlsx/.csv`) with `Instructions` worksheet, Excel dropdown validations, and direct round-trip import compatibility.
+
 ## [1.2.0-phase1-import-print] - 2026-12-28
 ### Added & Changed
 - Standardized module navigation and labels (`Add Employee`, `Employee Management`, `Employee Report`, `Add Student`, `Student Management`, `Student Report`).

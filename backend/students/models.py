@@ -22,6 +22,14 @@ class PGStudent(models.Model):
         ON_LEAVE = "On Leave", "On Leave"
         ARCHIVED = "Archived", "Archived"
 
+    class ProgressionException(models.TextChoices):
+        NONE = "none", "None"
+        LATE_ADMISSION = "late_admission", "Late Admission"
+        ACADEMIC_INTERRUPTION = "academic_interruption", "Academic Interruption"
+        REPEATED_YEAR = "repeated_year", "Repeated Year"
+        DEFERRED_PROGRESSION = "deferred_progression", "Deferred Progression"
+        TRANSFER = "transfer", "Transfer Student"
+
     student_id = models.CharField(max_length=32, unique=True, db_index=True)
     registration_number = models.CharField(max_length=50, unique=True, db_index=True)
     full_name = models.CharField(max_length=150, db_index=True)
@@ -42,6 +50,16 @@ class PGStudent(models.Model):
         Department, on_delete=models.PROTECT, related_name="pg_students"
     )
     specialization = models.CharField(max_length=150, blank=True, default="")
+    batch_label = models.CharField(max_length=30, blank=True, default="")
+    academic_start_date = models.DateField(null=True, blank=True)
+    programme_duration_years = models.PositiveSmallIntegerField(null=True, blank=True)
+    progression_exception = models.CharField(
+        max_length=30,
+        choices=ProgressionException.choices,
+        default=ProgressionException.NONE,
+    )
+    progression_offset_years = models.SmallIntegerField(default=0)
+    completion_confirmed = models.BooleanField(default=False)
     date_of_joining = models.DateField(db_index=True)
     previous_qualification = models.CharField(max_length=200)
     previous_institution = models.CharField(max_length=200)

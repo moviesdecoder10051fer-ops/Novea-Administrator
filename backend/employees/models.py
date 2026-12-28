@@ -49,6 +49,7 @@ class Employee(models.Model):
         max_length=30, choices=Category.choices, default=Category.TEACHING
     )
     date_of_joining = models.DateField(db_index=True)
+    employment_end_date = models.DateField(null=True, blank=True)
     employment_type = models.CharField(
         max_length=30, choices=EmploymentType.choices, default=EmploymentType.PERMANENT
     )

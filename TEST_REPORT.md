@@ -2,15 +2,18 @@
 
 ## 1. Automated Backend Tests (`pytest`)
 Executed `cd backend && uv run pytest -v`:
-- **8 / 8 PASSED** in 14.19s:
+- **11 / 11 PASSED** in 14.90s:
   - `test_unauthenticated_access_blocked` — PASSED
-  - `test_login_logout_and_lockout` — PASSED (`HttpOnly` cookie, 5-attempt lockout -> `429`)
-  - `test_rbac_permissions_enforced` — PASSED (Viewer read-only, Operator no user-mgmt/hard-delete, Admin full access)
-  - `test_auto_trigger_disabled_in_phase_1` — PASSED (`module_enabled=False`, `POST`/`PATCH` -> `403`)
-  - `test_exports_excel_pdf_csv_security_and_unicode` — PASSED (empty dataset, leading zeros, Unicode, CSV formula injection protection, valid A4 PDF)
-  - `test_preferences_and_backup_restore` — PASSED (table preferences persistence, SHA-256 backup & confirmed atomic restore)
-  - `test_import_permissions_template_and_csv_workflow` — PASSED (Viewer 403, Operator template download, CSV preview, atomic commit, error report download)
-  - `test_excel_import_and_duplicate_modes_and_formula_protection` — PASSED (Excel import, duplicate `cancel` & `update` modes, Excel formula injection protection)
+  - `test_login_logout_and_lockout` — PASSED
+  - `test_rbac_permissions_enforced` — PASSED
+  - `test_auto_trigger_disabled_in_phase_1` — PASSED
+  - `test_exports_excel_pdf_csv_security_and_unicode` — PASSED
+  - `test_preferences_and_backup_restore` — PASSED
+  - `test_import_permissions_template_and_csv_workflow` — PASSED
+  - `test_excel_import_and_duplicate_modes_and_formula_protection` — PASSED
+  - `test_employee_experience_calculations` — PASSED (leap years, month-end, same-day, future, `employment_end_date`, `2022-06-15` -> `2026-12-28` = `4 years, 6 months`)
+  - `test_student_academic_year_calculations` — PASSED (Year 1–5 progression, calendar boundaries, `Review Required`, `repeated_year` offset)
+  - `test_sample_templates_roundtrip_import_and_exports` — PASSED (`Employee_Import_Template.xlsx` & `Student_Import_Template.csv` round-trip import without header edits + calculated fields in exports)
 
 ## 2. Frontend Checks & Build
 - `npm run lint` — **0 errors** (10 warnings)

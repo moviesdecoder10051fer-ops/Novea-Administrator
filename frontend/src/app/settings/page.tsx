@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import {
+  BookOpen,
+  Calendar,
   DatabaseBackup,
   FileText,
   KeyRound,
@@ -13,7 +15,6 @@ import {
   RotateCcw,
   Save,
   Settings as SettingsIcon,
-  Shield,
   Sun,
   Users,
 } from "lucide-react";
@@ -21,9 +22,19 @@ import { AppShell } from "@/components/layout/AppShell";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { apiFetch, ApiError } from "@/lib/api";
 import { useAuth, useToast } from "@/components/providers/AppProviders";
-import type { AuditLog, BackupMetadata, InstitutionSettings, ReportSettings, User, UserRole } from "@/types";
+import type {
+  AcademicYear,
+  AuditLog,
+  BackupMetadata,
+  Course,
+  Department,
+  InstitutionSettings,
+  ReportSettings,
+  User,
+  UserRole,
+} from "@/types";
 
-type TabKey = "general" | "users" | "appearance" | "reports" | "backup";
+type TabKey = "general" | "calendar" | "master" | "users" | "appearance" | "reports" | "backup";
 
 export default function SettingsPage() {
   const { user } = useAuth();
@@ -37,6 +48,11 @@ export default function SettingsPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [backups, setBackups] = useState<BackupMetadata[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [academicYears, setAcademicYears] = useState<AcademicYear[]>([]);
+  const [newDept, setNewDept] = useState({ name: "", code: "" });
+  const [newCourse, setNewCourse] = useState({ name: "", code: "", department: "", duration_years: "3" });
   const [saving, setSaving] = useState(false);
 
   // New user form
@@ -64,6 +80,9 @@ export default function SettingsPage() {
   }, [toast]);
 
   const loadAdminData = useCallback(async () => {
+    apiFetch<Department[]>("/departments/").then(setDepartments).catch(() => {});
+    apiFetch<Course[]>("/courses/").then(setCourses).catch(() => {});
+    apiFetch<AcademicYear[]>("/academic-years/").then(setAcademicYears).catch(() => {});
     if (!isAdmin) return;
     apiFetch<User[]>("/users/").then((d) => setUsers(Array.isArray(d) ? d : (d as { results: User[] }).results || [])).catch(() => {});
     apiFetch<BackupMetadata[]>("/backups/").then((d) => setBackups(Array.isArray(d) ? d : (d as { results: BackupMetadata[] }).results || [])).catch(() => {});
@@ -183,13 +202,16 @@ export default function SettingsPage() {
     }
   };
 
-  const tabs: Array<{ key: TabKey; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-    { key: "general", label: "General", icon: SettingsIcon },
-    { key: "users", label: "User Management", icon: Users },
+  const allTabs: Array<{ key: TabKey; label: string; icon: React.ComponentType<{ className?: string }>; adminOnly?: boolean }> = [
+    { key: "general", label: "Institution Details", icon: SettingsIcon },
+    { key: "calendar", label: "Academic Calendar", icon: Calendar, adminOnly: true },
+    { key: "master", label: "Departments & Courses", icon: BookOpen, adminOnly: true },
+    { key: "users", label: "User Management", icon: Users, adminOnly: true },
     { key: "appearance", label: "Appearance", icon: Palette },
-    { key: "reports", label: "Report Settings", icon: FileText },
-    { key: "backup", label: "Backup & Audit", icon: DatabaseBackup },
+    { key: "reports", label: "Report Settings", icon: FileText, adminOnly: true },
+    { key: "backup", label: "Backup & Audit", icon: DatabaseBackup, adminOnly: true },
   ];
+  const tabs = allTabs.filter((t) => !t.adminOnly || isAdmin);
 
   return (
     <AppShell>
@@ -303,14 +325,190 @@ export default function SettingsPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#1e3a5f] dark:bg-blue-600 px-4 py-2 text-xs font-semibold text-white"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#153e75] dark:bg-blue-600 px-4 py-2 text-xs font-semibold text-white"
                 >
                   <Save className="h-3.5 w-3.5" />
-                  Save General Settings
+                  Save Institution Details
                 </button>
               </div>
             )}
           </form>
+        )}
+
+        {/* Academic Calendar */}
+        {activeTab === "calendar" && inst && isAdmin && (
+          <form
+            onSubmit={saveGeneral}
+            className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4"
+          >
+            <h3 className="text-sm font-semibold">Academic Calendar Settings</h3>
+            <p className="text-xs text-slate-500">
+              Used by the automatic student academic year progression service.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div>
+                <label className="block font-semibold mb-1">Academic Year Start Month (1–12)</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={12}
+                  value={inst.academic_year_start_month || 6}
+                  onChange={(e) => setInst({ ...inst, academic_year_start_month: Number(e.target.value) })}
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Academic Year Start Day (1–28)</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={28}
+                  value={inst.academic_year_start_day || 1}
+                  onChange={(e) => setInst({ ...inst, academic_year_start_day: Number(e.target.value) })}
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2"
+                />
+              </div>
+            </div>
+            <div className="pt-2">
+              <p className="text-xs font-semibold mb-2">Configured Academic Years</p>
+              <div className="flex flex-wrap gap-2">
+                {academicYears.map((ay) => (
+                  <span key={ay.id} className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium">
+                    {ay.label} {ay.is_current ? "(Current)" : ""}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#153e75] dark:bg-blue-600 px-4 py-2 text-xs font-semibold text-white"
+              >
+                <Save className="h-3.5 w-3.5" />
+                Save Academic Calendar
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* Departments & Courses */}
+        {activeTab === "master" && isAdmin && (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+              <h3 className="text-sm font-semibold">Departments ({departments.length})</h3>
+              <div className="flex flex-wrap gap-2 text-xs">
+                <input
+                  type="text"
+                  placeholder="Department Name"
+                  value={newDept.name}
+                  onChange={(e) => setNewDept({ ...newDept, name: e.target.value })}
+                  className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5"
+                />
+                <input
+                  type="text"
+                  placeholder="Code (e.g. ORTHO)"
+                  value={newDept.code}
+                  onChange={(e) => setNewDept({ ...newDept, code: e.target.value })}
+                  className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!newDept.name || !newDept.code) return;
+                    try {
+                      await apiFetch("/departments/", { method: "POST", body: JSON.stringify(newDept) });
+                      toast({ title: "Department added", type: "success" });
+                      setNewDept({ name: "", code: "" });
+                      loadAdminData();
+                    } catch (err) {
+                      toast({ title: "Error", description: err instanceof ApiError ? err.message : undefined, type: "error" });
+                    }
+                  }}
+                  className="rounded-lg bg-[#153e75] dark:bg-blue-600 px-3 py-1.5 font-semibold text-white"
+                >
+                  Add Department
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {departments.map((d) => (
+                  <span key={d.id} className="rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-xs">
+                    {d.name} ({d.code})
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
+              <h3 className="text-sm font-semibold">Courses / Programmes ({courses.length})</h3>
+              <div className="flex flex-wrap gap-2 text-xs">
+                <input
+                  type="text"
+                  placeholder="Course Name"
+                  value={newCourse.name}
+                  onChange={(e) => setNewCourse({ ...newCourse, name: e.target.value })}
+                  className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5"
+                />
+                <input
+                  type="text"
+                  placeholder="Code"
+                  value={newCourse.code}
+                  onChange={(e) => setNewCourse({ ...newCourse, code: e.target.value })}
+                  className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5"
+                />
+                <select
+                  value={newCourse.department}
+                  onChange={(e) => setNewCourse({ ...newCourse, department: e.target.value })}
+                  className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5"
+                >
+                  <option value="">Department...</option>
+                  {departments.map((d) => (
+                    <option key={d.id} value={d.id}>{d.name}</option>
+                  ))}
+                </select>
+                <input
+                  type="number"
+                  min={1}
+                  max={8}
+                  placeholder="Years"
+                  value={newCourse.duration_years}
+                  onChange={(e) => setNewCourse({ ...newCourse, duration_years: e.target.value })}
+                  className="w-20 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!newCourse.name || !newCourse.code || !newCourse.department) return;
+                    try {
+                      await apiFetch("/courses/", {
+                        method: "POST",
+                        body: JSON.stringify({
+                          ...newCourse,
+                          department: Number(newCourse.department),
+                          duration_years: Number(newCourse.duration_years || 3),
+                        }),
+                      });
+                      toast({ title: "Course added", type: "success" });
+                      setNewCourse({ name: "", code: "", department: "", duration_years: "3" });
+                      loadAdminData();
+                    } catch (err) {
+                      toast({ title: "Error", description: err instanceof ApiError ? err.message : undefined, type: "error" });
+                    }
+                  }}
+                  className="rounded-lg bg-[#153e75] dark:bg-blue-600 px-3 py-1.5 font-semibold text-white"
+                >
+                  Add Course
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {courses.map((c) => (
+                  <span key={c.id} className="rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-xs">
+                    {c.name} ({c.code}) &bull; {c.duration_years} yrs
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
         )}
 
         {/* User Management */}
@@ -318,7 +516,6 @@ export default function SettingsPage() {
           <div className="space-y-5">
             {!isAdmin ? (
               <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-4 text-xs">
-                <Shield className="inline h-4 w-4 mr-1.5" />
                 User management is restricted to Administrators.
               </div>
             ) : (

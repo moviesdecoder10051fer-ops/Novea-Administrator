@@ -49,10 +49,10 @@ const DEFAULT_VISIBLE_COLS: VisibilityState = {
   employment_type: true,
   employment_status: true,
   date_of_joining: true,
-  contact_number: true,
+  calculated_experience: true,
+  contact_number: false,
   email: false,
   qualification: false,
-  experience_years: false,
   actions: true,
 };
 
@@ -64,10 +64,10 @@ const ALL_DATA_COLS = [
   { key: "employment_type", label: "Type" },
   { key: "employment_status", label: "Status" },
   { key: "date_of_joining", label: "Joining Date" },
+  { key: "calculated_experience", label: "Experience" },
   { key: "contact_number", label: "Contact" },
   { key: "email", label: "Email" },
   { key: "qualification", label: "Qualification" },
-  { key: "experience_years", label: "Experience (Yrs)" },
 ];
 
 export default function EmployeeListingPage() {
@@ -90,7 +90,7 @@ export default function EmployeeListingPage() {
   const [statusFilter, setStatusFilter] = useState("");
   const [joiningFrom, setJoiningFrom] = useState("");
   const [joiningTo, setJoiningTo] = useState("");
-  const [ordering, setOrdering] = useState("-created_at");
+  const ordering = "-created_at";
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
@@ -306,10 +306,14 @@ export default function EmployeeListingPage() {
         cell: ({ row }) => <StatusBadge status={row.original.employment_status} />,
       },
       { accessorKey: "date_of_joining", header: "Joining Date" },
+      {
+        id: "calculated_experience",
+        header: "Experience",
+        cell: ({ row }) => row.original.calculated_experience?.display || "N/A",
+      },
       { accessorKey: "contact_number", header: "Contact" },
       { accessorKey: "email", header: "Email" },
       { accessorKey: "qualification", header: "Qualification" },
-      { accessorKey: "experience_years", header: "Experience (Yrs)" },
       {
         id: "actions",
         header: "Actions",
@@ -917,7 +921,7 @@ export default function EmployeeListingPage() {
                 <div><span className="text-slate-500">Contact:</span> <strong>{viewEmployee.contact_number}</strong></div>
                 <div><span className="text-slate-500">Email:</span> <strong>{viewEmployee.email}</strong></div>
                 <div><span className="text-slate-500">Qualification:</span> <strong>{viewEmployee.qualification}</strong></div>
-                <div><span className="text-slate-500">Experience:</span> <strong>{viewEmployee.experience_years} yrs</strong></div>
+                <div><span className="text-slate-500">Experience:</span> <strong>{viewEmployee.calculated_experience?.display || "N/A"}</strong></div>
                 <div className="col-span-2"><span className="text-slate-500">Address:</span> {viewEmployee.address}</div>
                 {viewEmployee.remarks && (
                   <div className="col-span-2"><span className="text-slate-500">Remarks:</span> {viewEmployee.remarks}</div>

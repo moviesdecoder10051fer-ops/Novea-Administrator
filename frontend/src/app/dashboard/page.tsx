@@ -7,8 +7,8 @@ import { motion } from "framer-motion";
 import {
   Activity,
   CalendarPlus,
-  FileBarChart,
   GraduationCap,
+  Printer,
   RefreshCw,
   Search,
   UserCheck,
@@ -17,8 +17,6 @@ import {
   Users,
 } from "lucide-react";
 import {
-  Area,
-  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -74,6 +72,10 @@ export default function DashboardPage() {
     router.push(q ? `${dest}?search=${encodeURIComponent(q)}` : dest);
   };
 
+  const recentJoinings = data
+    ? (data.stats.employees_joined_this_month || 0) + (data.stats.students_joined_this_month || 0)
+    : 0;
+
   const kpis = data
     ? [
         {
@@ -91,18 +93,11 @@ export default function DashboardPage() {
           iconColor: "text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60",
         },
         {
-          label: "Inactive / On Leave",
+          label: "Inactive Employees",
           value: data.stats.inactive_employees,
           icon: UserMinus,
           border: "border-l-amber-500",
           iconColor: "text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60",
-        },
-        {
-          label: "Employees Joined This Month",
-          value: data.stats.employees_joined_this_month,
-          icon: CalendarPlus,
-          border: "border-l-sky-600",
-          iconColor: "text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/60",
         },
         {
           label: "Total Students",
@@ -119,35 +114,26 @@ export default function DashboardPage() {
           iconColor: "text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-950/60",
         },
         {
-          label: "Students Joined This Month",
-          value: data.stats.students_joined_this_month,
+          label: "Recent Joinings (Month)",
+          value: recentJoinings,
           icon: CalendarPlus,
-          border: "border-l-teal-600",
-          iconColor: "text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60",
-        },
-        {
-          label: "Active Students",
-          value: data.stats.active_pg_students,
-          icon: UserCheck,
-          border: "border-l-cyan-600",
-          iconColor: "text-cyan-600 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-950/60",
+          border: "border-l-sky-600",
+          iconColor: "text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/60",
         },
       ]
     : [];
 
   return (
     <AppShell>
-      <div className="space-y-5">
-        {/* Dark Blue Module Heading Banner */}
-        <div className="rounded-xl bg-[#0f2d56] dark:bg-slate-900 border border-[#1e4b8a] dark:border-slate-800 px-5 py-4 text-white shadow-sm flex flex-wrap items-center justify-between gap-4">
+      <div className="space-y-4">
+        {/* Compact Banner with Quick Search */}
+        <div className="rounded-xl bg-[#0f2d56] dark:bg-slate-900 border border-[#1e4b8a] dark:border-slate-800 px-5 py-3.5 text-white shadow-sm flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold tracking-tight">Administration Dashboard</h2>
-            <p className="text-xs text-blue-100/85 mt-0.5">
-              Vinayaka Missions Medical College and Hospital - Karaikal &bull; Live Database Metrics
-            </p>
+            <h2 className="text-base sm:text-lg font-bold tracking-tight">Administration Dashboard</h2>
+            <p className="text-xs text-blue-100/80">Live overview of employees and students</p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <form onSubmit={handleQuickSearch} className="flex items-center rounded-lg bg-white/10 border border-white/20 p-1">
               <select
                 value={quickTarget}
@@ -163,7 +149,7 @@ export default function DashboardPage() {
                 value={quickQuery}
                 onChange={(e) => setQuickQuery(e.target.value)}
                 placeholder="Quick search ID or name..."
-                className="w-40 sm:w-48 bg-transparent px-2 py-1 text-xs text-white placeholder:text-blue-200/70 focus:outline-none"
+                className="w-36 sm:w-48 bg-transparent px-2 py-1 text-xs text-white placeholder:text-blue-200/70 focus:outline-none"
               />
               <button
                 type="submit"
@@ -178,29 +164,29 @@ export default function DashboardPage() {
               type="button"
               onClick={() => loadDashboard(true)}
               disabled={refreshing}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/20 px-3.5 py-2 text-xs font-semibold text-white transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/20 px-3 py-1.5 text-xs font-semibold text-white transition-colors"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
-              {refreshing ? "Refreshing..." : "Refresh"}
+              Refresh
             </button>
           </div>
         </div>
 
-        {/* Compact White KPI Cards with Colored Left Borders */}
+        {/* Essential KPI Cards */}
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-            {Array.from({ length: 8 }).map((_, i) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
+            {Array.from({ length: 6 }).map((_, i) => (
               <div
                 key={i}
                 className="h-24 rounded-xl border border-slate-200 dark:border-slate-800 border-l-4 border-l-slate-300 bg-white dark:bg-slate-900 p-4 animate-pulse"
               >
-                <div className="h-3.5 w-28 rounded bg-slate-200 dark:bg-slate-800" />
-                <div className="mt-4 h-7 w-14 rounded bg-slate-200 dark:bg-slate-800" />
+                <div className="h-3.5 w-24 rounded bg-slate-200 dark:bg-slate-800" />
+                <div className="mt-4 h-7 w-12 rounded bg-slate-200 dark:bg-slate-800" />
               </div>
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
             {kpis.map((kpi, idx) => {
               const Icon = kpi.icon;
               return (
@@ -208,19 +194,19 @@ export default function DashboardPage() {
                   key={kpi.label}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.2, delay: idx * 0.035 }}
+                  transition={{ duration: 0.2, delay: idx * 0.03 }}
                   whileHover={{ y: -2 }}
-                  className={`rounded-xl border border-slate-200 dark:border-slate-800 border-l-4 ${kpi.border} bg-white dark:bg-slate-900 p-4 shadow-xs hover:shadow-md transition-shadow`}
+                  className={`rounded-xl border border-slate-200 dark:border-slate-800 border-l-4 ${kpi.border} bg-white dark:bg-slate-900 p-3.5 shadow-xs hover:shadow-md transition-shadow`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                    <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 leading-snug">
                       {kpi.label}
                     </span>
-                    <span className={`rounded-lg p-2 ${kpi.iconColor}`}>
+                    <span className={`rounded-lg p-1.5 ${kpi.iconColor}`}>
                       <Icon className="h-4 w-4" />
                     </span>
                   </div>
-                  <p className="mt-2.5 text-2xl font-bold text-slate-900 dark:text-slate-100">
+                  <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">
                     <AnimatedCounter value={kpi.value} />
                   </p>
                 </motion.div>
@@ -229,48 +215,35 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* Quick Administrative Actions */}
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2, delay: 0.12 }}
-          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs"
-        >
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
-            Quick Administrative Actions
-          </h3>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-            {[
-              { label: "Add Employee", href: "/employees/entry", icon: UserPlus },
-              { label: "Add Student", href: "/students/joining", icon: UserCheck },
-              { label: "Employee Management", href: "/employees", icon: Users },
-              { label: "Student Management", href: "/students", icon: GraduationCap },
-              { label: "Employee Report", href: "/employees/reports", icon: FileBarChart },
-              { label: "Student Report", href: "/students/reports", icon: FileBarChart },
-            ].map((act) => {
-              const Icon = act.icon;
-              return (
-                <Link
-                  key={act.href}
-                  href={act.href}
-                  className="flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 px-3 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-[#153e75] hover:text-white dark:hover:bg-blue-600 transition-colors"
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{act.label}</span>
-                </Link>
-              );
-            })}
-          </div>
-        </motion.div>
+        {/* Quick Actions */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+          {[
+            { label: "Add Employee", href: "/employees/entry", icon: UserPlus },
+            { label: "Add Student", href: "/students/joining", icon: UserCheck },
+            { label: "Employee Management", href: "/employees", icon: Users },
+            { label: "Student Management", href: "/students", icon: GraduationCap },
+            { label: "Print Report", href: "/employees/reports", icon: Printer },
+          ].map((act) => {
+            const Icon = act.icon;
+            return (
+              <Link
+                key={act.label}
+                href={act.href}
+                className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-[#153e75] hover:text-white dark:hover:bg-blue-600 transition-colors shadow-xs"
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="truncate">{act.label}</span>
+              </Link>
+            );
+          })}
+        </div>
 
         {/* Charts Row */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">
-              Employees by Department
-            </h3>
+            <h3 className="text-sm font-semibold mb-3">Employees by Department</h3>
             {data && data.employee_department_distribution.length > 0 ? (
-              <div className="h-56">
+              <div className="h-52">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.employee_department_distribution}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" opacity={0.2} />
@@ -282,18 +255,16 @@ export default function DashboardPage() {
                 </ResponsiveContainer>
               </div>
             ) : (
-              <div className="h-56 flex items-center justify-center text-xs text-slate-400">
+              <div className="h-52 flex items-center justify-center text-xs text-slate-400">
                 No employee department data available yet.
               </div>
             )}
           </div>
 
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">
-              Students by Course
-            </h3>
+            <h3 className="text-sm font-semibold mb-3">Students by Course</h3>
             {data && data.student_course_distribution.length > 0 ? (
-              <div className="h-56">
+              <div className="h-52">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.student_course_distribution}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" opacity={0.2} />
@@ -305,32 +276,8 @@ export default function DashboardPage() {
                 </ResponsiveContainer>
               </div>
             ) : (
-              <div className="h-56 flex items-center justify-center text-xs text-slate-400">
+              <div className="h-52 flex items-center justify-center text-xs text-slate-400">
                 No student course data available yet.
-              </div>
-            )}
-          </div>
-
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">
-              Monthly Joining Trends
-            </h3>
-            {data && data.monthly_joining.length > 0 ? (
-              <div className="h-56">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={data.monthly_joining}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" opacity={0.2} />
-                    <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                    <Tooltip />
-                    <Area type="monotone" dataKey="employees" stroke="#153e75" fill="#153e75" fillOpacity={0.2} />
-                    <Area type="monotone" dataKey="students" stroke="#0284c7" fill="#0284c7" fillOpacity={0.2} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            ) : (
-              <div className="h-56 flex items-center justify-center text-xs text-slate-400">
-                No recent monthly joining records yet.
               </div>
             )}
           </div>
@@ -339,7 +286,7 @@ export default function DashboardPage() {
         {/* Recent Records & Activity */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs">
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center justify-between mb-2.5">
               <h3 className="text-sm font-semibold">Recent Employees</h3>
               <Link href="/employees" className="text-xs font-semibold text-[#153e75] dark:text-blue-400 hover:underline">
                 View all
@@ -348,7 +295,7 @@ export default function DashboardPage() {
             {data && data.recent_employees.length > 0 ? (
               <div className="space-y-2">
                 {data.recent_employees.map((e) => (
-                  <div key={e.id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 p-2.5">
+                  <div key={e.id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 p-2">
                     <div className="min-w-0">
                       <p className="truncate text-xs font-semibold">{e.full_name}</p>
                       <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
@@ -360,12 +307,12 @@ export default function DashboardPage() {
                 ))}
               </div>
             ) : (
-              <p className="py-8 text-center text-xs text-slate-400">No employees recorded yet.</p>
+              <p className="py-6 text-center text-xs text-slate-400">No employees recorded yet.</p>
             )}
           </div>
 
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs">
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center justify-between mb-2.5">
               <h3 className="text-sm font-semibold">Recent Students</h3>
               <Link href="/students" className="text-xs font-semibold text-[#153e75] dark:text-blue-400 hover:underline">
                 View all
@@ -374,7 +321,7 @@ export default function DashboardPage() {
             {data && data.recent_students.length > 0 ? (
               <div className="space-y-2">
                 {data.recent_students.map((s) => (
-                  <div key={s.id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 p-2.5">
+                  <div key={s.id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 p-2">
                     <div className="min-w-0">
                       <p className="truncate text-xs font-semibold">{s.full_name}</p>
                       <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
@@ -386,16 +333,16 @@ export default function DashboardPage() {
                 ))}
               </div>
             ) : (
-              <p className="py-8 text-center text-xs text-slate-400">No students recorded yet.</p>
+              <p className="py-6 text-center text-xs text-slate-400">No students recorded yet.</p>
             )}
           </div>
 
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs">
-            <h3 className="text-sm font-semibold mb-3">Recent Authorized Activity</h3>
+            <h3 className="text-sm font-semibold mb-2.5">Recent Activity</h3>
             {data && data.recent_activity.length > 0 ? (
               <div className="space-y-2">
-                {data.recent_activity.map((act) => (
-                  <div key={act.id} className="flex items-start justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2 last:border-0">
+                {data.recent_activity.slice(0, 5).map((act) => (
+                  <div key={act.id} className="flex items-start justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-1.5 last:border-0">
                     <div className="min-w-0">
                       <p className="truncate text-xs font-medium text-slate-800 dark:text-slate-200">
                         {act.action.replace(/_/g, " ")}
@@ -411,7 +358,7 @@ export default function DashboardPage() {
                 ))}
               </div>
             ) : (
-              <p className="py-8 text-center text-xs text-slate-400">No recent activity logged.</p>
+              <p className="py-6 text-center text-xs text-slate-400">No recent activity logged.</p>
             )}
           </div>
         </div>

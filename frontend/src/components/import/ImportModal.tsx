@@ -97,9 +97,9 @@ export function ImportModal({ open, module, onClose, onSuccess }: ImportModalPro
     onClose();
   };
 
-  const downloadTemplate = async (fmt: "xlsx" | "csv") => {
+  const downloadTemplate = async (fmt: "xlsx" | "csv", mode: "sample" | "blank" = "sample") => {
     try {
-      const res = await fetch(`/api/v1/imports/${module}/template/?file_format=${fmt}`, {
+      const res = await fetch(`/api/v1/imports/${module}/template/?file_format=${fmt}&mode=${mode}`, {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to download template");
@@ -107,7 +107,8 @@ export function ImportModal({ open, module, onClose, onSuccess }: ImportModalPro
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${module}_import_template.${fmt}`;
+      const baseName = module === "employees" ? "Employee_Import_Template" : "Student_Import_Template";
+      a.download = `${baseName}.${fmt}`;
       document.body.appendChild(a);
       a.click();
       a.remove();
