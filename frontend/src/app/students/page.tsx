@@ -122,6 +122,11 @@ export default function PGStudentListingPage() {
   }, [searchInput]);
 
   useEffect(() => {
+    const urlSearch = new URLSearchParams(window.location.search).get("search");
+    if (urlSearch) {
+      setSearchInput(urlSearch);
+      setDebouncedSearch(urlSearch);
+    }
     apiFetch<AcademicYear[]>("/academic-years/").then(setAcademicYears).catch(() => {});
     apiFetch<Course[]>("/courses/").then(setCourses).catch(() => {});
     apiFetch<Department[]>("/departments/").then(setDepartments).catch(() => {});

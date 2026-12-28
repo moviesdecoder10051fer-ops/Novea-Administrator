@@ -1,9 +1,13 @@
 # Changelog
 
+## [1.1.0-phase1-ui] - 2026-12-28
+### Changed & Added
+- Redesigned Login page (`/login`) with white institutional header (`Vinayaka Missions Medical College and Hospital - Karaikal` + `CSVS IT Tech`), institutional backdrop, and right-aligned login card.
+- Replaced sidebar layout with compact white institutional header + dark navy horizontal navigation bar (`AppShell.tsx`), live date/time, and responsive mobile drawer.
+- Redesigned Dashboard with dark-blue module banner, quick search, and 8 colored-left-border KPI cards (`Total Employees`, `Active Employees`, `Inactive / On Leave`, `Employees Joined This Month`, `Total PG Students`, `AY Students`, `PG Joined This Month`, `Active PG Students`).
+- Added local environment scripts: `scripts/setup-local.sh`, `scripts/start-local.sh`, `scripts/stop-local.sh`, `scripts/check-local.sh`.
+- Added Playwright real-browser E2E suite (`frontend/tests/e2e.spec.ts`) and verified all 11 routes, exports, roles, themes, and 5 responsive viewports with screenshots in `docs/screenshots/`.
+
 ## [1.0.0-phase1] - 2026-12-28
 ### Added
-- Django 6.1 + DRF backend with normalized models for Users, Departments, Designations, Courses, Academic Years, Employees, PG Students, Settings, Table Preferences, Audit Logs, Backups, Document Templates, and Auto Trigger (disabled).
-- Next.js 16 + TypeScript + Tailwind CSS 4 + Framer Motion + TanStack Table v8 + Recharts frontend with all 11 Phase 1 pages.
-- Server-side RBAC (`Administrator`, `Data Entry Operator`, `Viewer`), `HttpOnly` session auth, CSRF protection, login rate limiting, and audit logging.
-- Real downloadable Excel (`.xlsx`), PDF (`.pdf`), and CSV (`.csv`) export engine + A4 print preview.
-- Automated `pytest` suite and 100/1,000/10,000-record performance benchmark.
+- Initial Phase 1 Django + DRF backend, Next.js 16 frontend, RBAC, audit logging, exports, and documentation.

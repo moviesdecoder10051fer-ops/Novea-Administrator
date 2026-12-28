@@ -152,7 +152,10 @@ export interface DashboardData {
     total_employees: number;
     active_employees: number;
     inactive_employees: number;
+    employees_joined_this_month: number;
     total_pg_students: number;
+    active_pg_students: number;
+    students_joined_this_month: number;
     current_academic_year_students: number;
     current_academic_year_label: string;
   };

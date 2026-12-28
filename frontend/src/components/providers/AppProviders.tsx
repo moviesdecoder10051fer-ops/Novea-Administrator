@@ -74,7 +74,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    refreshUser();
+    Promise.resolve().then(() => refreshUser());
     apiFetch<NonNullable<AuthContextValue["branding"]>>("/branding/")
       .then(setBranding)
       .catch(() => {});

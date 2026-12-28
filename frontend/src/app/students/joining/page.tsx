@@ -117,9 +117,14 @@ function PGStudentJoiningInner() {
 
   useEffect(() => {
     if (!editId) return;
-    setLoadingRecord(true);
-    apiFetch<PGStudent>(`/students/${editId}/`)
+    let active = true;
+    Promise.resolve()
+      .then(() => {
+        if (active) setLoadingRecord(true);
+        return apiFetch<PGStudent>(`/students/${editId}/`);
+      })
       .then((stu) => {
+        if (!active) return;
         reset({
           student_id: stu.student_id,
           registration_number: stu.registration_number,
@@ -146,7 +151,12 @@ function PGStudentJoiningInner() {
         toast({ title: "PG student not found", type: "error" });
         router.push("/students");
       })
-      .finally(() => setLoadingRecord(false));
+      .finally(() => {
+        if (active) setLoadingRecord(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [editId, reset, router, toast]);
 
   useEffect(() => {

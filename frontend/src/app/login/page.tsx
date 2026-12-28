@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { motion } from "framer-motion";
-import { Building2, Eye, EyeOff, Lock, ShieldCheck, User as UserIcon } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Eye, EyeOff, Lock, ShieldCheck, User as UserIcon, UserCheck } from "lucide-react";
 import { apiFetch, ApiError, ensureCsrfToken } from "@/lib/api";
 import { useAuth, useToast } from "@/components/providers/AppProviders";
 import type { User } from "@/types";
@@ -67,41 +67,105 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-center bg-slate-50 dark:bg-slate-950 px-4 py-12">
-      <motion.div
-        initial={{ opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25 }}
-        className="mx-auto w-full max-w-md"
-      >
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 shadow-sm">
-          {/* Institution Branding */}
-          <div className="flex flex-col items-center text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#1e3a5f] dark:bg-blue-600 text-white shadow-sm">
-              <Building2 className="h-6 w-6" />
+    <div className="min-h-screen flex flex-col bg-[#0b2242] relative overflow-hidden">
+      {/* Full-screen institutional backdrop + overlay */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 bg-cover bg-center"
+        style={{ backgroundImage: "url('/campus-backdrop.svg')" }}
+      />
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 bg-gradient-to-br from-[#081a33]/80 via-[#153e75]/65 to-[#0b2242]/85"
+      />
+
+      {/* White Institutional Header */}
+      <header className="relative z-10 bg-white border-b border-slate-200 shadow-sm">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-3 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <img
+              src="/vmch-logo.svg"
+              alt="VMCH Emblem"
+              className="h-11 w-11 sm:h-12 sm:w-12 shrink-0 object-contain"
+            />
+            <div className="min-w-0">
+              <h1 className="truncate text-sm sm:text-lg font-bold tracking-tight text-[#153e75]">
+                Vinayaka Missions Medical College and Hospital - Karaikal
+              </h1>
+              <p className="truncate text-[11px] sm:text-xs font-medium text-slate-600">
+                Internal Administration &amp; Automation System
+              </p>
             </div>
-            <h1 className="mt-4 text-xl font-bold text-slate-900 dark:text-slate-100">
-              {branding?.institution_name || "VMCH Internal Administration"}
-            </h1>
-            <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
-              Enter data once. Reuse it everywhere.
+          </div>
+
+          <div className="hidden sm:flex items-center shrink-0">
+            <img
+              src="/csvs-logo.svg"
+              alt="CSVS IT Tech"
+              className="h-10 w-auto object-contain"
+            />
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content Area: Right-aligned login panel on desktop, centered on mobile */}
+      <main className="relative z-10 flex-1 flex items-center justify-center lg:justify-end max-w-[1440px] w-full mx-auto px-4 sm:px-8 py-10">
+        {/* Left Institutional Motto (Desktop) */}
+        <motion.div
+          initial={{ opacity: 0, x: -16 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.3 }}
+          className="hidden lg:block flex-1 pr-16 text-white"
+        >
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/20 px-3.5 py-1 text-xs font-semibold tracking-wide text-blue-100">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" />
+            Authorized Internal Portal
+          </span>
+          <h2 className="mt-4 text-3xl xl:text-4xl font-bold leading-tight text-white">
+            Enter data once.
+            <br />
+            <span className="text-sky-300">Reuse it everywhere.</span>
+          </h2>
+          <p className="mt-3 max-w-lg text-sm text-blue-100/85 leading-relaxed">
+            Centralized administration for Employee Management, Postgraduate Student Joining, standardized A4 reporting, and secure institutional exports.
+          </p>
+        </motion.div>
+
+        {/* Right White Login Panel */}
+        <motion.div
+          initial={{ opacity: 0, y: 16, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.25 }}
+          className="w-full max-w-[420px] rounded-2xl bg-white border border-slate-200/90 shadow-2xl p-7 sm:p-8 text-slate-900"
+        >
+          <div className="flex flex-col items-center text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#153e75] text-white shadow-sm">
+              <UserCheck className="h-6 w-6" />
+            </div>
+            <h2 className="mt-4 text-xl font-bold text-[#153e75]">Administration Login</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Sign in with your institutional credentials to continue
             </p>
           </div>
 
-          {serverError && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              className="mt-5 rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/50 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300"
-              role="alert"
-            >
-              {serverError}
-            </motion.div>
-          )}
+          <AnimatePresence>
+            {serverError && (
+              <motion.div
+                initial={{ opacity: 0, y: -6, height: 0 }}
+                animate={{ opacity: 1, y: 0, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.18 }}
+                className="mt-5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"
+                role="alert"
+              >
+                {serverError}
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4" noValidate>
             <div>
-              <label htmlFor="username" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label htmlFor="username" className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Username or Email
               </label>
               <div className="relative">
@@ -111,17 +175,18 @@ export default function LoginPage() {
                   type="text"
                   autoComplete="username"
                   placeholder="Enter username or email"
+                  suppressHydrationWarning
                   {...register("username")}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-9 pr-3 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:border-[#1e3a5f] dark:focus:border-blue-500 focus:outline-none transition-colors"
+                  className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#153e75] focus:ring-2 focus:ring-[#153e75]/15 focus:outline-none transition-all"
                 />
               </div>
               {errors.username && (
-                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.username.message}</p>
+                <p className="mt-1 text-xs text-rose-600">{errors.username.message}</p>
               )}
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label htmlFor="password" className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Password
               </label>
               <div className="relative">
@@ -131,68 +196,74 @@ export default function LoginPage() {
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
                   placeholder="Enter password"
+                  suppressHydrationWarning
                   {...register("password")}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 pl-9 pr-10 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:border-[#1e3a5f] dark:focus:border-blue-500 focus:outline-none transition-colors"
+                  className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-10 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#153e75] focus:ring-2 focus:ring-[#153e75]/15 focus:outline-none transition-all"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((s) => !s)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 transition-colors"
                   aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
               {errors.password && (
-                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.password.message}</p>
+                <p className="mt-1 text-xs text-rose-600">{errors.password.message}</p>
               )}
             </div>
 
-            <button
+            <motion.button
               type="submit"
               disabled={isSubmitting}
-              className="w-full rounded-lg bg-[#1e3a5f] hover:bg-[#162d4a] dark:bg-blue-600 dark:hover:bg-blue-700 py-2.5 text-sm font-semibold text-white transition-all active:scale-[0.99] disabled:opacity-60 flex items-center justify-center gap-2"
+              whileHover={{ scale: 1.01 }}
+              whileTap={{ scale: 0.99 }}
+              className="w-full rounded-lg bg-[#153e75] hover:bg-[#0f2d56] py-2.5 text-sm font-semibold text-white shadow-sm transition-colors disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
             >
               {isSubmitting ? (
                 <>
                   <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                  Signing in...
+                  Signing In...
                 </>
               ) : (
                 "Sign In"
               )}
-            </button>
+            </motion.button>
           </form>
 
-          <div className="mt-5 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span className="inline-flex items-center gap-1">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-              HttpOnly Session Auth
+          <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+            <span className="inline-flex items-center gap-1.5">
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+              Session Protected
             </span>
             <button
               type="button"
               onClick={() => setShowResetInfo((s) => !s)}
-              className="font-medium text-[#1e3a5f] dark:text-blue-400 hover:underline"
+              className="font-medium text-[#153e75] hover:underline"
             >
               Forgot password?
             </button>
           </div>
 
-          {showResetInfo && (
-            <motion.div
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="mt-3 rounded-lg bg-slate-100 dark:bg-slate-800 p-3 text-xs text-slate-600 dark:text-slate-300"
-            >
-              Password resets are managed securely by your System Administrator in Settings &rarr; User Management. Public self-registration is disabled.
-            </motion.div>
-          )}
-        </div>
+          <AnimatePresence>
+            {showResetInfo && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                className="mt-3 overflow-hidden rounded-lg bg-slate-100 p-3 text-xs text-slate-600"
+              >
+                Password resets are handled by your System Administrator in Settings &rarr; User Management. Public self-registration is disabled.
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </motion.div>
+      </main>
 
-        <p className="mt-4 text-center text-[11px] text-slate-400 dark:text-slate-500">
-          Authorized Internal Personnel Only &bull; Version {branding?.app_version || "1.0.0-phase1"}
-        </p>
-      </motion.div>
+      <footer className="relative z-10 py-3 px-4 text-center text-[11px] text-blue-100/75">
+        Vinayaka Missions Medical College and Hospital - Karaikal &bull; Version {branding?.app_version || "1.0.0-phase1"}
+      </footer>
     </div>
   );
 }

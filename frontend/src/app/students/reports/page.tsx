@@ -93,7 +93,10 @@ function PGStudentReportInner() {
   }, [reportType, studentId, academicYear, course, department, statusFilter, toast]);
 
   useEffect(() => {
-    loadPreview();
+    const t = setTimeout(() => {
+      loadPreview();
+    }, 0);
+    return () => clearTimeout(t);
   }, [loadPreview]);
 
   const handleDownload = async (format: "pdf" | "xlsx" | "csv") => {

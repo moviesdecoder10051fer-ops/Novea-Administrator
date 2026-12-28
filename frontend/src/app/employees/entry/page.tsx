@@ -103,9 +103,14 @@ function EmployeeEntryInner() {
 
   useEffect(() => {
     if (!editId) return;
-    setLoadingRecord(true);
-    apiFetch<Employee>(`/employees/${editId}/`)
+    let active = true;
+    Promise.resolve()
+      .then(() => {
+        if (active) setLoadingRecord(true);
+        return apiFetch<Employee>(`/employees/${editId}/`);
+      })
       .then((emp) => {
+        if (!active) return;
         reset({
           employee_id: emp.employee_id,
           full_name: emp.full_name,
@@ -129,7 +134,12 @@ function EmployeeEntryInner() {
         toast({ title: "Employee not found", type: "error" });
         router.push("/employees");
       })
-      .finally(() => setLoadingRecord(false));
+      .finally(() => {
+        if (active) setLoadingRecord(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [editId, reset, router, toast]);
 
   useEffect(() => {

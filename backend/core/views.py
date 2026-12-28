@@ -118,7 +118,12 @@ class DashboardView(APIView):
         active_employees = emp_qs.filter(employment_status=Employee.EmploymentStatus.ACTIVE).count()
         inactive_employees = emp_qs.exclude(employment_status=Employee.EmploymentStatus.ACTIVE).count()
 
+        month_start = timezone.now().date().replace(day=1)
+        employees_joined_this_month = emp_qs.filter(date_of_joining__gte=month_start).count()
+
         total_students = stu_qs.count()
+        active_pg_students = stu_qs.filter(student_status=PGStudent.StudentStatus.ACTIVE).count()
+        students_joined_this_month = stu_qs.filter(date_of_joining__gte=month_start).count()
         current_ay = AcademicYear.objects.filter(is_current=True).first()
         current_ay_students = (
             stu_qs.filter(academic_year=current_ay).count() if current_ay else 0
@@ -214,7 +219,10 @@ class DashboardView(APIView):
                     "total_employees": total_employees,
                     "active_employees": active_employees,
                     "inactive_employees": inactive_employees,
+                    "employees_joined_this_month": employees_joined_this_month,
                     "total_pg_students": total_students,
+                    "active_pg_students": active_pg_students,
+                    "students_joined_this_month": students_joined_this_month,
                     "current_academic_year_students": current_ay_students,
                     "current_academic_year_label": current_ay.label if current_ay else "N/A",
                 },

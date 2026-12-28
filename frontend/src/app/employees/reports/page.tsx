@@ -81,7 +81,10 @@ function EmployeeReportInner() {
   }, [reportType, employeeId, department, designation, statusFilter, joiningFrom, joiningTo, toast]);
 
   useEffect(() => {
-    loadPreview();
+    const t = setTimeout(() => {
+      loadPreview();
+    }, 0);
+    return () => clearTimeout(t);
   }, [loadPreview]);
 
   const handleDownload = async (format: "pdf" | "xlsx" | "csv") => {

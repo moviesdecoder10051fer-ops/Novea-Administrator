@@ -8,12 +8,13 @@ export function AnimatedCounter({ value, duration = 500 }: { value: number; dura
   useEffect(() => {
     const start = 0;
     const end = value;
-    if (end === 0) {
-      setDisplay(0);
-      return;
-    }
     const startTime = performance.now();
     let frameId = 0;
+
+    if (end === 0) {
+      frameId = requestAnimationFrame(() => setDisplay(0));
+      return () => cancelAnimationFrame(frameId);
+    }
 
     const tick = (now: number) => {
       const elapsed = now - startTime;

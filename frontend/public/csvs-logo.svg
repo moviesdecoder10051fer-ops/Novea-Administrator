@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 44" fill="none">
+  <rect x="1" y="1" width="158" height="42" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+  <rect x="8" y="8" width="28" height="28" rx="6" fill="#153E75"/>
+  <path d="M16 17L22 22L16 27M23 27H29" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="44" y="20" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="700" fill="#0F172A">CSVS IT TECH</text>
+  <text x="44" y="32" font-family="system-ui, -apple-system, sans-serif" font-size="8.5" font-weight="600" fill="#475569">SYSTEMS DIVISION</text>
+</svg>

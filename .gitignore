@@ -32,3 +32,5 @@ test-results/
 Thumbs.db
 *.swp
 *.log
+logs/
+.pids/

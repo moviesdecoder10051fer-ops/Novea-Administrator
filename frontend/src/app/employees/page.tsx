@@ -120,6 +120,11 @@ export default function EmployeeListingPage() {
 
   // Load master data & saved column preferences
   useEffect(() => {
+    const urlSearch = new URLSearchParams(window.location.search).get("search");
+    if (urlSearch) {
+      setSearchInput(urlSearch);
+      setDebouncedSearch(urlSearch);
+    }
     apiFetch<Department[]>("/departments/").then(setDepartments).catch(() => {});
     apiFetch<Designation[]>("/designations/").then(setDesignations).catch(() => {});
     apiFetch<{ visible_columns: string[]; page_size: number }>("/preferences/employees/")

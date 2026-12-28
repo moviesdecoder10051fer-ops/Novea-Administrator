@@ -71,8 +71,11 @@ export default function SettingsPage() {
   }, [isAdmin]);
 
   useEffect(() => {
-    loadSettings();
-    loadAdminData();
+    const t = setTimeout(() => {
+      loadSettings();
+      loadAdminData();
+    }, 0);
+    return () => clearTimeout(t);
   }, [loadSettings, loadAdminData]);
 
   const saveGeneral = async (e: React.FormEvent) => {
