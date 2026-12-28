@@ -5,6 +5,10 @@ from .views import (
     EmployeeExportView,
     EmployeeReportPreviewView,
     ExportHistoryViewSet,
+    ImportCommitView,
+    ImportErrorReportView,
+    ImportPreviewView,
+    ImportTemplateView,
     PGStudentExportView,
     PGStudentReportPreviewView,
 )
@@ -19,4 +23,8 @@ urlpatterns = [
     path("reports/students/", PGStudentReportPreviewView.as_view(), name="report-students"),
     path("exports/employees/", EmployeeExportView.as_view(), name="export-employees"),
     path("exports/students/", PGStudentExportView.as_view(), name="export-students"),
+    path("imports/<str:module>/template/", ImportTemplateView.as_view(), name="import-template"),
+    path("imports/<str:module>/preview/", ImportPreviewView.as_view(), name="import-preview"),
+    path("imports/<str:module>/commit/", ImportCommitView.as_view(), name="import-commit"),
+    path("imports/error-report/", ImportErrorReportView.as_view(), name="import-error-report"),
 ]

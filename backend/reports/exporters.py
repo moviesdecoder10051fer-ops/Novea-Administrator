@@ -89,7 +89,7 @@ def build_xlsx_bytes(
             formatted = format_cell_value(val)
             cell = ws.cell(row=r_idx, column=c_idx)
             if (c_idx - 1) in text_columns:
-                cell.value = "" if formatted == "" else str(formatted)
+                cell.value = "" if formatted == "" else sanitize_csv_cell(str(formatted))
                 cell.number_format = "@"
             elif isinstance(val, (date, datetime)):
                 cell.value = val
@@ -98,7 +98,7 @@ def build_xlsx_bytes(
                 cell.value = float(val) if isinstance(val, Decimal) else val
                 cell.number_format = "0.0" if isinstance(val, Decimal) else "0"
             else:
-                cell.value = formatted
+                cell.value = sanitize_csv_cell(formatted) if isinstance(formatted, str) else formatted
             cell.alignment = Alignment(horizontal="left", vertical="top", wrap_text=True)
             cell.border = cell_border
 

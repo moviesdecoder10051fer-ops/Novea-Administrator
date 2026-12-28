@@ -28,9 +28,11 @@ import {
   RotateCcw,
   Search,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { ImportModal } from "@/components/import/ImportModal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { apiFetch, ApiError, downloadExportFile } from "@/lib/api";
@@ -100,6 +102,7 @@ export default function PGStudentListingPage() {
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(DEFAULT_VISIBLE_COLS);
   const [colMenuOpen, setColMenuOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [exportVisibleOnly, setExportVisibleOnly] = useState(true);
   const [exportScope, setExportScope] = useState<"filtered" | "selected" | "page" | "all">("filtered");
   const [expandedId, setExpandedId] = useState<number | null>(null);
@@ -215,9 +218,9 @@ export default function PGStudentListingPage() {
           joining_to: exportScope === "all" ? "" : joiningTo,
           page,
           page_size: pageSize,
-          report_title: "PG Student Directory Export",
+          report_title: "Student Directory Export",
         },
-        `pg_students_export.${format}`
+        `students_export.${format}`
       );
       toast({ title: `Exported ${format.toUpperCase()}`, type: "success" });
     } catch (err) {
@@ -594,12 +597,23 @@ export default function PGStudentListingPage() {
             </button>
 
             {canWrite && (
+              <button
+                type="button"
+                onClick={() => setImportOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#153e75] dark:border-blue-500 text-[#153e75] dark:text-blue-400 px-3 py-2 text-xs font-semibold hover:bg-blue-50 dark:hover:bg-blue-950/40"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                Import
+              </button>
+            )}
+
+            {canWrite && (
               <Link
                 href="/students/joining"
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#1e3a5f] hover:bg-[#162d4a] dark:bg-blue-600 dark:hover:bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Add PG Student
+                Add Student
               </Link>
             )}
           </div>
@@ -925,7 +939,7 @@ export default function PGStudentListingPage() {
 
       <ConfirmDialog
         open={Boolean(confirmAction)}
-        title={confirmAction?.type === "delete" ? "Permanently Delete PG Student?" : "Archive PG Student Record?"}
+        title={confirmAction?.type === "delete" ? "Permanently Delete Student?" : "Archive Student Record?"}
         description={
           confirmAction?.type === "delete"
             ? `Permanently delete ${confirmAction?.stu.full_name} (${confirmAction?.stu.student_id})? This cannot be undone.`
@@ -936,6 +950,13 @@ export default function PGStudentListingPage() {
         loading={actionLoading}
         onConfirm={handleConfirmAction}
         onCancel={() => setConfirmAction(null)}
+      />
+
+      <ImportModal
+        open={importOpen}
+        module="students"
+        onClose={() => setImportOpen(false)}
+        onSuccess={fetchStudents}
       />
     </AppShell>
   );

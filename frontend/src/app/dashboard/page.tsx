@@ -105,7 +105,7 @@ export default function DashboardPage() {
           iconColor: "text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/60",
         },
         {
-          label: "Total PG Students",
+          label: "Total Students",
           value: data.stats.total_pg_students,
           icon: GraduationCap,
           border: "border-l-indigo-600",
@@ -119,14 +119,14 @@ export default function DashboardPage() {
           iconColor: "text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-950/60",
         },
         {
-          label: "PG Joined This Month",
+          label: "Students Joined This Month",
           value: data.stats.students_joined_this_month,
           icon: CalendarPlus,
           border: "border-l-teal-600",
           iconColor: "text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/60",
         },
         {
-          label: "Active PG Students",
+          label: "Active Students",
           value: data.stats.active_pg_students,
           icon: UserCheck,
           border: "border-l-cyan-600",
@@ -156,7 +156,7 @@ export default function DashboardPage() {
                 className="bg-transparent px-2 py-1 text-xs font-medium text-white focus:outline-none"
               >
                 <option value="employees" className="text-slate-900">Employees</option>
-                <option value="students" className="text-slate-900">PG Students</option>
+                <option value="students" className="text-slate-900">Students</option>
               </select>
               <input
                 type="text"
@@ -242,11 +242,11 @@ export default function DashboardPage() {
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
             {[
               { label: "Add Employee", href: "/employees/entry", icon: UserPlus },
-              { label: "Add PG Student", href: "/students/joining", icon: UserCheck },
-              { label: "View Employees", href: "/employees", icon: Users },
-              { label: "View PG Students", href: "/students", icon: GraduationCap },
+              { label: "Add Student", href: "/students/joining", icon: UserCheck },
+              { label: "Employee Management", href: "/employees", icon: Users },
+              { label: "Student Management", href: "/students", icon: GraduationCap },
               { label: "Employee Report", href: "/employees/reports", icon: FileBarChart },
-              { label: "PG Student Report", href: "/students/reports", icon: FileBarChart },
+              { label: "Student Report", href: "/students/reports", icon: FileBarChart },
             ].map((act) => {
               const Icon = act.icon;
               return (
@@ -290,7 +290,7 @@ export default function DashboardPage() {
 
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">
-              PG Students by Course
+              Students by Course
             </h3>
             {data && data.student_course_distribution.length > 0 ? (
               <div className="h-56">
@@ -306,7 +306,7 @@ export default function DashboardPage() {
               </div>
             ) : (
               <div className="h-56 flex items-center justify-center text-xs text-slate-400">
-                No PG student course data available yet.
+                No student course data available yet.
               </div>
             )}
           </div>
@@ -366,7 +366,7 @@ export default function DashboardPage() {
 
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold">Recent PG Students</h3>
+              <h3 className="text-sm font-semibold">Recent Students</h3>
               <Link href="/students" className="text-xs font-semibold text-[#153e75] dark:text-blue-400 hover:underline">
                 View all
               </Link>
@@ -386,7 +386,7 @@ export default function DashboardPage() {
                 ))}
               </div>
             ) : (
-              <p className="py-8 text-center text-xs text-slate-400">No PG students recorded yet.</p>
+              <p className="py-8 text-center text-xs text-slate-400">No students recorded yet.</p>
             )}
           </div>
 

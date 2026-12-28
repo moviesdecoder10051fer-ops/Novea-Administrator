@@ -85,6 +85,16 @@ test.describe("VMCH Phase 1 End-to-End Browser Verification", () => {
     await page.click('button:has-text("Save")');
     await page.waitForTimeout(300);
 
+    // Open Import Modal & Download Template
+    await page.click('button:has-text("Import")');
+    await expect(page.getByRole("heading", { name: "Import Employees" })).toBeVisible();
+    const [tplDl] = await Promise.all([
+      page.waitForEvent("download"),
+      page.click('button:has-text("Excel Template")'),
+    ]);
+    expect(tplDl.suggestedFilename()).toContain("employees_import_template.xlsx");
+    await page.click('button:has-text("Close")');
+
     // Download Excel & CSV & PDF
     await page.click('button:has-text("Export")');
     const [xlsxDl] = await Promise.all([
@@ -106,20 +116,20 @@ test.describe("VMCH Phase 1 End-to-End Browser Verification", () => {
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "05-employee-entry.png") });
 
     await page.goto("/employees/reports");
-    await expect(page.getByRole("heading", { name: "Employee Administrative Report" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Employee Administration Report" })).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "06-employee-report.png") });
 
-    // 5. PG Student Listing (leading zeros preserved), Joining, & Report
+    // 5. Student Management (leading zeros preserved), Add Student, & Student Report
     await page.goto("/students");
     await expect(page.getByText(/0025PG/).first()).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "07-students-list.png") });
 
     await page.goto("/students/joining");
-    await expect(page.getByRole("heading", { name: "PG Student Joining Form" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Add Student" })).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "08-student-joining.png") });
 
     await page.goto("/students/reports");
-    await expect(page.getByRole("heading", { name: "PG Student Joining & Academic Report" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Student Administration Report" })).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "09-student-report.png") });
 
     // 6. Auto Trigger (Disabled Phase 1)

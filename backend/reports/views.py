@@ -1,18 +1,32 @@
+import json
+from datetime import date as dt_date
+from django.db import transaction
 from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import serializers, status, viewsets
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.permissions import CanWriteRecords
 from core.audit import log_audit
-from core.models import InstitutionSettings, ReportSettings
+from core.models import AcademicYear, Course, Department, Designation, InstitutionSettings, ReportSettings
 from employees.models import Employee
 from employees.serializers import EmployeeSerializer
 from students.models import PGStudent
 from students.serializers import PGStudentSerializer
 from .exporters import build_csv_bytes, build_pdf_bytes, build_xlsx_bytes
+from .importers import (
+    EMPLOYEE_IMPORT_FIELDS,
+    STUDENT_IMPORT_FIELDS,
+    build_import_template,
+    parse_uploaded_file,
+    suggest_mapping,
+    validate_employee_rows,
+    validate_student_rows,
+)
 from .models import DocumentTemplate, ExportHistory
 
 EMPLOYEE_COLUMNS = [
@@ -415,3 +429,213 @@ class DocumentTemplateViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = DocumentTemplate.objects.filter(is_active=True)
     serializer_class = DocumentTemplateSerializer
     permission_classes = [IsAuthenticated]
+
+
+class ImportTemplateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, module):
+        if module not in ("employees", "students"):
+            return Response({"detail": "Invalid module."}, status=status.HTTP_400_BAD_REQUEST)
+        fmt = (request.query_params.get("file_format") or request.query_params.get("fmt") or "xlsx").lower()
+        if fmt not in ("xlsx", "csv"):
+            return Response({"detail": "Format must be xlsx or csv."}, status=status.HTTP_400_BAD_REQUEST)
+        payload = build_import_template(module, fmt)
+        ctype = (
+            "text/csv; charset=utf-8"
+            if fmt == "csv"
+            else "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+        resp = HttpResponse(payload, content_type=ctype)
+        resp["Content-Disposition"] = f'attachment; filename="{module}_import_template.{fmt}"'
+        return resp
+
+
+class ImportPreviewView(APIView):
+    permission_classes = [CanWriteRecords]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def post(self, request, module):
+        if module not in ("employees", "students"):
+            return Response({"detail": "Invalid module."}, status=status.HTTP_400_BAD_REQUEST)
+
+        uploaded = request.FILES.get("file")
+        if not uploaded:
+            return Response({"detail": "No file uploaded."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            headers, raw_rows = parse_uploaded_file(uploaded)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        custom_mapping = request.data.get("mapping")
+        if isinstance(custom_mapping, str) and custom_mapping.strip():
+            try:
+                custom_mapping = json.loads(custom_mapping)
+            except json.JSONDecodeError:
+                custom_mapping = None
+
+        mapping = custom_mapping if isinstance(custom_mapping, dict) else suggest_mapping(headers, module)
+        validation = (
+            validate_employee_rows(raw_rows, mapping)
+            if module == "employees"
+            else validate_student_rows(raw_rows, mapping)
+        )
+        fields_meta = [
+            {"key": k, "label": lbl, "required": req}
+            for k, lbl, req in (EMPLOYEE_IMPORT_FIELDS if module == "employees" else STUDENT_IMPORT_FIELDS)
+        ]
+
+        return Response(
+            {
+                "module": module,
+                "filename": uploaded.name,
+                "headers": headers,
+                "mapping": mapping,
+                "fields": fields_meta,
+                "raw_rows": raw_rows[:2000],
+                **validation,
+            }
+        )
+
+
+class ImportCommitView(APIView):
+    permission_classes = [CanWriteRecords]
+
+    def post(self, request, module):
+        if module not in ("employees", "students"):
+            return Response({"detail": "Invalid module."}, status=status.HTTP_400_BAD_REQUEST)
+
+        duplicate_mode = request.data.get("duplicate_mode", "skip")
+        if duplicate_mode not in ("skip", "update", "cancel"):
+            return Response({"detail": "Invalid duplicate_mode."}, status=status.HTTP_400_BAD_REQUEST)
+
+        rows = request.data.get("rows") or []
+        if not isinstance(rows, list) or not rows:
+            return Response({"detail": "No rows supplied for import."}, status=status.HTTP_400_BAD_REQUEST)
+
+        has_duplicates = any(r.get("status") == "duplicate" for r in rows)
+        if duplicate_mode == "cancel" and has_duplicates:
+            log_audit(
+                request,
+                action="DATA_IMPORT_CANCELLED",
+                resource_type=module,
+                details={"reason": "Duplicates detected and duplicate_mode=cancel"},
+            )
+            return Response(
+                {
+                    "cancelled": True,
+                    "created_count": 0,
+                    "updated_count": 0,
+                    "skipped_count": 0,
+                    "failed_count": 0,
+                    "errors": [],
+                    "detail": "Import cancelled because duplicate records were detected.",
+                }
+            )
+
+        created_count = updated_count = skipped_count = failed_count = 0
+        errors = []
+
+        with transaction.atomic():
+            for item in rows:
+                row_num = item.get("row_num")
+                row_status = item.get("status")
+                data = item.get("data") or {}
+                ident = data.get("employee_id") or data.get("registration_number") or data.get("email") or f"Row {row_num}"
+
+                if row_status == "invalid":
+                    failed_count += 1
+                    errors.append({
+                        "row_num": row_num,
+                        "identifier": ident,
+                        "reason": "; ".join(item.get("errors") or ["Invalid row"]),
+                    })
+                    continue
+
+                if row_status == "duplicate":
+                    if duplicate_mode == "skip":
+                        skipped_count += 1
+                        continue
+                    # duplicate_mode == "update"
+                    if module == "employees":
+                        existing = (
+                            Employee.objects.filter(employee_id=data.get("employee_id")).first()
+                            if data.get("employee_id")
+                            else None
+                        ) or Employee.objects.filter(email__iexact=data.get("email", "")).first()
+                        if not existing:
+                            skipped_count += 1
+                            continue
+                        ser = EmployeeSerializer(existing, data=data, partial=True)
+                    else:
+                        existing = (
+                            PGStudent.objects.filter(student_id=data.get("student_id")).first()
+                            if data.get("student_id")
+                            else None
+                        ) or (
+                            PGStudent.objects.filter(registration_number=data.get("registration_number")).first()
+                            if data.get("registration_number")
+                            else None
+                        ) or PGStudent.objects.filter(email__iexact=data.get("email", "")).first()
+                        if not existing:
+                            skipped_count += 1
+                            continue
+                        ser = PGStudentSerializer(existing, data=data, partial=True)
+
+                    if ser.is_valid():
+                        ser.save(updated_by=request.user)
+                        updated_count += 1
+                    else:
+                        failed_count += 1
+                        errors.append({"row_num": row_num, "identifier": ident, "reason": str(ser.errors)})
+                    continue
+
+                # Valid new row
+                ser = (
+                    EmployeeSerializer(data=data)
+                    if module == "employees"
+                    else PGStudentSerializer(data=data)
+                )
+                if ser.is_valid():
+                    ser.save(created_by=request.user, updated_by=request.user)
+                    created_count += 1
+                else:
+                    failed_count += 1
+                    errors.append({"row_num": row_num, "identifier": ident, "reason": str(ser.errors)})
+
+        log_audit(
+            request,
+            action="DATA_IMPORTED",
+            resource_type=module,
+            details={
+                "duplicate_mode": duplicate_mode,
+                "created_count": created_count,
+                "updated_count": updated_count,
+                "skipped_count": skipped_count,
+                "failed_count": failed_count,
+            },
+        )
+        return Response(
+            {
+                "cancelled": False,
+                "created_count": created_count,
+                "updated_count": updated_count,
+                "skipped_count": skipped_count,
+                "failed_count": failed_count,
+                "errors": errors,
+            }
+        )
+
+
+class ImportErrorReportView(APIView):
+    permission_classes = [CanWriteRecords]
+
+    def post(self, request):
+        errors = request.data.get("errors") or []
+        headers = ["Row Number", "Identifier", "Error Details"]
+        rows = [[e.get("row_num", ""), e.get("identifier", ""), e.get("reason", "")] for e in errors]
+        payload = build_csv_bytes(headers, rows)
+        resp = HttpResponse(payload, content_type="text/csv; charset=utf-8")
+        resp["Content-Disposition"] = 'attachment; filename="import_error_report.csv"'
+        return resp

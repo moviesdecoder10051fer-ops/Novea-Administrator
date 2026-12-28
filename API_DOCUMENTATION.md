@@ -31,9 +31,13 @@ All endpoints (except `/health/`, `/branding/`, `/auth/csrf/`, and `/auth/login/
 - `GET|POST /api/v1/students/` & `GET|PATCH|DELETE /api/v1/students/<id>/` & `POST /api/v1/students/<id>/archive/`
 - Query params: `search`, `page`, `page_size`, `ordering`, `department`, `designation`, `employment_status`, `academic_year`, `course`, `student_status`, `joining_from`, `joining_to`.
 
-## Reports & Exports
+## Reports, Exports & Bulk Imports
 - `GET /api/v1/reports/employees/` & `GET /api/v1/reports/students/`
 - `GET /api/v1/reports/templates/`
 - `POST /api/v1/exports/employees/` & `POST /api/v1/exports/students/`
   - Body: `{ format: "xlsx"|"pdf"|"csv", scope: "filtered"|"selected"|"page"|"all", selected_ids: [], columns: [], orientation: "portrait"|"landscape", report_title: "..." }`
 - `GET /api/v1/exports/history/`
+- `GET /api/v1/imports/<module>/template/?file_format=xlsx|csv` — Download formatted import template (`employees` or `students`).
+- `POST /api/v1/imports/<module>/preview/` — Upload `.xlsx`/`.csv` (max 5 MB, 2,000 rows, macros disabled), validate rows, detect duplicates, return preview.
+- `POST /api/v1/imports/<module>/commit/` — Commit validated rows atomically with `duplicate_mode`: `"skip" | "update" | "cancel"`.
+- `POST /api/v1/imports/error-report/` — Download CSV error report for invalid/failed rows.

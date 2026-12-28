@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0-phase1-import-print] - 2026-12-28
+### Added & Changed
+- Standardized module navigation and labels (`Add Employee`, `Employee Management`, `Employee Report`, `Add Student`, `Student Management`, `Student Report`).
+- Added full bulk Excel (`.xlsx`) & CSV (`.csv`) Import workflow (`backend/reports/importers.py`, `ImportModal.tsx`) with template download, drag-and-drop, column mapping, row validation, duplicate handling (`skip` / `update` / `cancel`), atomic transactions, audit logging, and downloadable error reports.
+- Added Excel formula injection protection in `backend/reports/exporters.py`.
+- Simplified `Employee Report` and `Student Report` pages for fast search, record selection, A4 print preview, `window.print()`, and PDF download.
+
 ## [1.1.0-phase1-ui] - 2026-12-28
 ### Changed & Added
 - Redesigned Login page (`/login`) with white institutional header (`Vinayaka Missions Medical College and Hospital - Karaikal` + `CSVS IT Tech`), institutional backdrop, and right-aligned login card.

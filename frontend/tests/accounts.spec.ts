@@ -60,9 +60,9 @@ test.describe("Verify Developer (Admin) and arun (Operator) Accounts", () => {
     await page.goto("/employees");
     await expect(page.getByRole("link", { name: "Add Employee" })).toBeVisible();
     await page.goto("/students/joining");
-    await expect(page.getByRole("heading", { name: "PG Student Joining Form" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Add Student" })).toBeVisible();
     await page.goto("/students");
-    await expect(page.getByRole("link", { name: "Add PG Student" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Add Student" })).toBeVisible();
 
     // Verify backend RBAC denies restricted Admin endpoints (403)
     const restrictedChecks = await page.evaluate(async () => {

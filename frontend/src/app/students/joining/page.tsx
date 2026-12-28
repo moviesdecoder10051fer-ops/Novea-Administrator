@@ -218,10 +218,10 @@ function PGStudentJoiningInner() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-lg font-semibold">
-            {editId ? "Edit PG Student Record" : "PG Student Joining Form"}
+            {editId ? "Edit Student Record" : "Add Student"}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Structured data ready for future approved joining forms, certificates, and mark sheets.
+            Structured student data reused across listings, reports, and future approved institutional templates.
           </p>
         </div>
         <button
@@ -586,7 +586,7 @@ function PGStudentJoiningInner() {
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#1e3a5f] hover:bg-[#162d4a] dark:bg-blue-600 dark:hover:bg-blue-700 px-5 py-2 text-xs font-semibold text-white disabled:opacity-60"
               >
                 <Save className="h-3.5 w-3.5" />
-                {isSubmitting ? "Saving..." : editId ? "Update Student" : "Save PG Student"}
+                {isSubmitting ? "Saving..." : editId ? "Update Student" : "Save Student"}
               </button>
             </div>
           )}
