@@ -1,0 +1,32 @@
+from django.urls import path, include
+from rest_framework.routers import DefaultRouter
+from .views import (
+    AcademicYearViewSet,
+    AuditLogViewSet,
+    AutoTriggerView,
+    BackupViewSet,
+    CourseViewSet,
+    DashboardView,
+    DepartmentViewSet,
+    DesignationViewSet,
+    PublicBrandingView,
+    SettingsView,
+    UserTablePreferenceView,
+)
+
+router = DefaultRouter()
+router.register("departments", DepartmentViewSet, basename="departments")
+router.register("designations", DesignationViewSet, basename="designations")
+router.register("courses", CourseViewSet, basename="courses")
+router.register("academic-years", AcademicYearViewSet, basename="academic-years")
+router.register("audit-logs", AuditLogViewSet, basename="audit-logs")
+router.register("backups", BackupViewSet, basename="backups")
+
+urlpatterns = [
+    path("", include(router.urls)),
+    path("branding/", PublicBrandingView.as_view(), name="public-branding"),
+    path("dashboard/", DashboardView.as_view(), name="dashboard"),
+    path("settings/", SettingsView.as_view(), name="settings"),
+    path("auto-trigger/", AutoTriggerView.as_view(), name="auto-trigger"),
+    path("preferences/<str:table_key>/", UserTablePreferenceView.as_view(), name="table-preferences"),
+]

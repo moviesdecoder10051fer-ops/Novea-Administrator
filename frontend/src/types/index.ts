@@ -1,0 +1,217 @@
+export type UserRole = "admin" | "operator" | "viewer";
+
+export interface User {
+  id: number;
+  username: string;
+  email: string;
+  full_name: string;
+  role: UserRole;
+  role_display: string;
+  department_name: string;
+  is_active: boolean;
+  last_login: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Department {
+  id: number;
+  name: string;
+  code: string;
+  description: string;
+  is_active: boolean;
+}
+
+export interface Designation {
+  id: number;
+  title: string;
+  code: string;
+  is_active: boolean;
+}
+
+export interface Course {
+  id: number;
+  name: string;
+  code: string;
+  department: number;
+  department_name: string;
+  duration_years: number;
+  is_active: boolean;
+}
+
+export interface AcademicYear {
+  id: number;
+  label: string;
+  start_date: string;
+  end_date: string;
+  is_current: boolean;
+  is_active: boolean;
+}
+
+export interface Employee {
+  id: number;
+  employee_id: string;
+  full_name: string;
+  date_of_birth: string;
+  gender: "Male" | "Female" | "Other";
+  contact_number: string;
+  email: string;
+  address: string;
+  department: number;
+  department_name: string;
+  department_code: string;
+  designation: number;
+  designation_title: string;
+  employee_category: string;
+  date_of_joining: string;
+  employment_type: string;
+  employment_status: string;
+  qualification: string;
+  experience_years: string | number;
+  remarks: string;
+  extra_fields?: Record<string, unknown>;
+  is_archived: boolean;
+  created_by_username?: string;
+  updated_by_username?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PGStudent {
+  id: number;
+  student_id: string;
+  registration_number: string;
+  full_name: string;
+  date_of_birth: string;
+  gender: "Male" | "Female" | "Other";
+  contact_number: string;
+  email: string;
+  address: string;
+  academic_year: number;
+  academic_year_label: string;
+  admission_number: string;
+  course: number;
+  course_name: string;
+  course_code: string;
+  department: number;
+  department_name: string;
+  specialization: string;
+  date_of_joining: string;
+  previous_qualification: string;
+  previous_institution: string;
+  admission_status: string;
+  student_status: string;
+  remarks: string;
+  extra_fields?: Record<string, unknown>;
+  is_archived: boolean;
+  created_by_username?: string;
+  updated_by_username?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PaginatedResponse<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
+
+export interface InstitutionSettings {
+  institution_name: string;
+  short_name: string;
+  logo_url: string | null;
+  address: string;
+  phone: string;
+  email: string;
+  website: string;
+  date_format: string;
+  time_zone: string;
+  about_description: string;
+  app_purpose: string;
+  app_version: string;
+  developer_info: string;
+  support_contact: string;
+  updated_at: string;
+}
+
+export interface ReportSettings {
+  report_header: string;
+  report_footer: string;
+  signature_left_label: string;
+  signature_center_label: string;
+  signature_right_label: string;
+  default_paper_size: "A4";
+  default_orientation: "portrait" | "landscape";
+  include_logo: boolean;
+  updated_at: string;
+}
+
+export interface DashboardData {
+  stats: {
+    total_employees: number;
+    active_employees: number;
+    inactive_employees: number;
+    total_pg_students: number;
+    current_academic_year_students: number;
+    current_academic_year_label: string;
+  };
+  recent_employees: Array<{
+    id: number;
+    employee_id: string;
+    full_name: string;
+    department__name: string;
+    designation__title: string;
+    employment_status: string;
+    date_of_joining: string;
+    created_at: string;
+  }>;
+  recent_students: Array<{
+    id: number;
+    student_id: string;
+    registration_number: string;
+    full_name: string;
+    course__name: string;
+    department__name: string;
+    academic_year__label: string;
+    student_status: string;
+    date_of_joining: string;
+    created_at: string;
+  }>;
+  employee_department_distribution: Array<{ name: string; code: string; count: number }>;
+  student_course_distribution: Array<{ name: string; code: string; count: number }>;
+  monthly_joining: Array<{ month: string; employees: number; students: number }>;
+  recent_activity: Array<{
+    id: number;
+    actor_username: string;
+    action: string;
+    resource_type: string;
+    resource_id: string;
+    outcome: string;
+    created_at: string;
+  }>;
+}
+
+export interface AuditLog {
+  id: number;
+  actor_username: string;
+  action: string;
+  resource_type: string;
+  resource_id: string;
+  outcome: "SUCCESS" | "FAILURE" | "DENIED";
+  details: Record<string, unknown>;
+  ip_address: string | null;
+  created_at: string;
+}
+
+export interface BackupMetadata {
+  id: number;
+  filename: string;
+  file_size_bytes: number;
+  record_counts: Record<string, number>;
+  checksum_sha256: string;
+  created_by_username: string;
+  status: string;
+  notes: string;
+  created_at: string;
+}

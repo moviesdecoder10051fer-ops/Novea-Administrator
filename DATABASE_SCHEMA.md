@@ -1,0 +1,23 @@
+# Database Schema
+
+All models are managed via Django ORM migrations (`accounts`, `core`, `employees`, `students`, `reports`).
+
+## Tables
+
+| App | Model | Key Fields & Constraints |
+|---|---|---|
+| `accounts` | `User` | `username` (unique), `email` (unique), `full_name`, `role` (`admin` / `operator` / `viewer`, indexed), `failed_login_attempts`, `locked_until`, `is_active` |
+| `core` | `Department` | `name` (unique), `code` (unique), `is_active` (indexed) |
+| `core` | `Designation` | `title` (unique), `code` (unique), `is_active` (indexed) |
+| `core` | `Course` | `name`, `code` (unique), `department` (FK PROTECT), `duration_years`, unique `(name, department)` |
+| `core` | `AcademicYear` | `label` (unique), `start_date`, `end_date`, `is_current` (indexed) |
+| `core` | `InstitutionSettings` | Singleton (`pk=1`): branding, logo, address, date format, timezone, About Us fields |
+| `core` | `ReportSettings` | Singleton (`pk=1`): header, footer, 3 signature labels, A4 paper/orientation defaults |
+| `core` | `UserTablePreference` | `user` (FK CASCADE), `table_key`, `visible_columns` (JSON), `column_widths` (JSON), `page_size`, `density`; unique `(user, table_key)` |
+| `core` | `AuditLog` | `actor` (FK SET_NULL), `actor_username` (indexed), `action` (indexed), `resource_type`, `resource_id`, `outcome`, `details` (JSON, sanitized), `ip_address`, `created_at` (indexed) |
+| `core` | `BackupMetadata` | `filename` (unique), `file_size_bytes`, `record_counts` (JSON), `checksum_sha256`, `created_by`, `status` |
+| `core` | `AutoTriggerConfig` | Singleton (`pk=1`): `module_enabled=False`, `status_label="DISABLED_PHASE_1"`, `planned_triggers` (JSON) |
+| `employees` | `Employee` | `employee_id` (unique, indexed), `full_name` (indexed), `email` (unique), `department` (FK PROTECT), `designation` (FK PROTECT), `date_of_joining` (indexed), `employment_status` (indexed), `is_archived` (indexed), `extra_fields` (JSON) |
+| `students` | `PGStudent` | `student_id` (unique, indexed), `registration_number` (unique, indexed), `admission_number` (unique, indexed), `email` (unique), `academic_year` (FK PROTECT), `course` (FK PROTECT), `department` (FK PROTECT), `date_of_joining` (indexed), `student_status` (indexed), `is_archived` (indexed), `extra_fields` (JSON) |
+| `reports` | `ExportHistory` | `user` (FK), `module`, `export_format`, `scope`, `record_count`, `file_name`, `created_at` |
+| `reports` | `DocumentTemplate` | `name` (unique), `template_type`, `module`, `placeholders` (JSON), `is_approved`, `is_active` |

@@ -1,0 +1,86 @@
+from datetime import date
+from django.db import transaction
+from rest_framework import serializers
+from .models import PGStudent
+
+
+class PGStudentSerializer(serializers.ModelSerializer):
+    academic_year_label = serializers.CharField(source="academic_year.label", read_only=True)
+    course_name = serializers.CharField(source="course.name", read_only=True)
+    course_code = serializers.CharField(source="course.code", read_only=True)
+    department_name = serializers.CharField(source="department.name", read_only=True)
+    created_by_username = serializers.CharField(source="created_by.username", read_only=True)
+    updated_by_username = serializers.CharField(source="updated_by.username", read_only=True)
+
+    class Meta:
+        model = PGStudent
+        fields = [
+            "id",
+            "student_id",
+            "registration_number",
+            "full_name",
+            "date_of_birth",
+            "gender",
+            "contact_number",
+            "email",
+            "address",
+            "academic_year",
+            "academic_year_label",
+            "admission_number",
+            "course",
+            "course_name",
+            "course_code",
+            "department",
+            "department_name",
+            "specialization",
+            "date_of_joining",
+            "previous_qualification",
+            "previous_institution",
+            "admission_status",
+            "student_status",
+            "remarks",
+            "extra_fields",
+            "is_archived",
+            "created_by_username",
+            "updated_by_username",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
+        extra_kwargs = {
+            "student_id": {"required": False, "allow_blank": True},
+        }
+
+    def validate(self, attrs):
+        dob = attrs.get("date_of_birth") or (self.instance.date_of_birth if self.instance else None)
+        doj = attrs.get("date_of_joining") or (self.instance.date_of_joining if self.instance else None)
+        today = date.today()
+        if dob and dob >= today:
+            raise serializers.ValidationError({"date_of_birth": "Date of birth must be in the past."})
+        if dob and doj and doj <= dob:
+            raise serializers.ValidationError({"date_of_joining": "Date of joining must be after date of birth."})
+        return attrs
+
+    @transaction.atomic
+    def create(self, validated_data):
+        stu_id = (validated_data.get("student_id") or "").strip()
+        if not stu_id or stu_id.upper() == "AUTO":
+            year = (validated_data.get("date_of_joining") or date.today()).year
+            prefix = f"PG-{year}-"
+            last = (
+                PGStudent.objects.filter(student_id__startswith=prefix)
+                .order_by("-student_id")
+                .first()
+            )
+            seq = 1
+            if last:
+                try:
+                    seq = int(last.student_id.split("-")[-1]) + 1
+                except (ValueError, IndexError):
+                    seq = PGStudent.objects.count() + 1
+            stu_id = f"{prefix}{seq:04d}"
+            while PGStudent.objects.filter(student_id=stu_id).exists():
+                seq += 1
+                stu_id = f"{prefix}{seq:04d}"
+            validated_data["student_id"] = stu_id
+        return super().create(validated_data)

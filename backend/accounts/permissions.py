@@ -1,0 +1,37 @@
+from rest_framework.permissions import BasePermission, SAFE_METHODS
+
+
+class IsAdministrator(BasePermission):
+    message = "Administrator privileges are required for this action."
+
+    def has_permission(self, request, view):
+        return bool(
+            request.user
+            and request.user.is_authenticated
+            and request.user.is_active
+            and request.user.is_admin_role
+        )
+
+
+class CanWriteRecords(BasePermission):
+    message = "You do not have permission to create or modify records."
+
+    def has_permission(self, request, view):
+        if not (request.user and request.user.is_authenticated and request.user.is_active):
+            return False
+        if request.method in SAFE_METHODS:
+            return True
+        if request.method == "DELETE":
+            return request.user.can_delete_records
+        return request.user.can_write_records
+
+
+class ReadOnlyOrAdmin(BasePermission):
+    message = "Only administrators can modify master data or settings."
+
+    def has_permission(self, request, view):
+        if not (request.user and request.user.is_authenticated and request.user.is_active):
+            return False
+        if request.method in SAFE_METHODS:
+            return True
+        return request.user.is_admin_role
