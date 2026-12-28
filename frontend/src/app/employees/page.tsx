@@ -21,6 +21,7 @@ import {
   Edit,
   Eye,
   FileBarChart,
+  FileCheck2,
   Filter,
   Plus,
   Printer,
@@ -112,6 +113,8 @@ export default function EmployeeListingPage() {
 
   const canWrite = user?.role === "admin" || user?.role === "operator";
   const canDelete = user?.role === "admin";
+  const canAccessDeclarations =
+    user?.role === "admin" || (user?.role === "operator" && Boolean(user?.can_view_sensitive_declarations));
 
   // Debounce search
   useEffect(() => {
@@ -343,6 +346,15 @@ export default function EmployeeListingPage() {
             >
               <FileBarChart className="h-3.5 w-3.5" />
             </Link>
+            {canAccessDeclarations && (
+              <Link
+                href={`/employees/declarations?employee_id=${row.original.id}`}
+                title="Employee declarations"
+                className="rounded p-1.5 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 transition-colors"
+              >
+                <FileCheck2 className="h-3.5 w-3.5" />
+              </Link>
+            )}
             {canWrite && (
               <button
                 type="button"
@@ -367,7 +379,7 @@ export default function EmployeeListingPage() {
         ),
       },
     ],
-    [page, pageSize, canWrite, canDelete]
+    [page, pageSize, canWrite, canDelete, canAccessDeclarations]
   );
 
   const table = useReactTable({
@@ -928,6 +940,19 @@ export default function EmployeeListingPage() {
                 )}
               </div>
               <div className="mt-5 flex justify-end gap-2">
+                {canAccessDeclarations && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const id = viewEmployee.id;
+                      setViewEmployee(null);
+                      router.push(`/employees/declarations?employee_id=${id}`);
+                    }}
+                    className="rounded-lg border border-emerald-600 text-emerald-700 dark:text-emerald-400 px-3.5 py-2 text-xs font-semibold hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                  >
+                    Declarations
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {

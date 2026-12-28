@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Clock,
   FileBarChart,
+  FileCheck2,
   GraduationCap,
   Info,
   LayoutDashboard,
@@ -51,6 +52,7 @@ const NAV_ITEMS: NavItem[] = [
       { label: "Add Employee", href: "/employees/entry", icon: UserPlus },
       { label: "Employee Management", href: "/employees", icon: Users },
       { label: "Employee Report", href: "/employees/reports", icon: FileBarChart },
+      { label: "Declarations", href: "/employees/declarations", icon: FileCheck2 },
     ],
   },
   {
@@ -73,6 +75,7 @@ const ROUTE_TITLES: Record<string, { title: string; crumbs: string[] }> = {
   "/employees/entry": { title: "Add Employee", crumbs: ["Home", "Employee Management", "Add Employee"] },
   "/employees": { title: "Employee Management", crumbs: ["Home", "Employee Management", "Employee Management"] },
   "/employees/reports": { title: "Employee Report", crumbs: ["Home", "Employee Management", "Employee Report"] },
+  "/employees/declarations": { title: "Employee Declarations", crumbs: ["Home", "Employee Management", "Declarations"] },
   "/students/joining": { title: "Add Student", crumbs: ["Home", "Student Management", "Add Student"] },
   "/students": { title: "Student Management", crumbs: ["Home", "Student Management", "Student Management"] },
   "/students/reports": { title: "Student Report", crumbs: ["Home", "Student Management", "Student Report"] },

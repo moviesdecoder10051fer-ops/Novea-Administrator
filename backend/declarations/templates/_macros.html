@@ -1,0 +1,82 @@
+{% macro f(v, w=200) %}<span class="f" style="min-width:{{ (w * 0.7)|int }}px">{% if v is defined and v is not none and v != '' %}{{ v }}{% endif %}</span>{% endmacro %}
+{% macro nz(v) %}{% if v is defined and v is not none %}{{ v }}{% endif %}{% endmacro %}
+{% macro dt(v) %}{% if v is defined and v is not none and v != '' %}{{ v|fmt_date }}{% else %}__/__/____{% endif %}{% endmacro %}
+{% macro opt(v, opts) %}{% for o in opts %}{% if v == o %}<b class="on">✓ {{ o }}</b>{% elif v %}<s>{{ o }}</s>{% else %}{{ o }}{% endif %}{% if not loop.last %} / {% endif %}{% endfor %}{% endmacro %}
+{% macro yn(v) %}{{ opt('Yes' if v is sameas true else ('No' if v is sameas false else ''), ['Yes', 'No']) }}{% endmacro %}
+{% macro photo() %}<div class="photo">{% if e.photo_data_uri %}<img src="{{ e.photo_data_uri }}" alt="Employee Photo">{% else %}Attach a recent passport size color photograph with signature and seal of the Principal / Dean across it{% endif %}</div>{% endmacro %}
+{% macro sign(labels) %}<table class="sign"><tr>{% for l in labels %}<td><div class="line"></div>{{ l|safe }}</td>{% endfor %}</tr></table>{% endmacro %}
+{% macro assessor() %}<table><tr><td>Assessment date</td><td>__/__/____</td><th>Remarks and Signature of Assessor</th></tr><tr><td>Accepted</td><td>Yes / No</td><td rowspan="2"></td></tr><tr><td>Assessor’s name</td><td></td></tr></table>{% endmacro %}
+{% macro qual(subject=true) %}
+<table>
+  <thead>
+    <tr>
+      <th>Degree</th>
+      {% if subject %}<th>Subject</th>{% endif %}
+      <th>Year</th>
+      <th>Name of College &amp; University</th>
+      <th>Registration number with date of registration</th>
+      <th>Name of State Medical Council</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for k, l in [('mbbs','MBBS'),('md_ms','MD/MS'),('dm_mch','DM/MCh'),('phd','PhD')] %}
+    {% set rows = (e.qualification_rows or {}).get(k, []) %}
+    {% if rows %}
+      {% for q in rows %}
+      <tr>
+        <td>{{ l }}{% if loop.index > 1 %} (Addl.){% endif %}</td>
+        {% if subject %}<td>{{ 'NA' if k == 'mbbs' else nz(q.subject) }}</td>{% endif %}
+        <td>{{ nz(q.year) }}</td>
+        <td>{{ nz(q.college) }}</td>
+        <td>{{ nz(q.reg_no) }} {% if q.reg_date %}({{ dt(q.reg_date) }}){% endif %}</td>
+        <td>{{ nz(q.council) }}</td>
+      </tr>
+      {% endfor %}
+    {% else %}
+      <tr>
+        <td>{{ l }}</td>
+        {% if subject %}<td>{{ 'NA' if k == 'mbbs' else '' }}</td>{% endif %}
+        <td></td><td></td><td></td><td></td>
+      </tr>
+    {% endif %}
+  {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+{% macro exp(rows) %}
+<table>
+  <thead>
+    <tr><th>Designation*</th><th>Department</th><th>Institution</th><th>From</th><th>To</th><th>Total</th></tr>
+  </thead>
+  <tbody>
+  {% for k, l in rows %}
+    {% set list_x = (e.experience_rows or {}).get(k, []) %}
+    {% if list_x %}
+      {% for x in list_x %}
+      <tr>
+        <td>{{ l }}{% if loop.index > 1 %} (Cont.){% endif %}</td>
+        <td>{{ nz(x.department) }}</td>
+        <td>{{ nz(x.institution) }}</td>
+        <td>{{ dt(x.from) }}</td>
+        <td>{% if x.is_ongoing %}Ongoing{% else %}{{ dt(x.to) }}{% endif %}</td>
+        <td>{{ nz(x.years) }} (y) {{ nz(x.months) }} (m)</td>
+      </tr>
+      {% endfor %}
+    {% else %}
+      <tr><td>{{ l }}</td><td></td><td></td><td>__/__/____</td><td>__/__/____</td><td> (y)  (m)</td></tr>
+    {% endif %}
+  {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+{% macro checklist(items) %}
+<h2>CHECKLIST</h2>
+<table>
+  <thead><tr><th style="width:8%">S.No</th><th>Documents</th><th style="width:18%">Submitted</th></tr></thead>
+  <tbody>
+  {% for n, key, text in items %}
+    <tr><td>{{ n }}</td><td>{{ text }}</td><td>{{ yn((e.documents or {}).get(key)) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}

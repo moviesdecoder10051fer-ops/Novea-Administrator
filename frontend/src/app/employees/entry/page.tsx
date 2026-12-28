@@ -9,6 +9,7 @@ import { ArrowLeft, Calculator, Save, UserPlus } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { FacultyDeclarationSection } from "@/components/declarations/FacultyDeclarationSection";
 import { apiFetch, ApiError } from "@/lib/api";
 import { previewEmployeeExperience } from "@/lib/calculations";
 import { useAuth, useToast } from "@/components/providers/AppProviders";
@@ -76,6 +77,8 @@ function EmployeeEntryInner() {
   const [addAnotherMode, setAddAnotherMode] = useState(false);
 
   const canWrite = user?.role === "admin" || user?.role === "operator";
+  const canAccessDeclarations =
+    user?.role === "admin" || (user?.role === "operator" && Boolean(user?.can_view_sensitive_declarations));
 
   const {
     register,
@@ -462,6 +465,10 @@ function EmployeeEntryInner() {
           )}
         </div>
       </form>
+
+      {editId && canAccessDeclarations && (
+        <FacultyDeclarationSection employeeId={Number(editId)} />
+      )}
 
       <ConfirmDialog
         open={cancelConfirm}

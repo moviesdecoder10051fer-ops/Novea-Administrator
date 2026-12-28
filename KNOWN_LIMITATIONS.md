@@ -6,3 +6,9 @@
    - Employee and PG Student forms and `DocumentTemplate` entries use provisional fields and placeholders until the institution supplies official approved forms, certificates, and mark sheet templates.
 3. **Auto Trigger Module**: Intentionally disabled in Phase 1 (`module_enabled=False`, `403 Forbidden` on mutations).
 4. **Large PDF Exports**: Very large PDF exports (e.g., 5,000+ rows) are synchronous and memory-bound in ReportLab; for bulk archival exports of 10,000+ rows, Excel (`.xlsx`) or CSV (`.csv`) is recommended.
+5. **Employee Declaration Forms — Institutional Proofread & Unresolved Fidelity Questions**:
+   - The three declaration templates (`faculty`, `faculty_sr_tutor`, `resident_sr`) were transcribed from typed HTML drafts in `VMCH_Declaration_Integration_Kit/` without the original camera photographs; all three default to **Draft Mode** (`is_approved=False`) until an Administrator verifies them against the official institutional originals and approves them in **Settings → Report Settings**.
+   - `faculty_sr_tutor` carries a `2024-25` header (`NMC- Faculty Declaration Form (2024-25)V.1.1`) and historical Form 16 wording as supplied; confirm with the institution whether to update the version header.
+   - `resident_sr` checklist numbering skips items `7` and `9` (`1, 2, 3, 4, 5, 6, 8, 10, 11`) as supplied; retained pending institutional sign-off.
+   - `HPR` and `ABHA` IDs are stored encrypted in `EmployeeDeclarationProfile` when authorized, and intentionally do not print on the current declaration forms.
+   - If an employee's `full_name` already begins with `Dr.`, templates containing `Dr. {{ name }}` will render `Dr. Dr. ...` until the institution confirms whether `Dr.` should be stripped or omitted from `full_name`.

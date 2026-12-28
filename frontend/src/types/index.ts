@@ -8,6 +8,7 @@ export interface User {
   role: UserRole;
   role_display: string;
   department_name: string;
+  can_view_sensitive_declarations?: boolean;
   is_active: boolean;
   last_login: string | null;
   created_at: string;

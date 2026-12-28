@@ -13,6 +13,7 @@ venv/
 db.sqlite3
 staticfiles/
 media/
+private_declarations/
 backups/
 .pytest_cache/
 htmlcov/

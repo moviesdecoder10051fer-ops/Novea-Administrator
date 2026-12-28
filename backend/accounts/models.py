@@ -17,6 +17,7 @@ class User(AbstractUser):
         db_index=True,
     )
     department_name = models.CharField(max_length=120, blank=True, default="")
+    can_view_sensitive_declarations = models.BooleanField(default=False)
     failed_login_attempts = models.PositiveIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

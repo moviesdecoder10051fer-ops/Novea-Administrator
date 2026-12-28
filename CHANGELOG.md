@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.0-phase1-declarations] - 2026-12-28
+### Added & Changed
+- Integrated all three NMC/VMCH Employee Declaration forms (`faculty`, `faculty_sr_tutor`, `resident_sr`) plus combined 3-form PDF generation via `backend/declarations/` (Jinja2 + WeasyPrint 70.0 + `pypdf`) with SSRF-hardened `url_fetcher` and `Cache-Control: no-store`.
+- Added normalized declaration models (`DeclarationTemplateConfig`, `EmployeeDeclarationProfile`, `EmployeeQualification`, `EmployeeExperiencePeriod`, `EmployeeInspectionRecord`, `EmployeeTeachingSession`, `EmployeeSalaryYear`, `EmployeeEvidenceReference`) with Fernet encryption at rest for PAN, Aadhaar, HPR, ABHA, and monthly salary data, and private PNG/JPEG photo storage outside `MEDIA_ROOT`.
+- Added `can_view_sensitive_declarations` per-operator RBAC flag on `User` (`accounts.0002`), plus Administrator template approval controls in Settings.
+- Added collapsible 8-tab **Faculty Declaration Details** editor in Edit Employee (`/employees/entry?id=...`) and dedicated **Employee Declarations** workflow (`/employees/declarations`) with completeness check, designation-based form suggestion, AY/FY/as-of date selection, draft/final toggle, A4 PDF preview, print, and download.
+- Added non-sensitive Declaration Import template (`Employee_Declaration_Import_Template.xlsx`) and import preview/commit endpoints.
+
 ## [1.3.0-phase1-ux-calculations] - 2026-12-28
 ### Added & Changed
 - Added authoritative backend calculation services (`backend/core/calculations.py`) for automatic Employee Experience (`years, months`) and Student Academic Year Progression (`Year X (YYYY–YYYY)` with institution academic calendar & `Review Required` safeguard).

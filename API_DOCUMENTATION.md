@@ -41,3 +41,14 @@ All endpoints (except `/health/`, `/branding/`, `/auth/csrf/`, and `/auth/login/
 - `POST /api/v1/imports/<module>/preview/` — Upload `.xlsx`/`.csv` (max 5 MB, 2,000 rows, macros disabled), validate rows, detect duplicates, return preview.
 - `POST /api/v1/imports/<module>/commit/` — Commit validated rows atomically with `duplicate_mode`: `"skip" | "update" | "cancel"`.
 - `POST /api/v1/imports/error-report/` — Download CSV error report for invalid/failed rows.
+
+## Employee Declarations (`/api/v1/declarations/`)
+All declaration endpoints require `Administrator` or `Data Entry Operator` with `can_view_sensitive_declarations=True`.
+- `GET /api/v1/declarations/templates/` — List declaration template configs & approval status.
+- `POST /api/v1/declarations/templates/<form_id>/approve/` — Approve or revert a template to draft (`Admin` only).
+- `GET|PUT /api/v1/declarations/employees/<employee_id>/profile/` — Read/update normalized declaration profile, nested repeatable rows, and encrypted sensitive IDs/salary.
+- `POST|GET|DELETE /api/v1/declarations/employees/<employee_id>/photo/` — Private PNG/JPEG photo upload/retrieval (`Cache-Control: no-store`, no public `/media/` route).
+- `GET /api/v1/declarations/employees/<employee_id>/completeness/` — Completeness score, missing fields, suggested form, VMCH service, and non-overlapping teaching experience.
+- `POST /api/v1/declarations/render/` — Render private A4 PDF (`faculty`, `faculty_sr_tutor`, `resident_sr`, or `all_combined`) with `draft_mode`, `academic_year`, `financial_year`, `as_of_date`, and `download` flag.
+- `GET /api/v1/declarations/import-template/` — Download non-sensitive `Employee_Declaration_Import_Template.xlsx`.
+- `POST /api/v1/declarations/import-preview/` & `POST /api/v1/declarations/import-commit/` — Preview & atomically import non-sensitive declaration profiles.

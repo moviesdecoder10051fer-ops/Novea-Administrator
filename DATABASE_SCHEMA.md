@@ -6,7 +6,7 @@ All models are managed via Django ORM migrations (`accounts`, `core`, `employees
 
 | App | Model | Key Fields & Constraints |
 |---|---|---|
-| `accounts` | `User` | `username` (unique), `email` (unique), `full_name`, `role` (`admin` / `operator` / `viewer`, indexed), `failed_login_attempts`, `locked_until`, `is_active` |
+| `accounts` | `User` | `username` (unique), `email` (unique), `full_name`, `role` (`admin` / `operator` / `viewer`, indexed), `can_view_sensitive_declarations`, `failed_login_attempts`, `locked_until`, `is_active` |
 | `core` | `Department` | `name` (unique), `code` (unique), `is_active` (indexed) |
 | `core` | `Designation` | `title` (unique), `code` (unique), `is_active` (indexed) |
 | `core` | `Course` | `name`, `code` (unique), `department` (FK PROTECT), `duration_years`, unique `(name, department)` |
@@ -21,3 +21,11 @@ All models are managed via Django ORM migrations (`accounts`, `core`, `employees
 | `students` | `PGStudent` | `student_id` (unique, indexed), `registration_number` (unique, indexed), `admission_number` (unique, indexed), `email` (unique), `academic_year` (FK PROTECT), `course` (FK PROTECT), `department` (FK PROTECT), `date_of_joining` (indexed), `student_status` (indexed), `is_archived` (indexed), `extra_fields` (JSON) |
 | `reports` | `ExportHistory` | `user` (FK), `module`, `export_format`, `scope`, `record_count`, `file_name`, `created_at` |
 | `reports` | `DocumentTemplate` | `name` (unique), `template_type`, `module`, `placeholders` (JSON), `is_approved`, `is_active` |
+| `declarations` | `DeclarationTemplateConfig` | `form_id` (unique), `version`, `title`, `is_approved`, `approved_by` (FK), `approved_at`, `notes` |
+| `declarations` | `EmployeeDeclarationProfile` | `employee` (OneToOne CASCADE), encrypted PAN/Aadhaar/HPR/ABHA (`*_encrypted`), private `photo`, appointment/practice/MET/publications/checklist fields |
+| `declarations` | `EmployeeQualification` | `employee` (FK CASCADE), `degree_type`, `subject`, `year`, `college`, `reg_no`, `reg_date`, `council` |
+| `declarations` | `EmployeeExperiencePeriod` | `employee` (FK CASCADE), `role_key`, `department`, `institution`, `from_date`, `to_date`, `is_ongoing` |
+| `declarations` | `EmployeeInspectionRecord` | `employee` (FK CASCADE), `designation`, `subject`, `college`, `dates` |
+| `declarations` | `EmployeeTeachingSession` | `employee` (FK CASCADE), `session_date`, `session_type`, `topic` |
+| `declarations` | `EmployeeSalaryYear` | `employee` (FK CASCADE), `financial_year`, `assessment_year`, `form16_fy`, `form16_ay`, `monthly_data_encrypted` |
+| `declarations` | `EmployeeEvidenceReference` | `employee` (FK CASCADE), `doc_key`, `title`, `reference_code`, `verified`, `notes` |

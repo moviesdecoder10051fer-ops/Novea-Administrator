@@ -1,0 +1,96 @@
+{% extends "_base.html" %}{% block body %}{% from "_macros.html" import f,nz,dt,opt,yn,photo,sign,assessor,qual,exp,checklist with context %}{% set a=e.last_assessment or {} %}{% set p=e.publications or {} %}
+<h1>Resident (SR) Declaration Form<br>For AY {{ f(e.academic_year, 90) }}</h1>
+<p>Name of the College: {{ f(e.college_name, 420) }}</p>
+{{ assessor() }}
+<p><b>Note</b>: It is the responsibility of the Dean to ensure that the submitted Declaration form is ONLY of a Resident Doctor who is working as a full-time employee and has not appeared for assessment in any other college for any discipline and in any capacity during the stated academic year.</p>
+{{ photo() }}
+<p>1. Name of the Resident: {{ f(e.full_name) }}<br>
+2. Department: {{ f(e.department) }}<br>
+3. Address of the Resident:</p>
+<p class="i">i. Campus/Present: {{ f(e.present_address, 250) }}<br>
+ii. Permanent address: {{ f(e.permanent_address, 250) }}</p>
+<p>4. Copy of room allotment order or proof of permanent Residence attached: {{ yn(e.residence_proof_verified) }}<br>
+(Only copies of Passport/Aadhar card/Voter ID/Passport/Electricity bill/Landline Phone bill will be considered)</p>
+<p>5. Contact details:</p>
+<p class="i">a. Mobile Phone Number: {{ f(e.mobile) }}<br>
+b. Email address: {{ f(e.email) }}</p>
+<p>6. Age &amp; Date of birth: {{ f(e.age, 40) }} (Years) {{ dt(e.dob) }}<br>
+7. Photo ID submitted:</p>
+<p class="i">(i) PAN Card Number: {{ f(e.pan) }}<br>
+(ii) Aadhar Card Number: {{ f(e.aadhaar) }}</p>
+<p><b>Note:</b><br>
+i. Declaration forms without a valid government issued Photo ID will NOT be accepted.<br>
+ii. It is mandatory to produce Original certificates at the time of verification. <i>Assessors have to verify original certificates/documents.</i><br>
+iii. Only certificates/documents/certified translations in the English language will be accepted.</p>
+
+<p>8. Present Designation: {{ f(e.designation) }}</p>
+<div class="i">
+a. Department: {{ f(e.department) }}<br>
+b. College/Institute: {{ f(e.college_name, 300) }}<br>
+c. City / District: {{ f(e.city) }}<br>
+d. Date of appearance in last MCI/NMC assessment: {{ dt(a.date) }}
+<div class="i">
+i. UG / PG / Any other: {{ f(a.level) }}<br>
+ii. Name of College: {{ f(a.college) }}<br>
+iii. Whether appeared and accepted at the same College: {{ yn(a.same_college) }}<br>
+iv. Whether appeared and accepted for the same designation: {{ yn(a.same_designation) }}
+</div></div>
+
+<p>9. Date of joining the present institution: {{ dt(e.joining_date) }}<br>
+10. Joining report verified / attached: {{ yn(e.joining_report_verified) }}</p>
+<p>11. Educational Qualifications:</p>
+{{ qual() }}
+<p><b>Note:</b> For PG &amp; Post-PG qualifications, particulars of Registration of Additional Qualification certificates are to be furnished for them to be accepted. Strike out whichever section is not applicable.</p>
+
+<p>12. Details of Teaching experience till date:</p>
+{{ exp([('jr1','Junior Resident 1'),('jr2','Junior Resident 2'),('jr3','Junior Resident 3'),('sr','Senior Resident'),('other','Any other')]) }}
+<p>* Write NA (Not Applicable) for the designations not held</p>
+
+<p>13. I have drawn total emoluments from this college in the current financial year: FY {{ f(e.financial_year, 90) }}<br>
+<i>Enclose:<br>
+a. Form 16 (downloaded from TRACES) for the assessment year: {{ nz(e.assessment_year) }}<br>
+b. Form 26AS for the assessment year: {{ nz(e.assessment_year) }}</i></p>
+
+<p>14. Number of Research articles in Indexed Journals:</p>
+<p class="i">
+a. International Journals: {{ f(p.international, 50) }}<br>
+b. National Journals: {{ f(p.national, 50) }}<br>
+c. State / Institutional Journals: {{ f(p.state, 50) }}
+</p>
+{{ sign(['Signature of Resident', 'Signature &amp; seal of the Dean']) }}
+
+<div class="pb">
+<h2>DECLARATION</h2>
+<ol>
+<li>I, Dr. {{ f(e.full_name) }} working in the capacity of a Senior Resident in the Department of {{ f(e.department, 150) }} at {{ f(e.college_name, 200) }} Medical College and do hereby give an undertaking that I am employed as a full-time regular Resident and staying in Room Number {{ f(e.hostel_room, 60) }} in the Resident’s Hostel in the college premises OR at (alternative address) {{ f(e.alternative_address, 250) }}.</li>
+<li>I have not made myself available to any other Medical College/Institution in any discipline, in the capacity of a Resident, teaching staff, administrator or advisor in the current academic year for the purpose of NMC assessments.</li>
+<li>I am not working in any other medical/dental college in or outside the State in any capacity: Regular/Contractual/Ad-hoc or Full time/Part time/Honorary.</li>
+<li>I declare that I have provided all details with regard to my work and teaching experience and no information has been concealed by me.</li>
+<li>{% include "_solemn.html" %}</li>
+</ol>
+<p>Date:<br>Place:</p>
+{{ sign(['(Signature of the Resident)']) }}
+</div>
+
+<div class="pb">
+<h2>ENDORSEMENT</h2>
+<ol>
+<li>This endorsement is the certification that the undersigned has satisfied him about the correctness, authenticity and veracity of the content of this declaration form in its entirety and endorsed the above declaration as true and correct. <b>I have personally verified all the certificates/documents submitted by the Resident with the original certificates and documents that were submitted by him to the Institute and confirmed the same with the concerned Institute and have found them to be correct and authentic.</b></li>
+<li>I also confirm that Dr. {{ f(e.full_name) }} is working as a full time Regular Resident (i.e. for 24 hours) and is not practicing or carrying out any other activity, and is staying in Room No. {{ f(e.hostel_room, 60) }} of the Resident’s Hostel in the college premises, since he has joined the Institute (If Staying in the College Hostel).</li>
+<li>In the event of this declaration turning out to be false or incorrect or any part of this declaration subsequently turning out to be false or incorrect or it comes to light that there has been suppression of any material information, it is understood and accepted that the undersigned shall also be equally responsible besides the declarant himself for the misdeclaration or misstatement.</li>
+</ol>
+<p>Date:<br>Place:</p>
+{{ sign(['Signature (Head of Dept.)<br>with official seal', 'Signature (Head of Institute)<br>with official seal']) }}
+</div>
+
+<div class="pb">
+{% set fy = e.financial_year if e.financial_year else '____' %}
+{{ checklist([(1,'photo','Recent Passport size photo of Employee, Signed by Dean/Principal of college'),(2,'photo_id','PAN Card / Aadhar Card'),(3,'appointment_order','Certified copy of Appointment order of the present Institute.'),(4,'allotment_letter','Copy of Allotment Letter by Dean as proof of present residential address'),(5,'residence_proof','Permanent address proof: Passport/Aadhar/Voter Card/Electricity/Landline phone bill'),(6,'joining_report','Joining report at the present institute.'),(8,'registrations','Copies of MBBS, PG, PhD degree Registration Certificates (as applicable).'),(10,'form16','Form 16A (downloaded from TRACES) for FY '~fy~' (Assessment Year)'),(11,'form26as','Form 26 AS for FY '~fy~' (Assessment Year)')]) }}
+{{ sign(['Signature of Resident<br>Date:', 'Signature of the HoD.<br>Date:']) }}
+{{ sign(['Signature of Head of Institute<br>Date:', 'Signed &amp; Verified (Assessor)<br>Date:']) }}
+<h2>NOTE</h2>
+<p>I) This Declaration Form will not be accepted and the Resident will not be considered as a Resident in case any of the documents listed above are not enclosed/attached with the Declaration Form.<br>
+II) The Resident will not be considered if the original Appointment letter, Relieving order, Experience certificates, Government Photo ID, Degrees, Registration Certificates, PAN Card, Aadhar Card, State Medical Council ID (if issued) are not produced for verification at the time of assessment.<br>
+III) Residents must submit the revised Declaration form in this format only, Submissions in the old format will be rejected and Resident will not be considered.</p>
+</div>
+{% endblock %}

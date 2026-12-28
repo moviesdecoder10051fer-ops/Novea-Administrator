@@ -1,0 +1,117 @@
+{% extends "_base.html" %}{% block body %}{% from "_macros.html" import f,nz,dt,opt,yn,photo,sign,assessor,qual,exp,checklist with context %}{% set a=e.last_assessment or {} %}{% set m=e.met or {} %}{% set pr=e.previous_employment or {} %}{% set p=e.publications or {} %}{% set d=e.documents or {} %}
+<h1>Faculty Declaration Form<br>For AY {{ f(e.academic_year, 90) }}</h1>
+<p>Name of the College: {{ f(e.college_name, 420) }}</p>
+{{ assessor() }}
+<p><b>Note:</b> It is the responsibility of the Dean to ensure that the submitted declaration form is <b>ONLY</b> of a faculty member who is working as a full-time employee and has not appeared for assessment in any other college for any discipline and in any capacity during the stated academic year.</p>
+{{ photo() }}
+<p>1. Name of the faculty: {{ f(e.full_name) }}<br>
+2. Department: {{ f(e.department) }}<br>
+3. Complete residential address of the employee:</p>
+<p class="i">(i) Present: {{ f(e.present_address, 300) }}<br>
+(ii) Permanent: {{ f(e.permanent_address, 300) }}</p>
+<p>4. Copy of proof of residence submitted and original verified: {{ yn(e.residence_proof_verified) }}<br>
+<i>(Only copies of Passport/Aadhar card/Voter ID/Passport/Electricity bill/Landline Phone bill will be considered)</i></p>
+<p>5. Contact details:</p>
+<p class="i">(i) Mobile Phone Number: {{ f(e.mobile) }}<br>
+(ii) Email address: {{ f(e.email) }}</p>
+<p>6. Age &amp; date of birth: {{ f(e.age, 40) }} (Years) {{ dt(e.dob) }}<br>
+7. Photo ID submitted:</p>
+<p class="i">(i) <b>PAN Card</b> Number: {{ f(e.pan) }}<br>
+(ii) <b>Aadhar Card</b> Number: {{ f(e.aadhaar) }}</p>
+<p><i><b>Note:</b><br>
+(i) Declaration forms without a valid government issued Photo ID will NOT be accepted.<br>
+(ii) It is mandatory to produce original certificates at the time of verification. Assessors have to verify original certificates/documents.<br>
+(iii) Only certificates/documents/certified translations in the English language will be accepted.</i></p>
+
+<p class="pb">8. Present designation: {{ f(e.designation, 300) }}</p>
+<div class="i">
+a. Appointment order: Certified copy of order at this institute attached: {{ yn(e.appointment_order_attached) }}<br>
+b. Appointment type (tick one): (i) {{ '✓' if e.appointment_type == 'Regular' else '' }} Regular Full time (ii) {{ '✓' if e.appointment_type == 'Contractual' else '' }} Contractual<br>
+c. Date of joining the present institution: {{ dt(e.joining_date) }}<br>
+d. Joining report verified and attached: {{ yn(e.joining_report_verified) }}<br>
+e. Date of appearance in last NMC assessment: {{ dt(a.date) }}
+<div class="i">
+i. UG / PG: {{ f(a.level) }}<br>
+ii. Name of the college: {{ f(a.college) }}<br>
+iii. Whether appeared and accepted for the same designation: {{ yn(a.same_designation) }}<br>
+iv. Whether retired from Government Medical College: {{ yn(e.retired_govt) }}<br>
+v. If yes, designation at the time of retirement: {{ f(e.retired_designation) }}
+</div></div>
+
+<p>9. Have you attended the ‘Basic Course Workshop’ for training in MET: {{ yn(m.attended) }}<br>
+If yes, give details (strike out whichever is not applicable):</p>
+<div class="i">
+a. At MCI/NMC Regional MET Centre: {{ yn(m.regional_centre) }}<br>
+b. At your college under regional centre observership: {{ yn(m.observership) }}<br>
+i. Name of the observer: {{ f(m.observer) }}
+</div>
+
+<p>10. Educational Qualifications:</p>
+{{ qual() }}
+<p><b>Note:</b> For PG &amp; Post PG qualifications, particulars of Registration of Additional Qualification certificates are to be furnished for them to be accepted. Strike out whichever section is not applicable.</p>
+
+<p>11. Details of Teaching experience of faculty till date:</p>
+{{ exp([('asst_prof','Asst. Professor'),('assoc_prof','Assoc. Professor'),('professor','Professor')]) }}
+<p>* Write NA (Not Applicable) for the designations not held</p>
+
+<p>12. Details of Teaching experience of Residents till date:</p>
+{{ exp([('jr','Junior Resident'),('sr','Senior Resident'),('tutor','Tutor')]) }}
+
+<p>13. Have you been considered in UG/PG, NMC inspection at any other medical college in a teaching or administrative capacity during last 3 years. If yes, please give details:</p>
+<table>
+  <thead><tr><th>Designation</th><th>Subject</th><th>College</th><th>Dates</th></tr></thead>
+  <tbody>
+  {% for r in (e.other_inspections or [{},{},{}]) %}
+    <tr><td>{{ nz(r.designation) }}&nbsp;</td><td>{{ nz(r.subject) }}</td><td>{{ nz(r.college) }}</td><td>{{ nz(r.dates) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<p>14. I have drawn total emoluments from this college in the current financial year: FY {{ f(e.financial_year, 90) }}<br>
+<i>Enclose:<br>
+a. Form 16 (downloaded from TRACES) for the assessment year: {{ nz(e.assessment_year) }}<br>
+b. Form 26AS for the assessment year: {{ nz(e.assessment_year) }}</i></p>
+
+<p>15. Number of Research publications as:</p>
+<p class="i">
+a. Assistant Professor: {{ nz(p.asst_prof) }}<br>
+b. Associate Professor: {{ nz(p.assoc_prof) }}<br>
+c. Professor: {{ nz(p.professor) }}
+</p>
+
+<div class="pb">
+<h2>DECLARATION</h2>
+<ol>
+<li>I, Dr. {{ f(e.full_name) }} working in the capacity of {{ f(e.designation, 150) }} in the department of {{ f(e.department, 150) }} at {{ f(e.college_name, 200) }} medical college and do hereby give an undertaking that I am employed as a full time teaching faculty, working from {{ f(e.work_from, 50) }} A.M. to {{ f(e.work_to, 50) }} P.M. daily at this Institute.</li>
+<li>I have not made myself available to any other medical college/institution in any discipline, in the capacity of a teaching faculty, administrator or advisor in the current academic year for the purpose of NMC/MCI assessments.</li>
+<li>I do hereby solemnly declare that I am not doing any private practice or working in any other hospital during college hours (including lunch breaks).</li>
+<li>I am not working in any other Medical/Dental college in or outside the State in any capacity.</li>
+<li>I declare that I have provided all details with regard to my work and teaching experience and no information has been concealed by me.</li>
+<li>{% include "_solemn.html" %}</li>
+</ol>
+<p>Date:<br>Place:</p>
+{{ sign(['(Signature of the Faculty)']) }}
+</div>
+
+<div class="pb">
+<h2>ENDORSEMENT</h2>
+<ol>
+<li>This endorsement is the certification that the undersigned has satisfied him about the correctness, authenticity and veracity of the content of this declaration form in its entirety and endorsed the above declaration as true and correct. <b>I have personally verified all the certificates/documents submitted by the teaching faculty with the original certificates and documents that were submitted by him to the Institute and confirmed the same with the concerned Institute and have found them to be correct and authentic.</b></li>
+<li>I also confirm that Dr. {{ f(e.full_name) }} is not indulging in private practice of any kind or carrying out any other professional or other commercial activity during college working hours (including lunch breaks), from {{ f(e.work_from, 50) }} AM to {{ f(e.work_to, 50) }} PM, since he has joined the Institute.</li>
+<li>In the event of this declaration turning out to be false or incorrect or any part of this declaration subsequently turning out to be false or incorrect or it comes to light that there has been suppression of any material information, it is understood and accepted that the undersigned shall also be equally responsible besides the declarant himself, for the misdeclaration or misstatement.</li>
+</ol>
+<p>Date:<br>Place:</p>
+{{ sign(['Signature (Head of Dept.)<br>with official seal', 'Signature (Head of Institute)<br>with official seal']) }}
+</div>
+
+<div class="pb">
+{% set fy = e.financial_year if e.financial_year else '____' %}
+{{ checklist([(1,'photo','Recent Passport size photo of Employee, Signed by Dean/Principal of college'),(2,'photo_id','PAN Card / Aadhar Card'),(3,'appointment_order','Certified copy of Appointment order of the present Institute.'),(4,'joining_report','Joining report at the present institute.'),(5,'experience_certs','Copy of experience certificates of all teaching appointments before joining present post.'),(6,'relieving_order','Relieving order from the previous institution/posting.'),(7,'form16','Form 16A (downloaded from TRACES) for FY '~fy~' (Assessment Year)'),(8,'form26as','Form 26 AS for FY '~fy~' (Assessment Year)'),(9,'ug_teacher_letter','Copy of letter from affiliating University recognizing as UG teacher'),(10,'pg_teacher_letter','Copy of letter from affiliating University recognizing as PG teacher (for PG assessment)')]) }}
+{{ sign(['Signature of Faculty<br>Date:', 'Signature of the HoD<br>Date:']) }}
+{{ sign(['Signature of Head of Institute<br>Date:', 'Signed &amp; Verified (Assessor)<br>Date:']) }}
+<h2>NOTE</h2>
+<p>I) This Declaration Form will not be accepted and the Faculty member will not be considered as a Teaching Faculty in case any of the documents listed above are not enclosed/attached with the Declaration Form.<br>
+II) The Faculty member will not be considered as a Teaching Faculty if the original Appointment letter, Relieving order, Experience certificates, Government Photo ID, Degrees, Registration Certificates, PAN Card, Aadhar Card, State Medical Council ID (if issued) are not produced for verification at the time of assessment.<br>
+III) Faculty members must submit the revised Declaration form in this format only, Submissions in the old format will be rejected and Faculty members will not be considered as Teaching Faculty.</p>
+</div>
+{% endblock %}

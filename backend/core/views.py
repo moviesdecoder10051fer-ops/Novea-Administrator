@@ -389,6 +389,7 @@ class BackupViewSet(viewsets.ReadOnlyModelViewSet):
                 "employees",
                 "students",
                 "reports",
+                "declarations",
                 indent=2,
                 stdout=f,
             )

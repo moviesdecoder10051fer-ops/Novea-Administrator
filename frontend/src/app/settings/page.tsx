@@ -61,6 +61,7 @@ export default function SettingsPage() {
     email: "",
     full_name: "",
     role: "operator" as UserRole,
+    can_view_sensitive_declarations: false,
     password: "",
   });
 
@@ -68,6 +69,13 @@ export default function SettingsPage() {
   const [resetTarget, setResetTarget] = useState<User | null>(null);
   const [resetPasswordVal, setResetPasswordVal] = useState("");
   const [restoreTarget, setRestoreTarget] = useState<BackupMetadata | null>(null);
+  const [declTemplates, setDeclTemplates] = useState<Array<{
+    form_id: string;
+    version: string;
+    title: string;
+    is_approved: boolean;
+    notes: string;
+  }>>([]);
 
   const loadSettings = useCallback(async () => {
     try {
@@ -87,6 +95,7 @@ export default function SettingsPage() {
     apiFetch<User[]>("/users/").then((d) => setUsers(Array.isArray(d) ? d : (d as { results: User[] }).results || [])).catch(() => {});
     apiFetch<BackupMetadata[]>("/backups/").then((d) => setBackups(Array.isArray(d) ? d : (d as { results: BackupMetadata[] }).results || [])).catch(() => {});
     apiFetch<{ results: AuditLog[] }>("/audit-logs/?page_size=20").then((d) => setAuditLogs(d.results || [])).catch(() => {});
+    apiFetch<typeof declTemplates>("/declarations/templates/").then(setDeclTemplates).catch(() => {});
   }, [isAdmin]);
 
   useEffect(() => {
@@ -139,7 +148,7 @@ export default function SettingsPage() {
         body: JSON.stringify(newUser),
       });
       toast({ title: "User created", description: newUser.username, type: "success" });
-      setNewUser({ username: "", email: "", full_name: "", role: "operator", password: "" });
+      setNewUser({ username: "", email: "", full_name: "", role: "operator", can_view_sensitive_declarations: false, password: "" });
       loadAdminData();
     } catch (err) {
       toast({ title: "Error creating user", description: err instanceof ApiError ? err.message : undefined, type: "error" });
@@ -586,6 +595,7 @@ export default function SettingsPage() {
                         <th className="px-4 py-2.5">Username</th>
                         <th className="px-4 py-2.5">Full Name</th>
                         <th className="px-4 py-2.5">Role</th>
+                        <th className="px-4 py-2.5">Declarations</th>
                         <th className="px-4 py-2.5">Status</th>
                         <th className="px-4 py-2.5">Actions</th>
                       </tr>
@@ -596,6 +606,34 @@ export default function SettingsPage() {
                           <td className="px-4 py-2.5 font-mono">{u.username}</td>
                           <td className="px-4 py-2.5">{u.full_name}</td>
                           <td className="px-4 py-2.5">{u.role_display}</td>
+                          <td className="px-4 py-2.5">
+                            {u.role === "admin" ? (
+                              <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">Full Access</span>
+                            ) : u.role === "operator" ? (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await apiFetch(`/users/${u.id}/`, {
+                                    method: "PATCH",
+                                    body: JSON.stringify({
+                                      can_view_sensitive_declarations: !u.can_view_sensitive_declarations,
+                                    }),
+                                  });
+                                  toast({ title: "Declaration permission updated", type: "info" });
+                                  loadAdminData();
+                                }}
+                                className={`rounded px-2 py-0.5 text-[11px] font-medium ${
+                                  u.can_view_sensitive_declarations
+                                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                                    : "bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                                }`}
+                              >
+                                {u.can_view_sensitive_declarations ? "Permitted" : "Restricted"}
+                              </button>
+                            ) : (
+                              <span className="text-[11px] text-slate-400">Denied</span>
+                            )}
+                          </td>
                           <td className="px-4 py-2.5">
                             <span
                               className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
@@ -753,6 +791,44 @@ export default function SettingsPage() {
               </div>
             )}
           </form>
+        )}
+
+        {/* Declaration Template Approval (under Report Settings tab) */}
+        {activeTab === "reports" && isAdmin && declTemplates.length > 0 && (
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-3">
+            <h3 className="text-sm font-semibold">Employee Declaration Template Approval</h3>
+            <p className="text-xs text-slate-500">
+              Templates default to Draft until institutionally proofread and approved for official final printing.
+            </p>
+            <div className="space-y-2">
+              {declTemplates.map((tpl) => (
+                <div key={tpl.form_id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 dark:border-slate-800 p-3 text-xs">
+                  <div>
+                    <p className="font-semibold">{tpl.title} <span className="font-mono text-[11px] text-slate-500">({tpl.version})</span></p>
+                    <p className="text-[11px] text-slate-500">{tpl.notes}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await apiFetch(`/declarations/templates/${tpl.form_id}/approve/`, {
+                        method: "POST",
+                        body: JSON.stringify({ is_approved: !tpl.is_approved }),
+                      });
+                      toast({ title: `Template ${tpl.is_approved ? "reverted to Draft" : "approved"}`, type: "info" });
+                      loadAdminData();
+                    }}
+                    className={`rounded-lg px-3 py-1.5 font-semibold ${
+                      tpl.is_approved
+                        ? "bg-emerald-600 text-white"
+                        : "border border-amber-400 text-amber-700 dark:text-amber-300"
+                    }`}
+                  >
+                    {tpl.is_approved ? "Approved (Click to Revert)" : "Draft (Click to Approve)"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
         )}
 
         {/* Backup & Audit */}
