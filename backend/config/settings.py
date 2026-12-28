@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     "students",
     "reports",
     "declarations",
+    "recruitment",
 ]
 
 MIDDLEWARE = [
@@ -105,6 +106,7 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 PRIVATE_DECLARATION_ROOT = BASE_DIR / "private_declarations"
+PRIVATE_RECRUITMENT_ROOT = BASE_DIR / "private_recruitment"
 BACKUP_ROOT = BASE_DIR / "backups"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

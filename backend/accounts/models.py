@@ -18,6 +18,11 @@ class User(AbstractUser):
     )
     department_name = models.CharField(max_length=120, blank=True, default="")
     can_view_sensitive_declarations = models.BooleanField(default=False)
+    can_admin_recruitment = models.BooleanField(default=False)
+    can_screen_applications = models.BooleanField(default=False)
+    can_evaluate_interviews = models.BooleanField(default=False)
+    can_verify_onboarding = models.BooleanField(default=False)
+    can_convert_applicants = models.BooleanField(default=False)
     failed_login_attempts = models.PositiveIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -53,3 +58,33 @@ class User(AbstractUser):
     @property
     def can_export_data(self) -> bool:
         return self.is_active
+
+    @property
+    def has_hr_admin(self) -> bool:
+        return self.is_admin_role or self.can_admin_recruitment
+
+    @property
+    def has_hr_screening(self) -> bool:
+        return self.is_admin_role or self.can_admin_recruitment or self.can_screen_applications
+
+    @property
+    def has_hr_evaluation(self) -> bool:
+        return self.is_admin_role or self.can_admin_recruitment or self.can_evaluate_interviews
+
+    @property
+    def has_hr_onboarding(self) -> bool:
+        return self.is_admin_role or self.can_admin_recruitment or self.can_verify_onboarding
+
+    @property
+    def has_hr_conversion(self) -> bool:
+        return self.is_admin_role or self.can_admin_recruitment or self.can_convert_applicants
+
+    @property
+    def has_any_hr_access(self) -> bool:
+        return (
+            self.has_hr_admin
+            or self.has_hr_screening
+            or self.has_hr_evaluation
+            or self.has_hr_onboarding
+            or self.has_hr_conversion
+        )

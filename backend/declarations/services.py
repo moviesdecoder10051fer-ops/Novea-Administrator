@@ -191,6 +191,8 @@ def serialize_employee_declaration(
     # Experience periods grouped by role_key + non-overlapping total teaching experience
     exp_rows: dict[str, list[dict]] = {}
     teaching_intervals: list[tuple[date, date]] = []
+    all_prev_intervals: list[tuple[date, date]] = []
+    role_intervals: dict[str, list[tuple[date, date]]] = {}
     defence_rows: dict[str, dict] = {}
     for p in employee.experience_periods.all():
         end_d = ref_date if p.is_ongoing else p.to_date
@@ -198,8 +200,10 @@ def serialize_employee_declaration(
         if p.from_date and end_d and end_d >= p.from_date:
             calc = calculate_employee_experience(p.from_date, as_of=end_d)
             y, m = calc["years"], calc["months"]
+            all_prev_intervals.append((p.from_date, end_d))
             if p.role_key in ("jr", "jr1", "jr2", "jr3", "sr", "tutor", "asst_prof", "assoc_prof", "professor"):
                 teaching_intervals.append((p.from_date, end_d))
+                role_intervals.setdefault(p.role_key, []).append((p.from_date, end_d))
         row_dict = {
             "department": p.department,
             "institution": p.institution,
@@ -215,6 +219,19 @@ def serialize_employee_declaration(
             exp_rows.setdefault(p.role_key, []).append(row_dict)
 
     tot_teach_y, tot_teach_m = _duration_from_intervals(teaching_intervals)
+    prev_y, prev_m = _duration_from_intervals(all_prev_intervals)
+    prof_intervals = list(all_prev_intervals)
+    if employee.date_of_joining:
+        vmch_end = ref_date
+        if employee.employment_status in ("Inactive", "Resigned", "Retired", "Archived") and employee.employment_end_date:
+            vmch_end = min(ref_date, employee.employment_end_date)
+        if vmch_end >= employee.date_of_joining:
+            prof_intervals.append((employee.date_of_joining, vmch_end))
+    tot_prof_y, tot_prof_m = _duration_from_intervals(prof_intervals)
+    designation_wise_teaching = {
+        rk: f"{ry} years, {rm} months"
+        for rk, (ry, rm) in ((k, _duration_from_intervals(ivs)) for k, ivs in role_intervals.items())
+    }
 
     inspections = [
         {"designation": r.designation, "subject": r.subject, "college": r.college, "dates": r.dates}
@@ -298,6 +315,9 @@ def serialize_employee_declaration(
         "experience_rows": exp_rows,
         "defence": defence_rows,
         "total_teaching_experience": f"{tot_teach_y} years, {tot_teach_m} months",
+        "previous_experience": f"{prev_y} years, {prev_m} months",
+        "total_professional_experience": f"{tot_prof_y} years, {tot_prof_m} months",
+        "designation_wise_teaching": designation_wise_teaching,
         "vmch_service": vmch_service["display"],
         "other_inspections": inspections,
         "teaching_sessions": sessions,

@@ -75,6 +75,17 @@ function EmployeeEntryInner() {
   const [loadingRecord, setLoadingRecord] = useState(Boolean(editId));
   const [cancelConfirm, setCancelConfirm] = useState(false);
   const [addAnotherMode, setAddAnotherMode] = useState(false);
+  const [saveDraftMode, setSaveDraftMode] = useState(false);
+  const [activeStep, setActiveStep] = useState(1);
+
+  const STEPS = [
+    { id: 1, label: "Personal & Contact" },
+    { id: 2, label: "Employment & IDs" },
+    { id: 3, label: "Qualifications" },
+    { id: 4, label: "Experience" },
+    { id: 5, label: "Academic & Declaration" },
+    { id: 6, label: "Documents & Verification" },
+  ];
 
   const canWrite = user?.role === "admin" || user?.role === "operator";
   const canAccessDeclarations =
@@ -94,9 +105,30 @@ function EmployeeEntryInner() {
 
   const watchedDept = useWatch({ control, name: "department" });
   const watchedDesig = useWatch({ control, name: "designation" });
+  const watchedDob = useWatch({ control, name: "date_of_birth" });
+  const watchedName = useWatch({ control, name: "full_name" });
+  const watchedEmail = useWatch({ control, name: "email" });
+  const watchedContact = useWatch({ control, name: "contact_number" });
+  const watchedAddr = useWatch({ control, name: "address" });
+  const watchedCat = useWatch({ control, name: "employee_category" });
+  const watchedQual = useWatch({ control, name: "qualification" });
   const watchedDoj = useWatch({ control, name: "date_of_joining" });
   const watchedEnd = useWatch({ control, name: "employment_end_date" });
   const watchedStatus = useWatch({ control, name: "employment_status" });
+
+  const calculatedAgePreview = useMemo(() => {
+    if (!watchedDob) return null;
+    const dob = new Date(watchedDob);
+    const today = new Date();
+    if (Number.isNaN(dob.getTime()) || dob > today) return null;
+    let age = today.getFullYear() - dob.getFullYear();
+    const mDiff = today.getMonth() - dob.getMonth();
+    if (mDiff < 0 || (mDiff === 0 && today.getDate() < dob.getDate())) age -= 1;
+    return Math.max(0, age);
+  }, [watchedDob]);
+
+  const step1Done = Boolean(watchedName && watchedDob && watchedContact && watchedEmail && watchedAddr);
+  const step2Done = Boolean(watchedDept && watchedDesig && watchedQual && watchedDoj);
 
   const calculatedExpPreview = useMemo(
     () => previewEmployeeExperience(watchedDoj, watchedEnd, watchedStatus),
@@ -192,8 +224,13 @@ function EmployeeEntryInner() {
           body: JSON.stringify(payload),
         });
         toast({ title: "Employee created", description: `ID: ${created.employee_id}`, type: "success" });
-        if (addAnotherMode) {
+        if (saveDraftMode) {
+          setSaveDraftMode(false);
+          router.replace(`/employees/entry?id=${created.id}`);
+          setActiveStep(3);
+        } else if (addAnotherMode) {
           reset(DEFAULT_VALUES);
+          setActiveStep(1);
         } else {
           router.push("/employees");
         }
@@ -211,9 +248,17 @@ function EmployeeEntryInner() {
   return (
     <div className="max-w-4xl mx-auto space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-          {editId ? "Edit Employee" : "Add Employee"}
-        </h2>
+        <div>
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+            {editId ? "Edit Employee" : "Add Employee"}
+          </h2>
+          {calculatedAgePreview !== null && (
+            <p className="text-xs text-slate-500">
+              Calculated Age: <strong>{calculatedAgePreview} years</strong> &bull; VMCH Service:{" "}
+              <strong>{calculatedExpPreview}</strong>
+            </p>
+          )}
+        </div>
         <button
           type="button"
           onClick={() => (isDirty ? setCancelConfirm(true) : router.push("/employees"))}
@@ -223,6 +268,47 @@ function EmployeeEntryInner() {
           Back
         </button>
       </div>
+
+      {/* 6-Step Progress Bar */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+        {STEPS.map((st) => {
+          const isDone = (st.id === 1 && step1Done) || (st.id === 2 && step2Done) || (st.id > 2 && Boolean(editId));
+          const active = activeStep === st.id;
+          return (
+            <button
+              key={st.id}
+              type="button"
+              onClick={() => setActiveStep(st.id)}
+              className={`rounded-lg border px-2.5 py-2 text-left text-[11px] transition-colors ${
+                active
+                  ? "border-[#153e75] bg-[#153e75] text-white dark:border-blue-500 dark:bg-blue-600"
+                  : isDone
+                    ? "border-emerald-300 bg-emerald-50/60 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300"
+                    : "border-slate-200 bg-white text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400"
+              }`}
+            >
+              <span className="font-bold">Step {st.id}</span>
+              <p className="truncate">{st.label}</p>
+            </button>
+          );
+        })}
+      </div>
+
+      {Object.keys(errors).length > 0 && (
+        <div className="rounded-lg border border-rose-300 bg-rose-50 dark:bg-rose-950/40 dark:border-rose-800 px-4 py-2.5 text-xs text-rose-800 dark:text-rose-200">
+          <strong>Please fix {Object.keys(errors).length} required field(s):</strong>{" "}
+          {Object.values(errors)
+            .map((e) => e?.message)
+            .filter(Boolean)
+            .join(" • ")}
+        </div>
+      )}
+
+      {watchedCat !== "Teaching" && (
+        <div className="rounded-lg border border-blue-200 bg-blue-50/60 dark:border-blue-900 dark:bg-blue-950/30 px-4 py-2 text-xs text-blue-800 dark:text-blue-200">
+          Non-teaching / administrative category selected: Faculty-only declaration fields (Steps 3–5) are optional.
+        </div>
+      )}
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         {/* Personal Information */}
@@ -440,12 +526,46 @@ function EmployeeEntryInner() {
           </button>
 
           {canWrite && (
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {activeStep > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveStep((s) => Math.max(1, s - 1))}
+                  className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  Previous
+                </button>
+              )}
+              {activeStep < 6 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveStep((s) => Math.min(6, s + 1))}
+                  className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  Next
+                </button>
+              )}
               {!editId && (
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  onClick={() => setAddAnotherMode(true)}
+                  onClick={() => {
+                    setSaveDraftMode(true);
+                    setAddAnotherMode(false);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500 px-3.5 py-2 text-xs font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 disabled:opacity-60"
+                >
+                  Save Draft &amp; Continue
+                </button>
+              )}
+              {!editId && (
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  onClick={() => {
+                    setSaveDraftMode(false);
+                    setAddAnotherMode(true);
+                  }}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-[#153e75] dark:border-blue-500 px-4 py-2 text-xs font-semibold text-[#153e75] dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-slate-800 disabled:opacity-60"
                 >
                   <UserPlus className="h-3.5 w-3.5" />
@@ -455,7 +575,10 @@ function EmployeeEntryInner() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                onClick={() => setAddAnotherMode(false)}
+                onClick={() => {
+                  setSaveDraftMode(false);
+                  setAddAnotherMode(false);
+                }}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#153e75] hover:bg-[#0f2d56] dark:bg-blue-600 dark:hover:bg-blue-700 px-5 py-2 text-xs font-semibold text-white disabled:opacity-60"
               >
                 <Save className="h-3.5 w-3.5" />

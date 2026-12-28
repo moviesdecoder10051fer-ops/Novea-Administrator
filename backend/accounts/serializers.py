@@ -17,6 +17,11 @@ class UserSerializer(serializers.ModelSerializer):
             "role_display",
             "department_name",
             "can_view_sensitive_declarations",
+            "can_admin_recruitment",
+            "can_screen_applications",
+            "can_evaluate_interviews",
+            "can_verify_onboarding",
+            "can_convert_applicants",
             "is_active",
             "last_login",
             "created_at",
@@ -30,7 +35,12 @@ class UserCreateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["id", "username", "email", "full_name", "role", "department_name", "can_view_sensitive_declarations", "is_active", "password"]
+        fields = [
+            "id", "username", "email", "full_name", "role", "department_name",
+            "can_view_sensitive_declarations", "can_admin_recruitment", "can_screen_applications",
+            "can_evaluate_interviews", "can_verify_onboarding", "can_convert_applicants",
+            "is_active", "password",
+        ]
 
     def validate_password(self, value):
         validate_password(value)
@@ -47,7 +57,12 @@ class UserCreateSerializer(serializers.ModelSerializer):
 class UserUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ["email", "full_name", "role", "department_name", "can_view_sensitive_declarations", "is_active"]
+        fields = [
+            "email", "full_name", "role", "department_name",
+            "can_view_sensitive_declarations", "can_admin_recruitment", "can_screen_applications",
+            "can_evaluate_interviews", "can_verify_onboarding", "can_convert_applicants",
+            "is_active",
+        ]
 
 
 class PasswordResetByAdminSerializer(serializers.Serializer):

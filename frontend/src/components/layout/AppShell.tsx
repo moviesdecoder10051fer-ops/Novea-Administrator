@@ -7,8 +7,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  Briefcase,
+  CalendarCheck,
   ChevronDown,
   ChevronRight,
+  ClipboardCheck,
   Clock,
   FileBarChart,
   FileCheck2,
@@ -66,6 +69,21 @@ const NAV_ITEMS: NavItem[] = [
       { label: "Student Report", href: "/students/reports", icon: FileBarChart },
     ],
   },
+  {
+    key: "hr",
+    label: "HR Management",
+    icon: Briefcase,
+    children: [
+      { label: "HR Dashboard", href: "/hr", icon: LayoutDashboard },
+      { label: "Job Openings", href: "/hr/jobs", icon: Briefcase },
+      { label: "Applications", href: "/hr/applications", icon: Users },
+      { label: "Shortlisted Candidates", href: "/hr/applications?status=Shortlisted", icon: UserCheck },
+      { label: "Interview Management", href: "/hr/interviews", icon: CalendarCheck },
+      { label: "Selected Candidates", href: "/hr/applications?status=Selected", icon: FileCheck2 },
+      { label: "Onboarding", href: "/hr/onboarding", icon: ClipboardCheck },
+      { label: "Recruitment Reports", href: "/hr/reports", icon: FileBarChart },
+    ],
+  },
   { key: "auto-trigger", label: "Auto Trigger", icon: ZapOff, href: "/auto-trigger" },
   { key: "about", label: "About Us", icon: Info, href: "/about" },
   { key: "settings", label: "Settings", icon: Settings, href: "/settings" },
@@ -80,6 +98,12 @@ const ROUTE_TITLES: Record<string, { title: string; crumbs: string[] }> = {
   "/students/joining": { title: "Add Student", crumbs: ["Home", "Student Management", "Add Student"] },
   "/students": { title: "Student Management", crumbs: ["Home", "Student Management", "Student Management"] },
   "/students/reports": { title: "Student Report", crumbs: ["Home", "Student Management", "Student Report"] },
+  "/hr": { title: "HR Dashboard", crumbs: ["Home", "HR Management", "HR Dashboard"] },
+  "/hr/jobs": { title: "Job Openings", crumbs: ["Home", "HR Management", "Job Openings"] },
+  "/hr/applications": { title: "Applications", crumbs: ["Home", "HR Management", "Applications"] },
+  "/hr/interviews": { title: "Interview Management", crumbs: ["Home", "HR Management", "Interview Management"] },
+  "/hr/onboarding": { title: "Onboarding & Conversion", crumbs: ["Home", "HR Management", "Onboarding"] },
+  "/hr/reports": { title: "Recruitment Reports", crumbs: ["Home", "HR Management", "Recruitment Reports"] },
   "/auto-trigger": { title: "Auto Trigger (Disabled)", crumbs: ["Home", "Auto Trigger"] },
   "/about": { title: "About Us", crumbs: ["Home", "About Us"] },
   "/settings": { title: "Settings", crumbs: ["Home", "Settings"] },
@@ -292,7 +316,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           className="hidden lg:block bg-[#0f2d56] dark:bg-slate-950 border-t border-[#1e4b8a] dark:border-slate-800"
         >
           <div className="max-w-[1600px] mx-auto px-4 sm:px-6 flex items-center gap-1 h-11">
-            {NAV_ITEMS.map((item) => {
+            {NAV_ITEMS.filter((item) => {
+              if (item.key !== "hr") return true;
+              return (
+                user.role === "admin" ||
+                user.can_admin_recruitment ||
+                user.can_screen_applications ||
+                user.can_evaluate_interviews ||
+                user.can_verify_onboarding ||
+                user.can_convert_applicants
+              );
+            }).map((item) => {
               const Icon = item.icon;
               if (item.href) {
                 const active = pathname === item.href;
@@ -413,7 +447,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </button>
               </div>
               <nav className="flex-1 overflow-y-auto p-3 space-y-1">
-                {NAV_ITEMS.map((item) => {
+                {NAV_ITEMS.filter((item) => {
+                  if (item.key !== "hr") return true;
+                  return (
+                    user.role === "admin" ||
+                    user.can_admin_recruitment ||
+                    user.can_screen_applications ||
+                    user.can_evaluate_interviews ||
+                    user.can_verify_onboarding ||
+                    user.can_convert_applicants
+                  );
+                }).map((item) => {
                   const Icon = item.icon;
                   if (item.href) {
                     const active = pathname === item.href;

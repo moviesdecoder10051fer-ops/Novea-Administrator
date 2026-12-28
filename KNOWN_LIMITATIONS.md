@@ -11,3 +11,4 @@
    - `faculty_sr_tutor` carries a `2024-25` header (`NMC- Faculty Declaration Form (2024-25)V.1.1`) and historical Form 16 wording as supplied; confirm with the institution whether to update the version header.
    - `resident_sr` checklist numbering skips items `7` and `9` (`1, 2, 3, 4, 5, 6, 8, 10, 11`) as supplied; retained pending institutional sign-off.
    - `HPR` and `ABHA` IDs are stored encrypted in `EmployeeDeclarationProfile` when authorized, and intentionally do not print on the current declaration forms.
+6. **Recruitment Notifications & Retention Purge**: No external SMTP email server is configured in Phase 1; applicants receive their reference number and tracking token directly on the `/apply` acknowledgement screen. Applicant retention purge (`applicant_retention_days`) is configured in `RecruitmentSettings` and awaits institutional sign-off before enabling automated deletion.

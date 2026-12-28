@@ -6,7 +6,7 @@ All models are managed via Django ORM migrations (`accounts`, `core`, `employees
 
 | App | Model | Key Fields & Constraints |
 |---|---|---|
-| `accounts` | `User` | `username` (unique), `email` (unique), `full_name`, `role` (`admin` / `operator` / `viewer`, indexed), `can_view_sensitive_declarations`, `failed_login_attempts`, `locked_until`, `is_active` |
+| `accounts` | `User` | `username` (unique), `email` (unique), `full_name`, `role` (`admin` / `operator` / `viewer`, indexed), `can_view_sensitive_declarations`, `can_admin_recruitment`, `can_screen_applications`, `can_evaluate_interviews`, `can_verify_onboarding`, `can_convert_applicants`, `failed_login_attempts`, `locked_until`, `is_active` |
 | `core` | `Department` | `name` (unique), `code` (unique), `is_active` (indexed) |
 | `core` | `Designation` | `title` (unique), `code` (unique), `is_active` (indexed) |
 | `core` | `Course` | `name`, `code` (unique), `department` (FK PROTECT), `duration_years`, unique `(name, department)` |
@@ -22,10 +22,15 @@ All models are managed via Django ORM migrations (`accounts`, `core`, `employees
 | `reports` | `ExportHistory` | `user` (FK), `module`, `export_format`, `scope`, `record_count`, `file_name`, `created_at` |
 | `reports` | `DocumentTemplate` | `name` (unique), `template_type`, `module`, `placeholders` (JSON), `is_approved`, `is_active` |
 | `declarations` | `DeclarationTemplateConfig` | `form_id` (unique), `version`, `title`, `is_approved`, `approved_by` (FK), `approved_at`, `notes` |
-| `declarations` | `EmployeeDeclarationProfile` | `employee` (OneToOne CASCADE), encrypted PAN/Aadhaar/HPR/ABHA (`*_encrypted`), private `photo`, appointment/practice/MET/publications/checklist fields |
-| `declarations` | `EmployeeQualification` | `employee` (FK CASCADE), `degree_type`, `subject`, `year`, `college`, `reg_no`, `reg_date`, `council` |
+| `declarations` | `EmployeeDeclarationProfile` | `employee` (OneToOne CASCADE), encrypted AEBAS/PAN/Aadhaar/HPR/ABHA (`*_encrypted`), private `photo`, appointment/practice/MET/publications/checklist fields |
+| `declarations` | `EmployeeQualification` | `employee` (FK CASCADE), `degree_type`, `subject`, `year`, `college`, `university`, `reg_no`, `reg_date`, `council` |
 | `declarations` | `EmployeeExperiencePeriod` | `employee` (FK CASCADE), `role_key`, `department`, `institution`, `from_date`, `to_date`, `is_ongoing` |
 | `declarations` | `EmployeeInspectionRecord` | `employee` (FK CASCADE), `designation`, `subject`, `college`, `dates` |
 | `declarations` | `EmployeeTeachingSession` | `employee` (FK CASCADE), `session_date`, `session_type`, `topic` |
 | `declarations` | `EmployeeSalaryYear` | `employee` (FK CASCADE), `financial_year`, `assessment_year`, `form16_fy`, `form16_ay`, `monthly_data_encrypted` |
 | `declarations` | `EmployeeEvidenceReference` | `employee` (FK CASCADE), `doc_key`, `title`, `reference_code`, `verified`, `notes` |
+| `recruitment` | `RecruitmentSettings` | Singleton (`pk=1`): `application_base_url`, `employee_id_prefix`, `employee_id_padding`, `applicant_retention_days`, `public_apply_enabled` |
+| `recruitment` | `JobOpening` | `code` (unique), `title`, `department` (FK PROTECT), `designation` (FK PROTECT), `vacancies`, `is_published` |
+| `recruitment` | `Applicant` & `Application` | `reference_number` (unique), `tracking_token` (unique), `tracking_token_expires_at`, `status` (controlled transitions), `converted_employee` (OneToOne SET_NULL) |
+| `recruitment` | `ApplicantQualification`, `ApplicantExperience`, `ApplicantDocument` | Repeatable recruitment qualifications, experience, and private documents (`verified` defaults `None`) |
+| `recruitment` | `Interview`, `InterviewEvaluation`, `ApplicationStatusHistory`, `EmploymentOffer`, `OnboardingRecord` | Interview scheduling/scoring, immutable status history, offer lifecycle, encrypted onboarding IDs (`aebas_id`, `hpr_id`, `abha_id`, `pan`, `aadhaar`) |

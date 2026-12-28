@@ -1,0 +1,1024 @@
+import json
+import secrets
+from datetime import date, timedelta
+
+from django.db import transaction
+from django.db.models import Count, Q
+from django.http import FileResponse, Http404
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from rest_framework import status
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
+from rest_framework.views import APIView
+
+from core.audit import log_audit
+from core.models import AuditLog, Department, Designation
+
+
+def get_client_ip(request) -> str:
+    xff = request.META.get("HTTP_X_FORWARDED_FOR")
+    return xff.split(",")[0].strip() if xff else request.META.get("REMOTE_ADDR", "")
+from declarations.models import (
+    EmployeeDeclarationProfile,
+    EmployeeEvidenceReference,
+    EmployeeExperiencePeriod,
+    EmployeeQualification,
+)
+from declarations.services import compute_age
+from employees.models import Employee
+from .models import (
+    Applicant,
+    ApplicantDocument,
+    ApplicantExperience,
+    ApplicantQualification,
+    Application,
+    ApplicationStatusHistory,
+    EmploymentOffer,
+    Interview,
+    InterviewEvaluation,
+    JobOpening,
+    OnboardingRecord,
+    RecruitmentSettings,
+)
+from .permissions import (
+    CanAdminRecruitment,
+    CanConvertApplicants,
+    CanEvaluateInterviews,
+    CanScreenApplications,
+    CanVerifyOnboarding,
+    CanViewAnyHR,
+)
+from .serializers import (
+    ApplicantDocumentSerializer,
+    ApplicantExperienceSerializer,
+    ApplicantQualificationSerializer,
+    ApplicantSerializer,
+    ApplicationListSerializer,
+    ApplicationStatusHistorySerializer,
+    EmploymentOfferSerializer,
+    InterviewEvaluationSerializer,
+    InterviewSerializer,
+    JobOpeningSerializer,
+    OnboardingRecordSerializer,
+    RecruitmentSettingsSerializer,
+)
+
+ALLOWED_UPLOAD_MIMES = {"application/pdf", "image/png", "image/jpeg"}
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+
+
+class PublicApplyThrottle(AnonRateThrottle):
+    rate = "20/hour"
+
+
+def _parse_json_field(raw, default):
+    if raw is None or raw == "":
+        return default
+    if isinstance(raw, (list, dict)):
+        return raw
+    try:
+        return json.loads(raw)
+    except Exception:
+        return default
+
+
+def _generate_reference_number() -> str:
+    yr = date.today().year
+    for _ in range(10):
+        code = secrets.token_hex(3).upper()
+        ref = f"APP-{yr}-{code}"
+        if not Application.objects.filter(reference_number=ref).exists():
+            return ref
+    return f"APP-{yr}-{secrets.token_hex(4).upper()}"
+
+
+def _next_employee_id(settings_obj: RecruitmentSettings, joining_date: date) -> str:
+    prefix = f"{(settings_obj.employee_id_prefix or 'EMP').strip()}-{joining_date.year}-"
+    pad = max(3, min(8, int(settings_obj.employee_id_padding or 4)))
+    last = Employee.objects.filter(employee_id__startswith=prefix).order_by("-employee_id").first()
+    seq = 1
+    if last:
+        try:
+            seq = int(last.employee_id.split("-")[-1]) + 1
+        except (ValueError, IndexError):
+            seq = Employee.objects.count() + 1
+    candidate = f"{prefix}{seq:0{pad}d}"
+    while Employee.objects.filter(employee_id=candidate).exists():
+        seq += 1
+        candidate = f"{prefix}{seq:0{pad}d}"
+    return candidate
+
+
+# ==============================================================================
+# PUBLIC /apply ENDPOINTS
+# ==============================================================================
+
+class PublicMetaView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        cfg = RecruitmentSettings.get_solo()
+        jobs = JobOpening.objects.filter(is_published=True).select_related("department", "designation")
+        depts = Department.objects.filter(is_active=True).order_by("name")
+        desigs = Designation.objects.filter(is_active=True).order_by("title")
+        return Response({
+            "public_apply_enabled": cfg.public_apply_enabled,
+            "application_base_url": cfg.application_base_url,
+            "privacy_notice_text": cfg.privacy_notice_text,
+            "job_openings": JobOpeningSerializer(jobs, many=True).data,
+            "departments": [{"id": d.id, "name": d.name, "code": d.code} for d in depts],
+            "designations": [{"id": g.id, "title": g.title, "code": g.code} for g in desigs],
+        })
+
+
+class PublicApplyView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [PublicApplyThrottle]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    @transaction.atomic
+    def post(self, request):
+        cfg = RecruitmentSettings.get_solo()
+        if not cfg.public_apply_enabled:
+            return Response(
+                {"detail": "Online applications are currently closed."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        data = request.data
+        # Honeypot anti-spam check
+        if (data.get("website_hp") or "").strip():
+            return Response({"detail": "Invalid submission."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if str(data.get("consent_accepted")).lower() not in ("true", "1", "yes"):
+            return Response(
+                {"consent_accepted": "You must accept the privacy notice and consent to submit."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        full_name = (data.get("full_name") or "").strip()
+        email = (data.get("email") or "").strip().lower()
+        contact_number = (data.get("contact_number") or "").strip()
+        present_address = (data.get("present_address") or "").strip()
+        permanent_address = (data.get("permanent_address") or "").strip() or present_address
+        gender = (data.get("gender") or "Male").strip()
+        dob_raw = (data.get("date_of_birth") or "").strip()
+
+        if not all([full_name, email, contact_number, present_address, dob_raw]):
+            return Response(
+                {"detail": "Full name, DOB, email, contact number, and present address are required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            dob = date.fromisoformat(dob_raw)
+        except ValueError:
+            return Response({"date_of_birth": "Invalid date format (YYYY-MM-DD)."}, status=status.HTTP_400_BAD_REQUEST)
+        if dob >= date.today():
+            return Response({"date_of_birth": "Date of birth must be in the past."}, status=status.HTTP_400_BAD_REQUEST)
+
+        dept_raw = str(data.get("preferred_department") or "").strip()
+        desig_raw = str(data.get("preferred_designation") or "").strip()
+        if not dept_raw.isdigit() or not desig_raw.isdigit():
+            return Response(
+                {"detail": "Preferred department and designation are required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        dept = get_object_or_404(Department, pk=int(dept_raw), is_active=True)
+        desig = get_object_or_404(Designation, pk=int(desig_raw), is_active=True)
+        job = None
+        job_raw = str(data.get("job_opening") or "").strip()
+        if job_raw.isdigit():
+            job = JobOpening.objects.filter(pk=int(job_raw), is_published=True).first()
+
+        # Validate uploaded files before creating DB records
+        file_specs = []
+        for field_name, doc_type, label in (
+            ("resume", ApplicantDocument.DocType.RESUME, "Resume / CV"),
+            ("photo", ApplicantDocument.DocType.PHOTO, "Passport Photograph"),
+            ("certificate", ApplicantDocument.DocType.CERTIFICATE, "Qualification Certificate"),
+        ):
+            f = request.FILES.get(field_name)
+            if f:
+                if f.size > MAX_UPLOAD_BYTES:
+                    return Response(
+                        {field_name: f"{label} exceeds 5 MB limit."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                ctype = getattr(f, "content_type", "") or ""
+                if ctype not in ALLOWED_UPLOAD_MIMES:
+                    return Response(
+                        {field_name: f"{label} must be PDF, PNG, or JPEG."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                if doc_type == ApplicantDocument.DocType.PHOTO and ctype not in ("image/png", "image/jpeg"):
+                    return Response(
+                        {"photo": "Photograph must be PNG or JPEG."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                file_specs.append((doc_type, label, f, ctype))
+
+        applicant = Applicant.objects.create(
+            full_name=full_name,
+            date_of_birth=dob,
+            gender=gender,
+            email=email,
+            contact_number=contact_number,
+            present_address=present_address,
+            permanent_address=permanent_address,
+        )
+
+        ref = _generate_reference_number()
+        token = secrets.token_urlsafe(24)
+        pubs = data.get("publications_count")
+        pubs_int = int(pubs) if str(pubs).isdigit() else None
+
+        app = Application.objects.create(
+            reference_number=ref,
+            tracking_token=token,
+            tracking_token_expires_at=timezone.now() + timedelta(days=30),
+            job_opening=job,
+            applicant=applicant,
+            preferred_department=dept,
+            preferred_designation=desig,
+            status=Application.Status.SUBMITTED,
+            academic_summary=(data.get("academic_summary") or "").strip(),
+            publications_count=pubs_int,
+            consent_accepted=True,
+            consent_at=timezone.now(),
+        )
+
+        quals = _parse_json_field(data.get("qualifications"), [])
+        for q in quals:
+            if isinstance(q, dict) and (q.get("subject") or q.get("college") or q.get("degree_type")):
+                qs = ApplicantQualificationSerializer(data=q)
+                qs.is_valid(raise_exception=True)
+                qs.save(application=app)
+
+        exps = _parse_json_field(data.get("experiences"), [])
+        for ex in exps:
+            if isinstance(ex, dict) and (ex.get("institution") or ex.get("role_key")):
+                es = ApplicantExperienceSerializer(data=ex)
+                es.is_valid(raise_exception=True)
+                es.save(application=app)
+
+        for doc_type, label, f, ctype in file_specs:
+            ApplicantDocument.objects.create(
+                application=app,
+                doc_type=doc_type,
+                title=label,
+                file=f,
+                original_filename=f.name[:255],
+                content_type=ctype,
+                file_size=f.size,
+                verified=None,  # Never auto-verified on upload
+            )
+
+        ApplicationStatusHistory.objects.create(
+            application=app,
+            from_status="",
+            to_status=Application.Status.SUBMITTED,
+            note="Submitted via public online application portal.",
+        )
+
+        return Response(
+            {
+                "reference_number": app.reference_number,
+                "tracking_token": app.tracking_token,
+                "tracking_expires_at": app.tracking_token_expires_at,
+                "status": app.status,
+                "submitted_at": app.submitted_at,
+                "message": "Application submitted successfully. Keep your reference number and tracking token safe.",
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class PublicTrackView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [PublicApplyThrottle]
+
+    def _get_app(self, request):
+        ref = (request.query_params.get("reference") or request.data.get("reference") or "").strip()
+        tok = (request.query_params.get("token") or request.data.get("token") or "").strip()
+        if not ref or not tok:
+            return None, Response(
+                {"detail": "Reference number and tracking token are required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        app = Application.objects.select_related(
+            "applicant", "preferred_department", "preferred_designation", "job_opening"
+        ).filter(reference_number=ref, tracking_token=tok).first()
+        if not app or not app.is_tracking_valid():
+            return None, Response(
+                {"detail": "Invalid or expired tracking link."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return app, None
+
+    def get(self, request):
+        app, err = self._get_app(request)
+        if err:
+            return err
+        return Response({
+            "reference_number": app.reference_number,
+            "status": app.status,
+            "submitted_at": app.submitted_at,
+            "can_edit": app.status in (Application.Status.SUBMITTED, Application.Status.UNDER_REVIEW),
+            "applicant": ApplicantSerializer(app.applicant).data,
+            "department_name": app.preferred_department.name,
+            "designation_title": app.preferred_designation.title,
+            "job_title": app.job_opening.title if app.job_opening else "",
+            "academic_summary": app.academic_summary,
+            "status_history": ApplicationStatusHistorySerializer(app.status_history.all(), many=True).data,
+        })
+
+    def patch(self, request):
+        app, err = self._get_app(request)
+        if err:
+            return err
+        if app.status not in (Application.Status.SUBMITTED, Application.Status.UNDER_REVIEW):
+            return Response(
+                {"detail": "Application can no longer be edited at this stage."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        applicant = app.applicant
+        for field in ("contact_number", "present_address", "permanent_address"):
+            if field in request.data and str(request.data[field]).strip():
+                setattr(applicant, field, str(request.data[field]).strip())
+        applicant.save()
+        if "academic_summary" in request.data:
+            app.academic_summary = str(request.data["academic_summary"]).strip()
+            app.save(update_fields=["academic_summary", "updated_at"])
+        return Response({"detail": "Application details updated.", "status": app.status})
+
+
+# ==============================================================================
+# AUTHENTICATED HR MANAGEMENT ENDPOINTS
+# ==============================================================================
+
+class RecruitmentDashboardView(APIView):
+    permission_classes = [CanViewAnyHR]
+
+    def get(self, request):
+        by_status = dict(
+            Application.objects.values_list("status").annotate(c=Count("id"))
+        )
+        total_apps = Application.objects.count()
+        recent = Application.objects.select_related(
+            "applicant", "preferred_department", "preferred_designation", "job_opening"
+        )[:8]
+        upcoming_interviews = Interview.objects.filter(
+            status=Interview.Status.SCHEDULED, scheduled_at__gte=timezone.now()
+        ).select_related("application", "application__applicant")[:6]
+
+        return Response({
+            "total_openings": JobOpening.objects.filter(is_published=True).count(),
+            "total_applications": total_apps,
+            "shortlisted_count": by_status.get(Application.Status.SHORTLISTED, 0),
+            "interview_count": (
+                by_status.get(Application.Status.INTERVIEW_SCHEDULED, 0)
+                + by_status.get(Application.Status.INTERVIEW_COMPLETED, 0)
+            ),
+            "selected_count": by_status.get(Application.Status.SELECTED, 0),
+            "onboarding_count": (
+                by_status.get(Application.Status.OFFER_ISSUED, 0)
+                + by_status.get(Application.Status.OFFER_ACCEPTED, 0)
+                + by_status.get(Application.Status.DOCUMENT_VERIFICATION, 0)
+                + by_status.get(Application.Status.JOINING_CONFIRMED, 0)
+            ),
+            "converted_count": by_status.get(Application.Status.CONVERTED_TO_EMPLOYEE, 0),
+            "by_status": by_status,
+            "recent_applications": ApplicationListSerializer(recent, many=True).data,
+            "upcoming_interviews": InterviewSerializer(upcoming_interviews, many=True).data,
+        })
+
+
+class RecruitmentSettingsView(APIView):
+    def get_permissions(self):
+        if self.request.method in ("PATCH", "PUT"):
+            return [CanAdminRecruitment()]
+        return [CanViewAnyHR()]
+
+    def get(self, request):
+        return Response(RecruitmentSettingsSerializer(RecruitmentSettings.get_solo()).data)
+
+    def patch(self, request):
+        cfg = RecruitmentSettings.get_solo()
+        ser = RecruitmentSettingsSerializer(cfg, data=request.data, partial=True)
+        ser.is_valid(raise_exception=True)
+        ser.save()
+        log_audit(request, "RECRUITMENT_SETTINGS_UPDATED", "RecruitmentSettings", "1")
+        return Response(ser.data)
+
+
+class JobOpeningListCreateView(APIView):
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [CanAdminRecruitment()]
+        return [CanViewAnyHR()]
+
+    def get(self, request):
+        qs = JobOpening.objects.select_related("department", "designation").all()
+        return Response(JobOpeningSerializer(qs, many=True).data)
+
+    def post(self, request):
+        ser = JobOpeningSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        obj = ser.save(created_by=request.user)
+        log_audit(request, "JOB_OPENING_CREATED", "JobOpening", str(obj.id), details={"code": obj.code})
+        return Response(JobOpeningSerializer(obj).data, status=status.HTTP_201_CREATED)
+
+
+class JobOpeningDetailView(APIView):
+    def get_permissions(self):
+        if self.request.method in ("PATCH", "PUT", "DELETE"):
+            return [CanAdminRecruitment()]
+        return [CanViewAnyHR()]
+
+    def patch(self, request, pk):
+        obj = get_object_or_404(JobOpening, pk=pk)
+        ser = JobOpeningSerializer(obj, data=request.data, partial=True)
+        ser.is_valid(raise_exception=True)
+        ser.save()
+        return Response(ser.data)
+
+    def delete(self, request, pk):
+        obj = get_object_or_404(JobOpening, pk=pk)
+        obj.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ApplicationListView(APIView):
+    permission_classes = [CanViewAnyHR]
+
+    def get(self, request):
+        qs = Application.objects.select_related(
+            "applicant", "preferred_department", "preferred_designation", "job_opening", "converted_employee"
+        ).all()
+        search = (request.query_params.get("search") or "").strip()
+        if search:
+            qs = qs.filter(
+                Q(reference_number__icontains=search)
+                | Q(applicant__full_name__icontains=search)
+                | Q(applicant__email__icontains=search)
+            )
+        st = (request.query_params.get("status") or "").strip()
+        if st:
+            qs = qs.filter(status=st)
+        dept = request.query_params.get("department")
+        if dept:
+            qs = qs.filter(preferred_department_id=dept)
+        desig = request.query_params.get("designation")
+        if desig:
+            qs = qs.filter(preferred_designation_id=desig)
+        return Response(ApplicationListSerializer(qs, many=True).data)
+
+
+class ApplicationDetailView(APIView):
+    permission_classes = [CanViewAnyHR]
+
+    def get(self, request, pk):
+        app = get_object_or_404(
+            Application.objects.select_related(
+                "applicant", "preferred_department", "preferred_designation", "job_opening", "converted_employee"
+            ),
+            pk=pk,
+        )
+        can_notes = request.user.has_hr_screening or request.user.has_hr_evaluation
+        onboarding = OnboardingRecord.objects.filter(application=app).first()
+        offer = EmploymentOffer.objects.filter(application=app).first()
+        return Response({
+            "id": app.id,
+            "reference_number": app.reference_number,
+            "status": app.status,
+            "allowed_next_statuses": sorted(app.ALLOWED_TRANSITIONS.get(app.status, set())),
+            "submitted_at": app.submitted_at,
+            "updated_at": app.updated_at,
+            "applicant": ApplicantSerializer(app.applicant).data,
+            "preferred_department": app.preferred_department_id,
+            "department_name": app.preferred_department.name,
+            "preferred_designation": app.preferred_designation_id,
+            "designation_title": app.preferred_designation.title,
+            "job_opening": app.job_opening_id,
+            "job_title": app.job_opening.title if app.job_opening else "",
+            "academic_summary": app.academic_summary,
+            "publications_count": app.publications_count,
+            "restricted_hr_notes": app.restricted_hr_notes if can_notes else "",
+            "can_view_hr_notes": can_notes,
+            "qualifications": ApplicantQualificationSerializer(app.qualifications.all(), many=True).data,
+            "experiences": ApplicantExperienceSerializer(app.experiences.all(), many=True).data,
+            "documents": ApplicantDocumentSerializer(app.documents.all(), many=True).data,
+            "interviews": InterviewSerializer(app.interviews.prefetch_related("evaluations").all(), many=True).data if can_notes else [],
+            "status_history": ApplicationStatusHistorySerializer(app.status_history.all(), many=True).data,
+            "offer": EmploymentOfferSerializer(offer).data if offer else None,
+            "onboarding": OnboardingRecordSerializer(onboarding).data if onboarding else None,
+            "converted_employee_id": app.converted_employee_id,
+            "converted_employee_code": app.converted_employee.employee_id if app.converted_employee else None,
+        })
+
+    def patch(self, request, pk):
+        if not request.user.has_hr_screening:
+            return Response({"detail": "Screening permission required."}, status=status.HTTP_403_FORBIDDEN)
+        app = get_object_or_404(Application, pk=pk)
+        if "restricted_hr_notes" in request.data:
+            app.restricted_hr_notes = str(request.data["restricted_hr_notes"])
+            app.save(update_fields=["restricted_hr_notes", "updated_at"])
+        return Response({"detail": "HR notes updated."})
+
+
+class ApplicationStatusUpdateView(APIView):
+    permission_classes = [CanScreenApplications]
+
+    @transaction.atomic
+    def post(self, request, pk):
+        app = get_object_or_404(Application.objects.select_for_update(), pk=pk)
+        next_status = (request.data.get("status") or "").strip()
+        note = (request.data.get("note") or "").strip()
+        if next_status == Application.Status.CONVERTED_TO_EMPLOYEE:
+            return Response(
+                {"detail": "Use the dedicated Convert to Employee action."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not app.can_transition_to(next_status):
+            return Response(
+                {"detail": f"Transition from '{app.status}' to '{next_status}' is not allowed."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        prev = app.status
+        app.status = next_status
+        app.save(update_fields=["status", "updated_at"])
+        ApplicationStatusHistory.objects.create(
+            application=app,
+            from_status=prev,
+            to_status=next_status,
+            changed_by=request.user,
+            note=note,
+        )
+        log_audit(
+            request,
+            "APPLICATION_STATUS_CHANGED",
+            "Application",
+            app.reference_number,
+            "success",
+            {"from": prev, "to": next_status},
+        )
+        return Response({"reference_number": app.reference_number, "status": app.status})
+
+
+class InterviewListView(APIView):
+    permission_classes = [CanEvaluateInterviews]
+
+    def get(self, request):
+        qs = Interview.objects.select_related("application", "application__applicant").prefetch_related("evaluations").all()
+        return Response(InterviewSerializer(qs, many=True).data)
+
+
+class ApplicationInterviewView(APIView):
+    permission_classes = [CanEvaluateInterviews]
+
+    @transaction.atomic
+    def post(self, request, pk):
+        app = get_object_or_404(Application.objects.select_for_update(), pk=pk)
+        if app.status not in (
+            Application.Status.SHORTLISTED,
+            Application.Status.INTERVIEW_SCHEDULED,
+            Application.Status.UNDER_REVIEW,
+        ):
+            return Response(
+                {"detail": f"Cannot schedule interview while status is '{app.status}'."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        ser = InterviewSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        iv = ser.save(application=app, created_by=request.user)
+        if app.status != Application.Status.INTERVIEW_SCHEDULED:
+            prev = app.status
+            app.status = Application.Status.INTERVIEW_SCHEDULED
+            app.save(update_fields=["status", "updated_at"])
+            ApplicationStatusHistory.objects.create(
+                application=app,
+                from_status=prev,
+                to_status=Application.Status.INTERVIEW_SCHEDULED,
+                changed_by=request.user,
+                note=f"Interview scheduled ({iv.mode}).",
+            )
+        return Response(InterviewSerializer(iv).data, status=status.HTTP_201_CREATED)
+
+
+class InterviewEvaluateView(APIView):
+    permission_classes = [CanEvaluateInterviews]
+
+    @transaction.atomic
+    def post(self, request, pk):
+        iv = get_object_or_404(Interview, pk=pk)
+        ser = InterviewEvaluationSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        ev = ser.save(interview=iv, evaluator=request.user)
+        iv.status = Interview.Status.COMPLETED
+        iv.save(update_fields=["status", "updated_at"])
+        app = iv.application
+        if app.status == Application.Status.INTERVIEW_SCHEDULED:
+            app.status = Application.Status.INTERVIEW_COMPLETED
+            app.save(update_fields=["status", "updated_at"])
+            ApplicationStatusHistory.objects.create(
+                application=app,
+                from_status=Application.Status.INTERVIEW_SCHEDULED,
+                to_status=Application.Status.INTERVIEW_COMPLETED,
+                changed_by=request.user,
+                note=f"Evaluation recorded: {ev.overall_recommendation}.",
+            )
+        return Response(InterviewEvaluationSerializer(ev).data, status=status.HTTP_201_CREATED)
+
+
+class ApplicationOfferView(APIView):
+    permission_classes = [CanScreenApplications]
+
+    @transaction.atomic
+    def post(self, request, pk):
+        app = get_object_or_404(Application.objects.select_for_update(), pk=pk)
+        offer = EmploymentOffer.objects.filter(application=app).first()
+        action = (request.data.get("action") or "issue").strip()
+        if not offer:
+            data = {
+                "offered_department": request.data.get("offered_department") or app.preferred_department_id,
+                "offered_designation": request.data.get("offered_designation") or app.preferred_designation_id,
+                "appointment_type": request.data.get("appointment_type") or "Regular",
+                "employment_type": request.data.get("employment_type") or "Permanent",
+                "proposed_joining_date": request.data.get("proposed_joining_date"),
+                "offer_letter_ref": request.data.get("offer_letter_ref") or f"OFR-{app.reference_number}",
+                "remarks": request.data.get("remarks") or "",
+            }
+            ser = EmploymentOfferSerializer(data=data)
+            ser.is_valid(raise_exception=True)
+            offer = ser.save(application=app, issued_by=request.user)
+
+        if action == "issue":
+            if not app.can_transition_to(Application.Status.OFFER_ISSUED) and app.status != Application.Status.OFFER_ISSUED:
+                return Response({"detail": f"Cannot issue offer from status '{app.status}'."}, status=status.HTTP_400_BAD_REQUEST)
+            offer.status = EmploymentOffer.OfferStatus.ISSUED
+            offer.issued_at = timezone.now()
+            offer.save(update_fields=["status", "issued_at", "updated_at"])
+            if app.status != Application.Status.OFFER_ISSUED:
+                prev = app.status
+                app.status = Application.Status.OFFER_ISSUED
+                app.save(update_fields=["status", "updated_at"])
+                ApplicationStatusHistory.objects.create(
+                    application=app, from_status=prev, to_status=Application.Status.OFFER_ISSUED,
+                    changed_by=request.user, note=f"Offer {offer.offer_letter_ref} issued.",
+                )
+        elif action == "accept":
+            if not app.can_transition_to(Application.Status.OFFER_ACCEPTED):
+                return Response({"detail": f"Cannot accept offer from status '{app.status}'."}, status=status.HTTP_400_BAD_REQUEST)
+            offer.status = EmploymentOffer.OfferStatus.ACCEPTED
+            offer.accepted_at = timezone.now()
+            offer.save(update_fields=["status", "accepted_at", "updated_at"])
+            prev = app.status
+            app.status = Application.Status.OFFER_ACCEPTED
+            app.save(update_fields=["status", "updated_at"])
+            ApplicationStatusHistory.objects.create(
+                application=app, from_status=prev, to_status=Application.Status.OFFER_ACCEPTED,
+                changed_by=request.user, note=f"Offer {offer.offer_letter_ref} accepted.",
+            )
+        return Response(EmploymentOfferSerializer(offer).data)
+
+
+class ApplicationOnboardingView(APIView):
+    permission_classes = [CanVerifyOnboarding]
+
+    def get(self, request, pk):
+        app = get_object_or_404(Application, pk=pk)
+        rec, _ = OnboardingRecord.objects.get_or_create(application=app)
+        data = OnboardingRecordSerializer(rec).data
+        if request.query_params.get("reveal_sensitive") == "true" and request.user.can_view_sensitive_declarations:
+            data["sensitive"] = {
+                "aebas_id": rec.aebas_id,
+                "hpr_id": rec.hpr_id,
+                "abha_id": rec.abha_id,
+                "pan": rec.pan,
+                "aadhaar": rec.aadhaar,
+            }
+        return Response(data)
+
+    @transaction.atomic
+    def put(self, request, pk):
+        app = get_object_or_404(Application.objects.select_for_update(), pk=pk)
+        rec, _ = OnboardingRecord.objects.get_or_create(application=app)
+        payload = request.data or {}
+
+        for s_key in ("aebas_id", "hpr_id", "abha_id", "pan", "aadhaar"):
+            if s_key in payload:
+                setattr(rec, s_key, payload[s_key])
+
+        if "docs_verified" in payload:
+            rec.docs_verified = bool(payload["docs_verified"])
+            if rec.docs_verified:
+                rec.verified_by = request.user
+                rec.verified_at = timezone.now()
+        if "joining_confirmed" in payload:
+            rec.joining_confirmed = bool(payload["joining_confirmed"])
+        if "joining_date" in payload and payload["joining_date"]:
+            rec.joining_date = date.fromisoformat(str(payload["joining_date"]))
+        if "remarks" in payload:
+            rec.remarks = str(payload["remarks"])
+        rec.save()
+
+        if rec.joining_confirmed and rec.docs_verified and app.status != Application.Status.JOINING_CONFIRMED:
+            if app.can_transition_to(Application.Status.JOINING_CONFIRMED) or app.status == Application.Status.OFFER_ACCEPTED:
+                prev = app.status
+                app.status = Application.Status.JOINING_CONFIRMED
+                app.save(update_fields=["status", "updated_at"])
+                ApplicationStatusHistory.objects.create(
+                    application=app, from_status=prev, to_status=Application.Status.JOINING_CONFIRMED,
+                    changed_by=request.user, note="Onboarding documents verified and joining confirmed.",
+                )
+        elif rec.docs_verified and app.status == Application.Status.OFFER_ACCEPTED:
+            prev = app.status
+            app.status = Application.Status.DOCUMENT_VERIFICATION
+            app.save(update_fields=["status", "updated_at"])
+            ApplicationStatusHistory.objects.create(
+                application=app, from_status=prev, to_status=Application.Status.DOCUMENT_VERIFICATION,
+                changed_by=request.user, note="Onboarding documents verified.",
+            )
+
+        log_audit(request, "ONBOARDING_UPDATED", "Application", app.reference_number, "success", {"docs_verified": rec.docs_verified, "joining_confirmed": rec.joining_confirmed})
+        return Response(OnboardingRecordSerializer(rec).data)
+
+
+class ApplicantDocumentDownloadView(APIView):
+    permission_classes = [CanViewAnyHR]
+
+    def get(self, request, pk):
+        doc = get_object_or_404(ApplicantDocument, pk=pk)
+        if not doc.file:
+            raise Http404("Document not found.")
+        resp = FileResponse(doc.file.open("rb"), content_type=doc.content_type or "application/octet-stream")
+        resp["Content-Disposition"] = f'inline; filename="{doc.original_filename or "document"}"'
+        resp["Cache-Control"] = "no-store"
+        return resp
+
+
+class ApplicantDocumentVerifyView(APIView):
+    permission_classes = [CanVerifyOnboarding]
+
+    def post(self, request, pk):
+        doc = get_object_or_404(ApplicantDocument, pk=pk)
+        val = request.data.get("verified")
+        if val not in (True, False, None):
+            return Response({"detail": "verified must be true, false, or null."}, status=status.HTTP_400_BAD_REQUEST)
+        doc.verified = val
+        doc.verified_by = request.user
+        doc.verified_at = timezone.now()
+        doc.save(update_fields=["verified", "verified_by", "verified_at"])
+        return Response(ApplicantDocumentSerializer(doc).data)
+
+
+class ApplicationConversionPreviewView(APIView):
+    permission_classes = [CanConvertApplicants]
+
+    def get(self, request, pk):
+        app = get_object_or_404(
+            Application.objects.select_related(
+                "applicant", "preferred_department", "preferred_designation", "converted_employee"
+            ),
+            pk=pk,
+        )
+        cfg = RecruitmentSettings.get_solo()
+        offer = EmploymentOffer.objects.filter(application=app).first()
+        rec = OnboardingRecord.objects.filter(application=app).first()
+        dept = offer.offered_department if offer else app.preferred_department
+        desig = offer.offered_designation if offer else app.preferred_designation
+        joining_date = (rec.joining_date if rec and rec.joining_date else None) or (
+            offer.proposed_joining_date if offer and offer.proposed_joining_date else date.today()
+        )
+
+        missing = []
+        if app.status != Application.Status.JOINING_CONFIRMED:
+            missing.append(f"Application status must be 'Joining Confirmed' (currently '{app.status}').")
+        if not rec or not rec.docs_verified:
+            missing.append("Onboarding documents must be marked verified.")
+        if not rec or not rec.joining_confirmed:
+            missing.append("Joining must be confirmed in Onboarding.")
+        if app.converted_employee_id:
+            missing.append(f"Already converted to Employee {app.converted_employee.employee_id}.")
+
+        duplicates = Employee.objects.filter(
+            Q(email__iexact=app.applicant.email)
+            | (Q(full_name__iexact=app.applicant.full_name) & Q(date_of_birth=app.applicant.date_of_birth))
+        ).values("id", "employee_id", "full_name", "email")
+
+        return Response({
+            "reference_number": app.reference_number,
+            "status": app.status,
+            "can_convert": len(missing) == 0,
+            "missing_requirements": missing,
+            "candidate": ApplicantSerializer(app.applicant).data,
+            "final_department": {"id": dept.id, "name": dept.name},
+            "final_designation": {"id": desig.id, "title": desig.title},
+            "appointment_type": offer.appointment_type if offer else "Regular",
+            "employment_type": offer.employment_type if offer else "Permanent",
+            "joining_date": joining_date.isoformat(),
+            "proposed_employee_id": _next_employee_id(cfg, joining_date),
+            "duplicate_matches": list(duplicates),
+            "qualifications_count": app.qualifications.count(),
+            "experiences_count": app.experiences.count(),
+            "documents_count": app.documents.count(),
+        })
+
+
+class ApplicationConvertView(APIView):
+    permission_classes = [CanConvertApplicants]
+
+    @transaction.atomic
+    def post(self, request, pk):
+        app = get_object_or_404(
+            Application.objects.select_for_update().select_related(
+                "applicant", "preferred_department", "preferred_designation"
+            ),
+            pk=pk,
+        )
+        if app.converted_employee_id or app.status == Application.Status.CONVERTED_TO_EMPLOYEE:
+            return Response(
+                {"detail": "This application has already been converted to an employee."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        if app.status != Application.Status.JOINING_CONFIRMED:
+            return Response(
+                {"detail": "Application must be in 'Joining Confirmed' status before conversion."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        rec = OnboardingRecord.objects.filter(application=app).first()
+        if not rec or not rec.docs_verified or not rec.joining_confirmed:
+            return Response(
+                {"detail": "Onboarding verification and joining confirmation are required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        cfg = RecruitmentSettings.get_solo()
+        offer = EmploymentOffer.objects.filter(application=app).first()
+        dept_id = request.data.get("department") or (offer.offered_department_id if offer else app.preferred_department_id)
+        desig_id = request.data.get("designation") or (offer.offered_designation_id if offer else app.preferred_designation_id)
+        dept = get_object_or_404(Department, pk=dept_id)
+        desig = get_object_or_404(Designation, pk=desig_id)
+
+        joining_raw = request.data.get("joining_date")
+        joining_date = (
+            date.fromisoformat(str(joining_raw))
+            if joining_raw
+            else (rec.joining_date or (offer.proposed_joining_date if offer else None) or date.today())
+        )
+        emp_id = (request.data.get("employee_id") or "").strip() or _next_employee_id(cfg, joining_date)
+        if Employee.objects.filter(employee_id=emp_id).exists():
+            return Response({"employee_id": "Employee ID already exists."}, status=status.HTTP_409_CONFLICT)
+
+        applicant = app.applicant
+        if Employee.objects.filter(email__iexact=applicant.email).exists():
+            return Response({"detail": f"An employee with email {applicant.email} already exists."}, status=status.HTTP_409_CONFLICT)
+
+        first_qual = app.qualifications.first()
+        qual_summary = (
+            f"{first_qual.degree_type.upper()} {first_qual.subject}".strip()
+            if first_qual
+            else (app.academic_summary[:180] or "Qualified")
+        )
+        emp_category = request.data.get("employee_category") or (
+            Employee.Category.TEACHING
+            if any(k in desig.title.lower() for k in ("prof", "tutor", "resident", "demonstrator"))
+            else Employee.Category.ADMINISTRATIVE
+        )
+
+        emp = Employee.objects.create(
+            employee_id=emp_id,
+            full_name=applicant.full_name,
+            date_of_birth=applicant.date_of_birth,
+            gender=applicant.gender,
+            contact_number=applicant.contact_number,
+            email=applicant.email,
+            address=applicant.present_address,
+            department=dept,
+            designation=desig,
+            employee_category=emp_category,
+            date_of_joining=joining_date,
+            employment_type=offer.employment_type if offer else Employee.EmploymentType.PERMANENT,
+            employment_status=Employee.EmploymentStatus.ACTIVE,
+            qualification=qual_summary,
+            created_by=request.user,
+            updated_by=request.user,
+        )
+
+        profile = EmployeeDeclarationProfile.objects.create(
+            employee=emp,
+            present_address=applicant.present_address,
+            permanent_address=applicant.permanent_address or applicant.present_address,
+            appointment_type=offer.appointment_type if offer else "Regular",
+            aebas_id_encrypted=rec.aebas_id_encrypted,
+            hpr_id_encrypted=rec.hpr_id_encrypted,
+            abha_id_encrypted=rec.abha_id_encrypted,
+            pan_encrypted=rec.pan_encrypted,
+            aadhaar_encrypted=rec.aadhaar_encrypted,
+            updated_by=request.user,
+        )
+
+        # Transfer applicant photo if uploaded
+        photo_doc = app.documents.filter(doc_type=ApplicantDocument.DocType.PHOTO).first()
+        if photo_doc and photo_doc.file:
+            from django.core.files.base import ContentFile
+            with photo_doc.file.open("rb") as pf:
+                profile.photo.save(photo_doc.original_filename or f"{emp.employee_id}.png", ContentFile(pf.read()), save=True)
+
+        for q in app.qualifications.all():
+            EmployeeQualification.objects.create(
+                employee=emp,
+                degree_type=q.degree_type,
+                subject=q.subject,
+                year=q.year,
+                college=q.college,
+                university=q.university,
+                reg_no=q.reg_no,
+                reg_date=q.reg_date,
+                council=q.council,
+            )
+
+        for ex in app.experiences.all():
+            EmployeeExperiencePeriod.objects.create(
+                employee=emp,
+                role_key=ex.role_key,
+                department=ex.department,
+                institution=ex.institution,
+                from_date=ex.from_date,
+                to_date=ex.to_date,
+                is_ongoing=ex.is_ongoing,
+            )
+
+        for doc in app.documents.all():
+            EmployeeEvidenceReference.objects.create(
+                employee=emp,
+                doc_key=doc.doc_type,
+                title=doc.title,
+                reference_code=app.reference_number,
+                verified=doc.verified,
+                notes=f"Transferred from application {app.reference_number}",
+            )
+
+        app.converted_employee = emp
+        app.converted_at = timezone.now()
+        app.converted_by = request.user
+        app.status = Application.Status.CONVERTED_TO_EMPLOYEE
+        app.save(update_fields=["converted_employee", "converted_at", "converted_by", "status", "updated_at"])
+
+        ApplicationStatusHistory.objects.create(
+            application=app,
+            from_status=Application.Status.JOINING_CONFIRMED,
+            to_status=Application.Status.CONVERTED_TO_EMPLOYEE,
+            changed_by=request.user,
+            note=f"Converted to Employee {emp.employee_id}.",
+        )
+        log_audit(
+            request,
+            "APPLICANT_CONVERTED_TO_EMPLOYEE",
+            "Employee",
+            emp.employee_id,
+            "success",
+            {"application_reference": app.reference_number, "employee_pk": emp.id},
+        )
+
+        return Response(
+            {
+                "employee_id": emp.id,
+                "employee_code": emp.employee_id,
+                "full_name": emp.full_name,
+                "reference_number": app.reference_number,
+                "status": app.status,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class RecruitmentReportView(APIView):
+    permission_classes = [CanViewAnyHR]
+
+    def get(self, request):
+        by_dept = list(
+            Application.objects.values("preferred_department__name")
+            .annotate(total=Count("id"))
+            .order_by("-total")
+        )
+        by_desig = list(
+            Application.objects.values("preferred_designation__title")
+            .annotate(total=Count("id"))
+            .order_by("-total")
+        )
+        by_status = list(
+            Application.objects.values("status").annotate(total=Count("id")).order_by("-total")
+        )
+        return Response({
+            "total_applications": Application.objects.count(),
+            "total_openings": JobOpening.objects.count(),
+            "converted_count": Application.objects.filter(status=Application.Status.CONVERTED_TO_EMPLOYEE).count(),
+            "by_department": by_dept,
+            "by_designation": by_desig,
+            "by_status": by_status,
+        })

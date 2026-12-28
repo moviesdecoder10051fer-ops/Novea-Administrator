@@ -12,6 +12,8 @@ class EmployeeSerializer(serializers.ModelSerializer):
     created_by_username = serializers.CharField(source="created_by.username", read_only=True)
     updated_by_username = serializers.CharField(source="updated_by.username", read_only=True)
     calculated_experience = serializers.SerializerMethodField()
+    calculated_age = serializers.SerializerMethodField()
+    experience_summary = serializers.SerializerMethodField()
 
     class Meta:
         model = Employee
@@ -37,6 +39,8 @@ class EmployeeSerializer(serializers.ModelSerializer):
             "qualification",
             "experience_years",
             "calculated_experience",
+            "calculated_age",
+            "experience_summary",
             "remarks",
             "extra_fields",
             "is_archived",
@@ -56,6 +60,47 @@ class EmployeeSerializer(serializers.ModelSerializer):
             employment_end_date=obj.employment_end_date,
             employment_status=obj.employment_status,
         )
+
+    def get_calculated_age(self, obj):
+        if not obj.date_of_birth:
+            return None
+        today = date.today()
+        if obj.date_of_birth > today:
+            return None
+        years = today.year - obj.date_of_birth.year
+        if (today.month, today.day) < (obj.date_of_birth.month, obj.date_of_birth.day):
+            years -= 1
+        return max(0, years)
+
+    def get_experience_summary(self, obj):
+        from declarations.services import _duration_from_intervals
+
+        today = date.today()
+        vmch = self.get_calculated_experience(obj)
+        prev_ivs = []
+        teach_ivs = []
+        for p in obj.experience_periods.all():
+            end_d = today if p.is_ongoing else p.to_date
+            if p.from_date and end_d and end_d >= p.from_date:
+                prev_ivs.append((p.from_date, end_d))
+                if p.role_key in ("jr", "jr1", "jr2", "jr3", "sr", "tutor", "asst_prof", "assoc_prof", "professor"):
+                    teach_ivs.append((p.from_date, end_d))
+        py, pm = _duration_from_intervals(prev_ivs)
+        ty, tm = _duration_from_intervals(teach_ivs)
+        prof_ivs = list(prev_ivs)
+        if obj.date_of_joining:
+            vmch_end = today
+            if obj.employment_status in ("Inactive", "Resigned", "Retired", "Archived") and obj.employment_end_date:
+                vmch_end = min(today, obj.employment_end_date)
+            if vmch_end >= obj.date_of_joining:
+                prof_ivs.append((obj.date_of_joining, vmch_end))
+        fy, fm = _duration_from_intervals(prof_ivs)
+        return {
+            "vmch_service": vmch["display"],
+            "previous_experience": f"{py} years, {pm} months",
+            "total_professional_experience": f"{fy} years, {fm} months",
+            "total_teaching_experience": f"{ty} years, {tm} months",
+        }
 
     def validate(self, attrs):
         dob = attrs.get("date_of_birth") or (self.instance.date_of_birth if self.instance else None)

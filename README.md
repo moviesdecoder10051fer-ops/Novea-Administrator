@@ -2,12 +2,12 @@
 
 > **Enter data once. Reuse it everywhere.**
 
-A lightweight, secure internal administration web application designed to simplify daily manual administrative workflows for employee and postgraduate (PG) student records, reporting, and exports.
+A lightweight, secure internal administration web application designed to simplify daily manual administrative workflows for employee and student records, HR recruitment, faculty declarations, reporting, and exports.
 
 ## Technology Stack
 
 - **Frontend**: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Framer Motion, TanStack Table v8, React Hook Form, Zod, Recharts, Lucide Icons.
-- **Backend**: Python 3.12, Django 6.1, Django REST Framework 3.18, OpenPyXL 3.1, ReportLab 5.2, Gunicorn, WhiteNoise.
+- **Backend**: Python 3.12, Django 6.1, Django REST Framework 3.18, OpenPyXL 3.1, ReportLab 5.2, WeasyPrint 70.0, Jinja2, Cryptography (Fernet), Gunicorn, WhiteNoise.
 - **Database**: Neon PostgreSQL (via `DATABASE_URL` + SSL) / SQLite (local development fallback).
 
 ## Quick Start (Local Development)

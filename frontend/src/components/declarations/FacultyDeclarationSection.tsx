@@ -13,6 +13,7 @@ interface QualificationRow {
   subject: string;
   year: string;
   college: string;
+  university: string;
   reg_no: string;
   reg_date: string;
   council: string;
@@ -121,7 +122,7 @@ export function FacultyDeclarationSection({ employeeId }: { employeeId: number }
   const [profile, setProfile] = useState<Record<string, unknown>>({});
   const [maskedIds, setMaskedIds] = useState<Record<string, string>>({});
   const [revealSensitive, setRevealSensitive] = useState(false);
-  const [sensitiveInputs, setSensitiveInputs] = useState({ pan: "", aadhaar: "", hpr_id: "", abha_id: "" });
+  const [sensitiveInputs, setSensitiveInputs] = useState({ aebas_id: "", pan: "", aadhaar: "", hpr_id: "", abha_id: "" });
   const [hasPhoto, setHasPhoto] = useState(false);
 
   // Repeatable tables
@@ -171,6 +172,7 @@ export function FacultyDeclarationSection({ employeeId }: { employeeId: number }
           subject: String(q.subject || ""),
           year: q.year ? String(q.year) : "",
           college: String(q.college || ""),
+          university: String(q.university || ""),
           reg_no: String(q.reg_no || ""),
           reg_date: String(q.reg_date || ""),
           council: String(q.council || ""),
@@ -217,7 +219,7 @@ export function FacultyDeclarationSection({ employeeId }: { employeeId: number }
       return;
     }
     try {
-      const res = await apiFetch<{ sensitive?: { pan: string; aadhaar: string; hpr_id: string; abha_id: string } }>(
+      const res = await apiFetch<{ sensitive?: { aebas_id: string; pan: string; aadhaar: string; hpr_id: string; abha_id: string } }>(
         `/declarations/employees/${employeeId}/profile/?reveal_sensitive=true`
       );
       if (res.sensitive) {
@@ -255,6 +257,7 @@ export function FacultyDeclarationSection({ employeeId }: { employeeId: number }
     setSaving(true);
     try {
       const profPayload: Record<string, unknown> = { ...profile };
+      if (sensitiveInputs.aebas_id) profPayload.aebas_id = sensitiveInputs.aebas_id;
       if (sensitiveInputs.pan) profPayload.pan = sensitiveInputs.pan;
       if (sensitiveInputs.aadhaar) profPayload.aadhaar = sensitiveInputs.aadhaar;
       if (sensitiveInputs.hpr_id) profPayload.hpr_id = sensitiveInputs.hpr_id;
@@ -447,6 +450,16 @@ export function FacultyDeclarationSection({ employeeId }: { employeeId: number }
                           />
                         </div>
                         <div>
+                          <label className="block font-semibold mb-1">AEBAS ID ({maskedIds.aebas_id || "Optional"})</label>
+                          <input
+                            type="text"
+                            placeholder="Externally assigned AEBAS ID"
+                            value={sensitiveInputs.aebas_id}
+                            onChange={(e) => setSensitiveInputs({ ...sensitiveInputs, aebas_id: e.target.value })}
+                            className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 font-mono"
+                          />
+                        </div>
+                        <div>
                           <label className="block font-semibold mb-1">HPR ID ({maskedIds.hpr_id || "Optional"})</label>
                           <input
                             type="text"
@@ -582,7 +595,7 @@ export function FacultyDeclarationSection({ employeeId }: { employeeId: number }
                         onClick={() =>
                           setQualifications((prev) => [
                             ...prev,
-                            { degree_type: "mbbs", subject: "", year: "", college: "", reg_no: "", reg_date: "", council: "" },
+                            { degree_type: "mbbs", subject: "", year: "", college: "", university: "", reg_no: "", reg_date: "", council: "" },
                           ])
                         }
                         className="inline-flex items-center gap-1 rounded-lg bg-[#153e75] dark:bg-blue-600 px-3 py-1.5 font-semibold text-white"
@@ -628,11 +641,21 @@ export function FacultyDeclarationSection({ employeeId }: { employeeId: number }
                           className="rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1.5"
                         />
                         <input
-                          placeholder="College & University"
+                          placeholder="College"
                           value={q.college}
                           onChange={(e) => {
                             const next = [...qualifications];
                             next[idx] = { ...q, college: e.target.value };
+                            setQualifications(next);
+                          }}
+                          className="rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1.5"
+                        />
+                        <input
+                          placeholder="University"
+                          value={q.university}
+                          onChange={(e) => {
+                            const next = [...qualifications];
+                            next[idx] = { ...q, university: e.target.value };
                             setQualifications(next);
                           }}
                           className="rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1.5"

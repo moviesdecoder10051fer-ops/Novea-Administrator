@@ -610,26 +610,60 @@ export default function SettingsPage() {
                             {u.role === "admin" ? (
                               <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">Full Access</span>
                             ) : u.role === "operator" ? (
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  await apiFetch(`/users/${u.id}/`, {
-                                    method: "PATCH",
-                                    body: JSON.stringify({
-                                      can_view_sensitive_declarations: !u.can_view_sensitive_declarations,
-                                    }),
-                                  });
-                                  toast({ title: "Declaration permission updated", type: "info" });
-                                  loadAdminData();
-                                }}
-                                className={`rounded px-2 py-0.5 text-[11px] font-medium ${
-                                  u.can_view_sensitive_declarations
-                                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                                    : "bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-                                }`}
-                              >
-                                {u.can_view_sensitive_declarations ? "Permitted" : "Restricted"}
-                              </button>
+                              <div className="flex flex-wrap gap-1">
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await apiFetch(`/users/${u.id}/`, {
+                                      method: "PATCH",
+                                      body: JSON.stringify({
+                                        can_view_sensitive_declarations: !u.can_view_sensitive_declarations,
+                                      }),
+                                    });
+                                    toast({ title: "Declaration permission updated", type: "info" });
+                                    loadAdminData();
+                                  }}
+                                  className={`rounded px-2 py-0.5 text-[11px] font-medium ${
+                                    u.can_view_sensitive_declarations
+                                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                                      : "bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                                  }`}
+                                >
+                                  {u.can_view_sensitive_declarations ? "Decl: Permitted" : "Decl: Restricted"}
+                                </button>
+                                {(
+                                  [
+                                    ["can_admin_recruitment", "HR Admin"],
+                                    ["can_screen_applications", "Screen"],
+                                    ["can_evaluate_interviews", "Interview"],
+                                    ["can_verify_onboarding", "Onboard"],
+                                    ["can_convert_applicants", "Convert"],
+                                  ] as const
+                                ).map(([flag, label]) => {
+                                  const active = Boolean(u[flag]);
+                                  return (
+                                    <button
+                                      key={flag}
+                                      type="button"
+                                      onClick={async () => {
+                                        await apiFetch(`/users/${u.id}/`, {
+                                          method: "PATCH",
+                                          body: JSON.stringify({ [flag]: !active }),
+                                        });
+                                        toast({ title: `${label} updated`, type: "info" });
+                                        loadAdminData();
+                                      }}
+                                      className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                                        active
+                                          ? "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
+                                          : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                                      }`}
+                                    >
+                                      {label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
                             ) : (
                               <span className="text-[11px] text-slate-400">Denied</span>
                             )}

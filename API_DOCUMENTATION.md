@@ -50,5 +50,15 @@ All declaration endpoints require `Administrator` or `Data Entry Operator` with 
 - `POST|GET|DELETE /api/v1/declarations/employees/<employee_id>/photo/` — Private PNG/JPEG photo upload/retrieval (`Cache-Control: no-store`, no public `/media/` route).
 - `GET /api/v1/declarations/employees/<employee_id>/completeness/` — Completeness score, missing fields, suggested form, VMCH service, and non-overlapping teaching experience.
 - `POST /api/v1/declarations/render/` — Render private A4 PDF (`faculty`, `faculty_sr_tutor`, `resident_sr`, or `all_combined`) with `draft_mode`, `academic_year`, `financial_year`, `as_of_date`, and `download` flag.
-- `GET /api/v1/declarations/import-template/` — Download non-sensitive `Employee_Declaration_Import_Template.xlsx`.
-- `POST /api/v1/declarations/import-preview/` & `POST /api/v1/declarations/import-commit/` — Preview & atomically import non-sensitive declaration profiles.
+- `GET /api/v1/declarations/import-template/?template_type=master|qualifications|experience|academic` — Download non-sensitive Excel/CSV import templates.
+- `POST /api/v1/declarations/import-preview/` & `POST /api/v1/declarations/import-commit/` — Preview & atomically import non-sensitive declaration profiles (blank cells never overwrite populated fields).
+
+## HR Management & Public Recruitment (`/api/v1/recruitment/`)
+- `GET /api/v1/recruitment/public/meta/` & `POST /api/v1/recruitment/public/apply/` — Public job openings, departments, designations, and rate-limited/honeypot-protected application submission.
+- `GET|PATCH /api/v1/recruitment/public/track/?reference=...&token=...` — Time-limited candidate tracking and contact/address correction.
+- `GET /api/v1/recruitment/dashboard/` & `GET /api/v1/recruitment/reports/` — HR pipeline KPIs & reports (`CanViewAnyHR`).
+- `GET|PATCH /api/v1/recruitment/settings/` & `GET|POST|PATCH /api/v1/recruitment/jobs/` — Recruitment settings & job openings (`CanAdminRecruitment` write).
+- `GET /api/v1/recruitment/applications/`, `GET|PATCH /api/v1/recruitment/applications/<id>/`, `POST .../status/` — Screening, restricted HR notes, and controlled status transitions (`CanScreenApplications`).
+- `GET /api/v1/recruitment/interviews/`, `POST .../applications/<id>/interviews/`, `POST .../interviews/<id>/evaluate/` — Interview scheduling & evaluations (`CanEvaluateInterviews`).
+- `POST /api/v1/recruitment/applications/<id>/offer/`, `GET|PUT .../onboarding/`, `POST .../documents/<id>/verify/`, `GET .../documents/<id>/download/` — Offer, private document verification, and encrypted onboarding (`CanVerifyOnboarding`).
+- `GET .../conversion-preview/` & `POST .../convert/` — Atomic `Convert to Employee` (`CanConvertApplicants`), transferring candidate, qualifications, experience, encrypted IDs, and private documents.

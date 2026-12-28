@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0-phase1-hr-recruitment] - 2026-12-28
+### Added & Changed
+- Added complete `recruitment` backend app (`RecruitmentSettings`, `JobOpening`, `Applicant`, `Application`, `ApplicantQualification`, `ApplicantExperience`, `ApplicantDocument`, `Interview`, `InterviewEvaluation`, `ApplicationStatusHistory`, `EmploymentOffer`, `OnboardingRecord`) with controlled status transitions, private document storage, and atomic `Convert to Employee` workflow.
+- Added public `/apply` portal (`frontend/src/app/apply/page.tsx`) with 4-step responsive form, live age calculation, honeypot anti-spam, rate limiting, private file uploads, acknowledgement reference/token, and time-limited status tracking & corrections.
+- Added `HR Management` navigation module and pages (`/hr`, `/hr/jobs`, `/hr/applications`, `/hr/interviews`, `/hr/onboarding`, `/hr/reports`) plus 5 explicit per-user HR permissions on `User` (`accounts.0003`) managed in Settings.
+- Added encrypted `aebas_id` and `university` field (`declarations.0002`), enhanced `EmployeeSerializer` with `calculated_age` and non-overlapping `experience_summary`, upgraded `/employees/entry` to a 6-step responsive wizard with `Save Draft`, and added 4 non-sensitive declaration import templates (`master`, `qualifications`, `experience`, `academic`).
+
 ## [1.4.1-phase1-declarations-polish] - 2026-12-28
 ### Fixed & Improved
 - Fixed duplicate `Dr.` salutations across all three declaration templates (`faculty`, `faculty_sr_tutor`, `resident_sr`) via `salutation_name` normalization in `backend/declarations/services.py` and added regression test `test_salutation_age_and_non_overlapping_experience`.

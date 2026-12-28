@@ -9,6 +9,11 @@ export interface User {
   role_display: string;
   department_name: string;
   can_view_sensitive_declarations?: boolean;
+  can_admin_recruitment?: boolean;
+  can_screen_applications?: boolean;
+  can_evaluate_interviews?: boolean;
+  can_verify_onboarding?: boolean;
+  can_convert_applicants?: boolean;
   is_active: boolean;
   last_login: string | null;
   created_at: string;
@@ -70,6 +75,13 @@ export interface Employee {
   employment_status: string;
   qualification: string;
   experience_years: string | number;
+  calculated_age?: number | null;
+  experience_summary?: {
+    vmch_service: string;
+    previous_experience: string;
+    total_professional_experience: string;
+    total_teaching_experience: string;
+  };
   calculated_experience?: {
     years: number;
     months: number;

@@ -74,6 +74,7 @@ class EmployeeDeclarationProfile(models.Model):
     residence_proof_verified = models.BooleanField(null=True, blank=True)
 
     # Encrypted sensitive identifiers (never stored in plaintext)
+    aebas_id_encrypted = models.TextField(blank=True, default="")
     pan_encrypted = models.TextField(blank=True, default="")
     aadhaar_encrypted = models.TextField(blank=True, default="")
     hpr_id_encrypted = models.TextField(blank=True, default="")
@@ -148,6 +149,14 @@ class EmployeeDeclarationProfile(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     @property
+    def aebas_id(self) -> str:
+        return decrypt_value(self.aebas_id_encrypted)
+
+    @aebas_id.setter
+    def aebas_id(self, val: str | None):
+        self.aebas_id_encrypted = encrypt_value((val or "").strip()) if val else ""
+
+    @property
     def pan(self) -> str:
         return decrypt_value(self.pan_encrypted)
 
@@ -181,6 +190,7 @@ class EmployeeDeclarationProfile(models.Model):
 
     def masked_identifiers(self) -> dict[str, str]:
         return {
+            "aebas_id": mask_sensitive(self.aebas_id, 4),
             "pan": mask_sensitive(self.pan, 4),
             "aadhaar": mask_sensitive(self.aadhaar, 4),
             "hpr_id": mask_sensitive(self.hpr_id, 4),
@@ -200,6 +210,7 @@ class EmployeeQualification(models.Model):
     subject = models.CharField(max_length=150, blank=True, default="")
     year = models.PositiveSmallIntegerField(null=True, blank=True)
     college = models.CharField(max_length=255, blank=True, default="")
+    university = models.CharField(max_length=255, blank=True, default="")
     reg_no = models.CharField(max_length=100, blank=True, default="")
     reg_date = models.DateField(null=True, blank=True)
     council = models.CharField(max_length=200, blank=True, default="")

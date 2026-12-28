@@ -31,7 +31,7 @@ class DeclarationTemplateConfigSerializer(serializers.ModelSerializer):
 class EmployeeQualificationSerializer(serializers.ModelSerializer):
     class Meta:
         model = EmployeeQualification
-        fields = ["id", "degree_type", "subject", "year", "college", "reg_no", "reg_date", "council"]
+        fields = ["id", "degree_type", "subject", "year", "college", "university", "reg_no", "reg_date", "council"]
 
 
 class EmployeeExperiencePeriodSerializer(serializers.ModelSerializer):
@@ -70,6 +70,7 @@ class EmployeeSalaryYearSerializer(serializers.ModelSerializer):
 class EmployeeDeclarationProfileSerializer(serializers.ModelSerializer):
     masked_identifiers = serializers.SerializerMethodField()
     has_photo = serializers.SerializerMethodField()
+    aebas_id = serializers.CharField(required=False, allow_blank=True, write_only=True)
     pan = serializers.CharField(required=False, allow_blank=True, write_only=True)
     aadhaar = serializers.CharField(required=False, allow_blank=True, write_only=True)
     hpr_id = serializers.CharField(required=False, allow_blank=True, write_only=True)
@@ -131,6 +132,7 @@ class EmployeeDeclarationProfileSerializer(serializers.ModelSerializer):
             "documents_checklist",
             "masked_identifiers",
             "has_photo",
+            "aebas_id",
             "pan",
             "aadhaar",
             "hpr_id",
