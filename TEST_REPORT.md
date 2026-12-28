@@ -28,6 +28,12 @@ Executed against live local servers (`http://127.0.0.1:8000` & `http://localhost
   - Auto Trigger (`DISABLED_PHASE_1`), About Us, Settings (Dark Mode), Logout, and Viewer RBAC
 - Screenshots saved in `docs/screenshots/` (`01` through `12`).
 
+- **Playwright Account & RBAC Verification (`frontend/tests/accounts.spec.ts`)**:
+  - **2 / 2 PASSED** (16.2s)
+  - Verified `Developer` (`Administrator`): browser login, profile display, session persistence across reload, `200 OK` on `/api/v1/users/`, `/api/v1/audit-logs/`, `/api/v1/backups/`, and logout.
+  - Verified `arun` (`Data Entry Operator`): browser login, profile display, session persistence across reload, permitted Employee & PG Student modules, `403 Forbidden` on user management, audit logs, backups, settings mutation, and permanent deletion, and logout.
+  - Passwords are never stored in source code, Git commits, documentation, or logs.
+
 ## 4. Synthetic Dataset Performance Benchmark
 Measured against temporary SQLite database with `100`, `1,000`, and `10,000` synthetic `Employee` records:
 - **N = 100**: Paginated list `662.8 ms` (cold), Search `10.8 ms`
