@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.6.0-phase16-reports] - 2026-12-29
+### Added & Changed
+- Added dedicated **Reports** module (`/reports`, `/reports/employees/*`, `/reports/history`) with **Unit-wise Faculty and Senior Resident Details**, **Full-Time Faculty List as per NMC**, and **Annexure A - NMC TEQ** matching `VMCH-Faculty-Reports.xlsx`.
+- Built interactive **Excel Worksheet Viewer** (`ExcelWorksheetViewer.tsx`) with column letters, row numbers, zoom, fit-to-width, page-break preview, bottom sheet tabs (`Unit-wise`, `NMC Faculty`, `Annexure A`), and status bar.
+- Added OpenPyXL `.xlsx` (single, combined 3-sheet, and blank templates) and WeasyPrint A4 Landscape `.pdf` exporters (`backend/reports/faculty_reports.py`).
+- Added `DepartmentUnit`, `Designation.priority`, `EmployeePromotionHistory`, `EmployeeAttendance` (`/employees/attendance`), `FacultyReportTemplateConfig`, `ReportGenerationHistory`, and 8 granular report/attendance/NMC permissions.
+
+## [1.5.0-phase15-novea] - 2026-12-29
+
 ## Phase 1.5 — Windows Setup, Branding, Developer Masters, Single-Page Employee Creation & HR Integration
 - **Branding**: Replaced placeholder institutional and vendor branding with **VMCH** (`Internal Administration & Automation System`) and **NOVEA** (`Developed by Martin`), including safe idempotent data migration preserving custom administrator settings.
 - **Windows 11 Setup**: Added `scripts/setup-local.ps1`, `scripts/start-local.ps1`, `scripts/stop-local.ps1`, `scripts/check-local.ps1`, `scripts/backup-local.ps1`, and `WINDOWS_SETUP.md`.

@@ -6,6 +6,7 @@ from .models import (
     BackupMetadata,
     Course,
     Department,
+    DepartmentUnit,
     Designation,
     DeveloperConfig,
     InstitutionSettings,
@@ -29,6 +30,22 @@ class DepartmentSerializer(serializers.ModelSerializer):
         read_only_fields = ["created_by", "updated_by", "created_at", "updated_at"]
 
 
+class DepartmentUnitSerializer(serializers.ModelSerializer):
+    department_name = serializers.CharField(source="department.name", read_only=True)
+    created_by_name = serializers.CharField(source="created_by.full_name", read_only=True, default="")
+    updated_by_name = serializers.CharField(source="updated_by.full_name", read_only=True, default="")
+
+    class Meta:
+        model = DepartmentUnit
+        fields = [
+            "id", "unit_code", "unit_name", "department", "department_name",
+            "unit_head", "display_order", "is_active", "effective_date",
+            "created_by", "created_by_name", "updated_by", "updated_by_name",
+            "created_at", "updated_at",
+        ]
+        read_only_fields = ["created_by", "updated_by", "created_at", "updated_at"]
+
+
 class DesignationSerializer(serializers.ModelSerializer):
     created_by_name = serializers.CharField(source="created_by.full_name", read_only=True, default="")
     updated_by_name = serializers.CharField(source="updated_by.full_name", read_only=True, default="")
@@ -36,7 +53,7 @@ class DesignationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Designation
         fields = [
-            "id", "title", "code", "description", "display_order", "is_active",
+            "id", "title", "code", "description", "display_order", "priority", "is_active",
             "created_by", "created_by_name", "updated_by", "updated_by_name",
             "created_at", "updated_at",
         ]

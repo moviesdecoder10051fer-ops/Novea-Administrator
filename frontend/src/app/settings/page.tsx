@@ -638,6 +638,14 @@ export default function SettingsPage() {
                                     ["can_evaluate_interviews", "Interview"],
                                     ["can_verify_onboarding", "Onboard"],
                                     ["can_convert_applicants", "Convert"],
+                                    ["can_view_faculty_reports", "Rpt View"],
+                                    ["can_export_faculty_reports", "Rpt Export"],
+                                    ["can_print_faculty_reports", "Rpt Print"],
+                                    ["can_view_report_sensitive_ids", "Rpt IDs"],
+                                    ["can_manage_attendance", "Att Manage"],
+                                    ["can_verify_attendance", "Att Verify"],
+                                    ["can_verify_nmc_teq", "NMC TEQ"],
+                                    ["can_manage_report_templates", "Rpt Tpl"],
                                   ] as const
                                 ).map(([flag, label]) => {
                                   const active = Boolean(u[flag]);

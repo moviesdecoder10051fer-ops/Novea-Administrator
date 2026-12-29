@@ -27,6 +27,7 @@ from .models import (
     BackupMetadata,
     Course,
     Department,
+    DepartmentUnit,
     Designation,
     InstitutionSettings,
     ReportSettings,
@@ -39,6 +40,7 @@ from .serializers import (
     BackupMetadataSerializer,
     CourseSerializer,
     DepartmentSerializer,
+    DepartmentUnitSerializer,
     DesignationSerializer,
     InstitutionSettingsSerializer,
     ReportSettingsSerializer,
@@ -59,6 +61,33 @@ class DepartmentViewSet(MasterAuditMixin, viewsets.ModelViewSet):
         if search:
             qs = qs.filter(Q(name__icontains=search) | Q(code__icontains=search))
         return qs
+
+
+class DepartmentUnitViewSet(MasterAuditMixin, viewsets.ModelViewSet):
+    queryset = DepartmentUnit.objects.select_related("department", "created_by", "updated_by").all()
+    serializer_class = DepartmentUnitSerializer
+    master_resource_type = "DepartmentUnit"
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if self.request.query_params.get("active_only") == "true":
+            qs = qs.filter(is_active=True)
+        dept = self.request.query_params.get("department")
+        if dept and str(dept).isdigit():
+            qs = qs.filter(department_id=int(dept))
+        search = (self.request.query_params.get("search") or "").strip()
+        if search:
+            qs = qs.filter(Q(unit_name__icontains=search) | Q(unit_code__icontains=search))
+        return qs
+
+    def destroy(self, request, *args, **kwargs):
+        obj = self.get_object()
+        if obj.employees.exists():
+            return Response(
+                {"detail": "Cannot delete a unit referenced by employees; deactivate it instead."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return super().destroy(request, *args, **kwargs)
 
 
 class DesignationViewSet(MasterAuditMixin, viewsets.ModelViewSet):

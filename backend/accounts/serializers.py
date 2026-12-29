@@ -23,6 +23,14 @@ class UserSerializer(serializers.ModelSerializer):
             "can_verify_onboarding",
             "can_convert_applicants",
             "can_manage_developer_masters",
+            "can_view_faculty_reports",
+            "can_export_faculty_reports",
+            "can_print_faculty_reports",
+            "can_view_report_sensitive_ids",
+            "can_manage_attendance",
+            "can_verify_attendance",
+            "can_verify_nmc_teq",
+            "can_manage_report_templates",
             "must_change_password",
             "is_active",
             "last_login",
@@ -41,7 +49,10 @@ class UserCreateSerializer(serializers.ModelSerializer):
             "id", "username", "email", "full_name", "role", "department_name",
             "can_view_sensitive_declarations", "can_admin_recruitment", "can_screen_applications",
             "can_evaluate_interviews", "can_verify_onboarding", "can_convert_applicants",
-            "can_manage_developer_masters", "must_change_password",
+            "can_manage_developer_masters", "can_view_faculty_reports", "can_export_faculty_reports",
+            "can_print_faculty_reports", "can_view_report_sensitive_ids", "can_manage_attendance",
+            "can_verify_attendance", "can_verify_nmc_teq", "can_manage_report_templates",
+            "must_change_password",
             "is_active", "password",
         ]
 
@@ -64,7 +75,10 @@ class UserUpdateSerializer(serializers.ModelSerializer):
             "email", "full_name", "role", "department_name",
             "can_view_sensitive_declarations", "can_admin_recruitment", "can_screen_applications",
             "can_evaluate_interviews", "can_verify_onboarding", "can_convert_applicants",
-            "can_manage_developer_masters", "must_change_password",
+            "can_manage_developer_masters", "can_view_faculty_reports", "can_export_faculty_reports",
+            "can_print_faculty_reports", "can_view_report_sensitive_ids", "can_manage_attendance",
+            "can_verify_attendance", "can_verify_nmc_teq", "can_manage_report_templates",
+            "must_change_password",
             "is_active",
         ]
 

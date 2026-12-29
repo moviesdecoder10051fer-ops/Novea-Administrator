@@ -15,6 +15,14 @@ export interface User {
   can_verify_onboarding?: boolean;
   can_convert_applicants?: boolean;
   can_manage_developer_masters?: boolean;
+  can_view_faculty_reports?: boolean;
+  can_export_faculty_reports?: boolean;
+  can_print_faculty_reports?: boolean;
+  can_view_report_sensitive_ids?: boolean;
+  can_manage_attendance?: boolean;
+  can_verify_attendance?: boolean;
+  can_verify_nmc_teq?: boolean;
+  can_manage_report_templates?: boolean;
   must_change_password?: boolean;
   is_active: boolean;
   last_login: string | null;
@@ -72,10 +80,23 @@ export interface Department {
   is_active: boolean;
 }
 
+export interface DepartmentUnit {
+  id: number;
+  unit_code: string;
+  unit_name: string;
+  department: number;
+  department_name: string;
+  unit_head: string;
+  display_order: number;
+  is_active: boolean;
+  effective_date?: string | null;
+}
+
 export interface Designation {
   id: number;
   title: string;
   code: string;
+  priority?: number;
   is_active: boolean;
 }
 
@@ -101,6 +122,7 @@ export interface AcademicYear {
 export interface Employee {
   id: number;
   employee_id: string;
+  salutation?: string;
   full_name: string;
   date_of_birth: string;
   gender: "Male" | "Female" | "Other";
@@ -110,9 +132,29 @@ export interface Employee {
   department: number;
   department_name: string;
   department_code: string;
+  unit?: number | null;
+  unit_name?: string;
   designation: number;
   designation_title: string;
   employee_category: string;
+  faculty_category?: string;
+  nature_of_employment?: string;
+  full_part_time?: string;
+  is_teaching?: boolean;
+  current_position_joining_date?: string | null;
+  relieving_date?: string | null;
+  retirement_date?: string | null;
+  specialization?: string;
+  medical_council_name?: string;
+  medical_council_reg_no?: string;
+  registration_date?: string | null;
+  registration_validity?: string | null;
+  nmc_teq_status?: string;
+  nmc_teq_verified_date?: string | null;
+  nmc_teq_verified_by_username?: string;
+  nmc_teq_remarks?: string;
+  nmc_teq_evidence?: string;
+  report_eligible?: boolean;
   date_of_joining: string;
   employment_end_date?: string | null;
   employment_type: string;

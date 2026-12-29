@@ -40,12 +40,11 @@ echo "==> Running Django system check & migrations..."
 (cd backend && uv run python manage.py check && uv run python manage.py migrate --noinput)
 
 echo "==> Checking synthetic demo data..."
-EMP_COUNT=$(cd backend && uv run python -c "import os, django; os.environ['DJANGO_SETTINGS_MODULE']='config.settings'; django.setup(); from employees.models import Employee; print(Employee.objects.count())")
-if [ "$EMP_COUNT" = "0" ] || [ "${1:-}" = "--seed" ]; then
+if [ "${1:-}" = "--seed" ]; then
   echo "==> Seeding synthetic demo records (25 employees, 25 PG students)..."
   (cd backend && uv run python manage.py seed_synthetic_data --employees 25 --students 25)
 else
-  echo "==> Database already contains $EMP_COUNT employee records (pass --seed to add more)."
+  echo "==> Skipping synthetic seed (pass --seed explicitly to seed demo records)."
 fi
 
 mkdir -p "$ROOT_DIR/logs" "$ROOT_DIR/.pids"

@@ -8,6 +8,7 @@ from .views import (
     BackupViewSet,
     CourseViewSet,
     DashboardView,
+    DepartmentUnitViewSet,
     DepartmentViewSet,
     DesignationViewSet,
     PublicBrandingView,
@@ -17,6 +18,7 @@ from .views import (
 
 router = DefaultRouter()
 router.register("departments", DepartmentViewSet, basename="departments")
+router.register("units", DepartmentUnitViewSet, basename="units")
 router.register("designations", DesignationViewSet, basename="designations")
 router.register("courses", CourseViewSet, basename="courses")
 router.register("academic-years", AcademicYearViewSet, basename="academic-years")

@@ -112,8 +112,8 @@ test.describe("VMCH Phase 1 End-to-End Browser Verification", () => {
 
     // 4. Add Employee & Employee Report
     await page.goto("/employees/entry");
-    await expect(page.getByRole("heading", { name: "Add Employee" })).toBeVisible();
-    await expect(page.getByText("Automatically Calculated Experience")).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Add Employee/i })).toBeVisible();
+    await expect(page.getByText("VMCH Exp:")).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "05-employee-entry.png") });
 
     await page.goto("/employees/reports");

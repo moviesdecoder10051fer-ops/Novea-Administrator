@@ -2,7 +2,11 @@
 
 ## 1. Automated Backend Tests (`pytest`)
 Executed `cd backend && uv run pytest -v`:
-- **17 / 17 PASSED** in 33.23s:
+- **31 / 31 PASSED** in 24.91s:
+  - Includes all 28 baseline tests plus 3 new Phase 1.6 tests in `core/tests/test_phase16_reports.py`:
+    - `test_faculty_reports_rbac_and_sensitive_masking` — PASSED
+    - `test_unit_wise_nmc_annexure_a_excel_and_pdf_fidelity` — PASSED (exact headings, 10/9/8 column orders, dynamic month/year, AEBAS/RegNo/Phone leading-zero preservation, blank signatures, formula injection protection, 3-sheet workbook, A4 landscape PDF, blank template, report history)
+    - `test_promotion_history_and_historical_reporting_date` — PASSED
   - `test_unauthenticated_access_blocked` — PASSED
   - `test_login_logout_and_lockout` — PASSED
   - `test_rbac_permissions_enforced` — PASSED
@@ -24,7 +28,7 @@ Executed `cd backend && uv run pytest -v`:
 ## 2. Frontend Checks & Build
 - `npm run lint` — **0 errors** (2 TanStack Table React Compiler notices)
 - `npx tsc --noEmit` — **PASSED**
-- `npm run build` — **PASSED** (all 23 application routes compiled cleanly, including `/apply`, `/hr/*`, and `/employees/declarations`)
+- `npm run build` — **PASSED** (all 34 application routes compiled cleanly via `npx next build --webpack`)
 
 ## 3. Real-Browser Playwright E2E Verification
 Executed against live local persistent servers (`http://localhost:3000` & `http://127.0.0.1:8000`) using headless Chromium:
@@ -32,7 +36,7 @@ Executed against live local persistent servers (`http://localhost:3000` & `http:
   - `e2e.spec.ts` — Verified Login, Dashboard, all routes, all 5 responsive viewports (`1920x1080`, `1440x900`, `1366x768`, `768x1024`, `390x844`), Import modal + Excel template download, Excel/CSV exports, Column visibility persistence, simplified Employee & Student Reports, Auto Trigger disabled state, About Us, Settings Dark Mode, Logout, and Viewer RBAC.
   - `accounts.spec.ts` (2 tests) — Verified `Developer` (`Administrator`) and `arun` (`Data Entry Operator`) browser login, profile display, session persistence, and server-side RBAC enforcement.
   - `declarations.spec.ts` (2 tests) — Verified `Developer` creating isolated synthetic `Martin Synthetic (TEST)`, editing `Faculty Declaration Details`, inspecting completeness, generating A4 PDF previews for `faculty`, `faculty_sr_tutor`, `resident_sr`, and `all_combined` (`blob:` PDF iframe), capturing desktop/tablet/mobile screenshots, and verifying `arun` (unauthorized Operator) receives `403 Forbidden` and Access Denied UI.
-  - `recruitment.spec.ts` — Verified public `/apply` submission, tracking & mobile view, HR Dashboard, Applications screening, interview & offer flow, Onboarding with encrypted AEBAS ID `00987654`, and atomic `Convert to Employee` (`EMP-2026-0001`).
+  - `phase16_reports.spec.ts` — Verified Reports dashboard, Unit-wise / NMC Faculty / Annexure A Excel preview, worksheet tab switching, Attendance Management, Report History, and responsive tablet/mobile views (`1 passed in 4.2s`).
 - Screenshots saved in `docs/screenshots/` and synthetic Martin draft PDFs saved in `docs/declarations/`.
 
 ## 4. Synthetic Dataset Performance Benchmark

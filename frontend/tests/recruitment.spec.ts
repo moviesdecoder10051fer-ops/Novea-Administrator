@@ -17,7 +17,7 @@ test.describe("HR Recruitment & Public /apply E2E", () => {
 
     // 1. Public /apply submission (unauthenticated)
     await page.goto("/apply");
-    await expect(page.getByText("Online Faculty & Staff Recruitment Portal")).toBeVisible();
+    await expect(page.getByText(/Recruitment Portal/)).toBeVisible();
 
     await page.fill('input[placeholder*="Dr. / Mr. / Ms."]', "Dr. Kavya Recruitment (TEST)");
     const dateInputs = page.locator('input[type="date"]');

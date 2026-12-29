@@ -24,6 +24,14 @@ class User(AbstractUser):
     can_verify_onboarding = models.BooleanField(default=False)
     can_convert_applicants = models.BooleanField(default=False)
     can_manage_developer_masters = models.BooleanField(default=False)
+    can_view_faculty_reports = models.BooleanField(default=False)
+    can_export_faculty_reports = models.BooleanField(default=False)
+    can_print_faculty_reports = models.BooleanField(default=False)
+    can_view_report_sensitive_ids = models.BooleanField(default=False)
+    can_manage_attendance = models.BooleanField(default=False)
+    can_verify_attendance = models.BooleanField(default=False)
+    can_verify_nmc_teq = models.BooleanField(default=False)
+    can_manage_report_templates = models.BooleanField(default=False)
     must_change_password = models.BooleanField(default=False)
     failed_login_attempts = models.PositiveIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)
@@ -84,6 +92,38 @@ class User(AbstractUser):
     @property
     def has_developer_access(self) -> bool:
         return bool(self.is_active and self.can_manage_developer_masters)
+
+    @property
+    def has_faculty_report_view(self) -> bool:
+        return bool(self.is_active and (self.is_admin_role or self.can_view_faculty_reports))
+
+    @property
+    def has_faculty_report_export(self) -> bool:
+        return bool(self.is_active and (self.is_admin_role or self.can_export_faculty_reports))
+
+    @property
+    def has_faculty_report_print(self) -> bool:
+        return bool(self.is_active and (self.is_admin_role or self.can_print_faculty_reports))
+
+    @property
+    def has_report_sensitive_access(self) -> bool:
+        return bool(self.is_active and (self.is_admin_role or self.can_view_report_sensitive_ids or self.can_view_sensitive_declarations))
+
+    @property
+    def has_attendance_manage(self) -> bool:
+        return bool(self.is_active and (self.is_admin_role or self.can_manage_attendance))
+
+    @property
+    def has_attendance_verify(self) -> bool:
+        return bool(self.is_active and (self.is_admin_role or self.can_verify_attendance))
+
+    @property
+    def has_nmc_teq_verify(self) -> bool:
+        return bool(self.is_active and (self.is_admin_role or self.can_verify_nmc_teq))
+
+    @property
+    def has_report_template_manage(self) -> bool:
+        return bool(self.is_active and (self.is_admin_role and self.can_manage_developer_masters or self.can_manage_report_templates))
 
     @property
     def has_any_hr_access(self) -> bool:

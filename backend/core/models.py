@@ -7,6 +7,7 @@ class Department(models.Model):
     code = models.CharField(max_length=20, unique=True)
     description = models.TextField(blank=True, default="")
     display_order = models.PositiveIntegerField(default=0)
+    priority = models.PositiveIntegerField(default=50, db_index=True)
     is_active = models.BooleanField(default=True, db_index=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
@@ -24,11 +25,37 @@ class Department(models.Model):
         return f"{self.name} ({self.code})"
 
 
+class DepartmentUnit(models.Model):
+    unit_code = models.CharField(max_length=32, unique=True, db_index=True)
+    unit_name = models.CharField(max_length=120)
+    department = models.ForeignKey(Department, on_delete=models.PROTECT, related_name="units")
+    unit_head = models.CharField(max_length=150, blank=True, default="")
+    display_order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True, db_index=True)
+    effective_date = models.DateField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["department__display_order", "display_order", "unit_name"]
+        unique_together = [("department", "unit_name")]
+
+    def __str__(self) -> str:
+        return f"{self.department.name} - {self.unit_name}"
+
+
 class Designation(models.Model):
     title = models.CharField(max_length=120, unique=True)
     code = models.CharField(max_length=20, unique=True)
     description = models.TextField(blank=True, default="")
     display_order = models.PositiveIntegerField(default=0)
+    priority = models.PositiveIntegerField(default=50, db_index=True)
     is_active = models.BooleanField(default=True, db_index=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
@@ -53,6 +80,7 @@ class Course(models.Model):
     duration_years = models.PositiveSmallIntegerField(default=3)
     description = models.TextField(blank=True, default="")
     display_order = models.PositiveIntegerField(default=0)
+    priority = models.PositiveIntegerField(default=50, db_index=True)
     is_active = models.BooleanField(default=True, db_index=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
@@ -69,6 +97,31 @@ class Course(models.Model):
 
     def __str__(self) -> str:
         return f"{self.name} ({self.code})"
+
+
+class DepartmentUnit(models.Model):
+    unit_code = models.CharField(max_length=32, unique=True, db_index=True)
+    unit_name = models.CharField(max_length=120)
+    department = models.ForeignKey(Department, on_delete=models.PROTECT, related_name="units")
+    unit_head = models.CharField(max_length=150, blank=True, default="")
+    display_order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True, db_index=True)
+    effective_date = models.DateField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["department__display_order", "display_order", "unit_name"]
+        unique_together = [("department", "unit_name")]
+
+    def __str__(self) -> str:
+        return f"{self.department.name} - {self.unit_name}"
 
 
 class AcademicYear(models.Model):
@@ -203,6 +256,7 @@ class MasterItem(models.Model):
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True, default="")
     display_order = models.PositiveIntegerField(default=0)
+    priority = models.PositiveIntegerField(default=50, db_index=True)
     is_active = models.BooleanField(default=True, db_index=True)
     metadata = models.JSONField(default=dict, blank=True)
     created_by = models.ForeignKey(

@@ -3,13 +3,15 @@ from django.db import transaction
 from rest_framework import serializers
 from core.calculations import calculate_employee_experience
 from core.models import DeveloperConfig
-from .models import Employee
+from .models import Employee, EmployeeAttendance, EmployeePromotionHistory
 
 
 class EmployeeSerializer(serializers.ModelSerializer):
     department_name = serializers.CharField(source="department.name", read_only=True)
     department_code = serializers.CharField(source="department.code", read_only=True)
     designation_title = serializers.CharField(source="designation.title", read_only=True)
+    unit_name = serializers.CharField(source="unit.unit_name", read_only=True, default="")
+    nmc_teq_verified_by_username = serializers.CharField(source="nmc_teq_verified_by.username", read_only=True, default="")
     created_by_username = serializers.CharField(source="created_by.username", read_only=True)
     updated_by_username = serializers.CharField(source="updated_by.username", read_only=True)
     calculated_experience = serializers.SerializerMethodField()
@@ -21,6 +23,7 @@ class EmployeeSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "employee_id",
+            "salutation",
             "full_name",
             "date_of_birth",
             "gender",
@@ -30,14 +33,34 @@ class EmployeeSerializer(serializers.ModelSerializer):
             "department",
             "department_name",
             "department_code",
+            "unit",
+            "unit_name",
             "designation",
             "designation_title",
             "employee_category",
+            "faculty_category",
+            "nature_of_employment",
+            "full_part_time",
+            "is_teaching",
             "date_of_joining",
+            "current_position_joining_date",
             "employment_end_date",
+            "relieving_date",
+            "retirement_date",
             "employment_type",
             "employment_status",
             "qualification",
+            "specialization",
+            "medical_council_name",
+            "medical_council_reg_no",
+            "registration_date",
+            "registration_validity",
+            "nmc_teq_status",
+            "nmc_teq_verified_date",
+            "nmc_teq_verified_by_username",
+            "nmc_teq_remarks",
+            "nmc_teq_evidence",
+            "report_eligible",
             "experience_years",
             "calculated_experience",
             "calculated_age",
@@ -173,3 +196,63 @@ class EmployeeSerializer(serializers.ModelSerializer):
                 emp_id = f"{prefix}{seq:0{padding}d}"
             validated_data["employee_id"] = emp_id
         return super().create(validated_data)
+
+
+class EmployeePromotionHistorySerializer(serializers.ModelSerializer):
+    previous_designation_title = serializers.CharField(source="previous_designation.title", read_only=True, default="")
+    new_designation_title = serializers.CharField(source="new_designation.title", read_only=True)
+    previous_department_name = serializers.CharField(source="previous_department.name", read_only=True, default="")
+    new_department_name = serializers.CharField(source="new_department.name", read_only=True)
+    previous_unit_name = serializers.CharField(source="previous_unit.unit_name", read_only=True, default="")
+    new_unit_name = serializers.CharField(source="new_unit.unit_name", read_only=True, default="")
+    created_by_username = serializers.CharField(source="created_by.username", read_only=True, default="")
+
+    class Meta:
+        model = EmployeePromotionHistory
+        fields = [
+            "id", "employee", "previous_designation", "previous_designation_title",
+            "new_designation", "new_designation_title", "previous_department",
+            "previous_department_name", "new_department", "new_department_name",
+            "previous_unit", "previous_unit_name", "new_unit", "new_unit_name",
+            "effective_date", "end_date", "order_number", "remarks",
+            "created_by_username", "created_at",
+        ]
+        read_only_fields = ["id", "created_by_username", "created_at"]
+
+
+class EmployeeAttendanceSerializer(serializers.ModelSerializer):
+    employee_code = serializers.CharField(source="employee.employee_id", read_only=True)
+    employee_name = serializers.CharField(source="employee.full_name", read_only=True)
+    department_name = serializers.CharField(source="department.name", read_only=True, default="")
+    unit_name = serializers.CharField(source="unit.unit_name", read_only=True, default="")
+    verified_by_username = serializers.CharField(source="verified_by.username", read_only=True, default="")
+    attendance_percentage = serializers.FloatField(read_only=True)
+    display_summary = serializers.CharField(read_only=True)
+
+    class Meta:
+        model = EmployeeAttendance
+        fields = [
+            "id", "employee", "employee_code", "employee_name",
+            "department", "department_name", "unit", "unit_name",
+            "month", "year", "eligible_working_days", "present_days",
+            "approved_leave_days", "absent_days", "attendance_percentage",
+            "display_summary", "verification_status", "verified_by_username",
+            "verified_at", "remarks", "created_at", "updated_at",
+        ]
+        read_only_fields = ["id", "verified_by_username", "verified_at", "created_at", "updated_at"]
+
+    def validate(self, attrs):
+        elig = attrs.get("eligible_working_days", getattr(self.instance, "eligible_working_days", 0))
+        pres = attrs.get("present_days", getattr(self.instance, "present_days", 0))
+        leave = attrs.get("approved_leave_days", getattr(self.instance, "approved_leave_days", 0))
+        absent = attrs.get("absent_days", getattr(self.instance, "absent_days", 0))
+        if elig < 0 or pres < 0 or leave < 0 or absent < 0:
+            raise serializers.ValidationError("Attendance days cannot be negative.")
+        if elig > 0 and pres > elig:
+            raise serializers.ValidationError({"present_days": "Present days cannot exceed eligible working days."})
+        if elig > 0 and (pres + leave + absent) > elig:
+            raise serializers.ValidationError("Sum of present, leave, and absent days cannot exceed eligible working days.")
+        month = attrs.get("month", getattr(self.instance, "month", None))
+        if month is not None and not (1 <= int(month) <= 12):
+            raise serializers.ValidationError({"month": "Month must be between 1 and 12 (or null for annual)."})
+        return attrs

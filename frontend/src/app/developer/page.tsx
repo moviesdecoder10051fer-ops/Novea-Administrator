@@ -16,6 +16,7 @@ import {
   Upload,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { DeveloperUnitsAndTemplatesPanel } from "@/components/developer/DeveloperReportTemplatesPanel";
 import { useAuth, useToast } from "@/components/providers/AppProviders";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { AcademicYear, Course, Department, Designation, DeveloperConfig, MasterItem } from "@/types";
@@ -24,6 +25,7 @@ type MasterTab =
   | { kind: "core"; key: "departments" | "designations" | "courses" | "academic-years"; num: string; label: string }
   | { kind: "item"; key: string; num: string; label: string }
   | { kind: "config"; key: string; num: string; label: string }
+  | { kind: "report_templates"; key: "report_templates"; num: string; label: string }
   | { kind: "audit"; key: "audit"; num: string; label: string };
 
 const MASTER_TABS: MasterTab[] = [
@@ -52,6 +54,7 @@ const MASTER_TABS: MasterTab[] = [
   { kind: "config", key: "application_id_config", num: "23", label: "Application ID Configuration" },
   { kind: "config", key: "form_field_config", num: "24", label: "Form Field Configuration" },
   { kind: "config", key: "report_config", num: "25", label: "Report Configuration" },
+  { kind: "report_templates", key: "report_templates", num: "26", label: "Units & Report Templates" },
   { kind: "audit", key: "audit", num: "AUD", label: "Master Audit History" },
 ];
 
@@ -483,7 +486,9 @@ export default function DeveloperConsolePage() {
                 </>
               )}
 
-              {(activeTab.kind === "core" || activeTab.kind === "item") && (
+              {activeTab.kind === "report_templates" && <DeveloperUnitsAndTemplatesPanel />}
+
+          {(activeTab.kind === "core" || activeTab.kind === "item") && (
                 <button
                   type="button"
                   onClick={openCreateModal}
@@ -495,6 +500,8 @@ export default function DeveloperConsolePage() {
               )}
             </div>
           </div>
+
+          {activeTab.kind === "report_templates" && <DeveloperUnitsAndTemplatesPanel />}
 
           {(activeTab.kind === "core" || activeTab.kind === "item") && (
             <>

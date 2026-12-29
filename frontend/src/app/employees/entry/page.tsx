@@ -21,6 +21,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { FacultyDeclarationSection } from "@/components/declarations/FacultyDeclarationSection";
+import { EmployeeReportFieldsSection } from "@/components/employees/EmployeeReportFieldsSection";
 import { apiFetch, ApiError } from "@/lib/api";
 import { previewEmployeeExperience } from "@/lib/calculations";
 import { useAuth, useToast } from "@/components/providers/AppProviders";
@@ -994,6 +995,12 @@ function EmployeeEntryInner() {
             </div>
           )}
         </CollapsibleSection>
+
+        {editId && (
+          <CollapsibleSection code="M" title="Institutional Reports, Unit, NMC TEQ &amp; Promotion History">
+            <EmployeeReportFieldsSection employeeId={Number(editId)} />
+          </CollapsibleSection>
+        )}
 
         {/* Sticky Action Bar */}
         <div className="sticky bottom-3 z-20 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-4 py-3 shadow-lg flex flex-wrap items-center justify-between gap-3">
