@@ -50,7 +50,9 @@ def _safe_url_fetcher(url: str, timeout: int = 5, ssl_context=None):
     ):
         header, b64 = url.split(",", 1)
         mime = "image/png" if "image/png" in header else "image/jpeg"
-        return {"string": base64.b64decode(b64), "mime_type": mime}
+        from weasyprint.urls import URLFetcherResponse
+
+        return URLFetcherResponse(url, body=base64.b64decode(b64, validate=True), headers={"Content-Type": mime})
     raise ValueError("External or filesystem URL fetching is blocked for declaration rendering.")
 
 

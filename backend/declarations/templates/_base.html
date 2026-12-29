@@ -5,10 +5,10 @@
 <style>
 @page {
   size: A4 portrait;
-  margin: 14mm;
+  margin: 12mm 14mm 15mm;
   @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 9pt; }
 }
-body { font: 10.5pt/1.5 "Liberation Serif", "DejaVu Serif", "Times New Roman", serif; color: #000; }
+body { margin: 0; font: 10.5pt/1.5 "Liberation Serif", "DejaVu Serif", "Times New Roman", serif; color: #000; }
 h1 { font-size: 13.5pt; text-align: center; margin: 0 0 6px; }
 h2 { font-size: 11.5pt; text-align: center; margin: 8px 0 4px; }
 table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 9.5pt; table-layout: fixed; word-wrap: break-word; }
@@ -16,8 +16,42 @@ thead { display: table-header-group; }
 td, th { border: 1px solid #000; padding: 3px 4px; vertical-align: top; overflow-wrap: break-word; }
 tr { break-inside: avoid; }
 .f { display: inline-block; border-bottom: 1px solid #000; padding: 0 4px; font-weight: bold; max-width: 100%; overflow-wrap: break-word; }
-.photo { float: right; width: 35mm; height: 45mm; border: 1px solid #000; font-size: 8.5pt; padding: 3px; margin: 0 0 6px 8px; overflow: hidden; }
-.photo img { width: 100%; height: 100%; object-fit: cover; }
+.photo { box-sizing: border-box; width:35mm; height:45mm; border:1px solid #000;
+  float:right; margin:0 0 3mm 5mm; font-size:8.5pt; text-align:center; }
+.photo img { display:block; width:100%; height:100%; object-fit:contain; }
+.identity, .address-row { display:table; width:100%; table-layout:fixed; break-inside:avoid; }
+.details, .portrait, .address-label, .address-value { display:table-cell; vertical-align:top; }
+.portrait { width:35mm; }
+.portrait .photo { float:none; margin:0; }
+.details { padding-right:5mm; }
+.details p { margin:0 0 2mm; }
+.address-row { margin:1mm 0; line-height:6mm; }
+.address-label { width:35mm; font-size:10pt; }
+.address-value { height:18mm; font-weight:bold; white-space:pre-wrap; overflow-wrap:anywhere;
+  }
+.address-value .ruled { display:block; position:relative; min-height:18mm; }
+.address-value .ruling { display:block; position:absolute; left:0; right:0; height:6mm;
+  box-sizing:border-box; border-bottom:0.2mm solid #444; }
+.designation-note, .designation-note + p, h2 { break-after:avoid; }
+.statement, .endorsement { font-size:11.5pt; line-height:1.65; }
+.statement li { margin-bottom:3mm; }
+.endorsement { font-size:12pt; line-height:2.22; }
+.checklist table:not(.sign) td { padding:1.5mm 1.2mm; }
+.faculty .pb.designation-note ~ table td { padding:4.5mm 1mm; }
+.faculty .designation-note ~ p { line-height:1.9; margin:6mm 0; }
+.faculty .pb ~ table td, .resident_sr .pb ~ table:not(.sign) td { padding:2.75mm 1mm; }
+.faculty_sr_tutor > .photo + p + .i { line-height:2; }
+.faculty_sr_tutor .publications + table td { padding:1.5mm 1mm; }
+.statement .sign, .endorsement .sign { margin-top:29mm; }
+.endorsement li { margin-bottom:10mm; }
+.resident_sr .statement { font-size:10.5pt; line-height:1.45; }
+.resident_sr .statement .sign { margin-top:8mm; }
+.faculty .checklist td, .resident_sr .checklist td { line-height:2.3; }
+.faculty_sr_tutor > .sign { margin-top:28mm; }
+.faculty .statement li { margin-bottom:5mm; }
+.faculty_sr_tutor .address-row ~ p { margin:3mm 0; }
+.faculty_sr_tutor > .designation-note ~ table:not(.sign, .publications + table) td { padding:1.6mm 1mm; }
+
 .i { margin-left: 20px; }
 .pb { break-before: page; }
 .on { text-decoration: underline; }

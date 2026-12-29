@@ -80,3 +80,10 @@
   </tbody>
 </table>
 {% endmacro %}
+
+{% macro address(label, value) %}
+<div class="address-row">
+  <span class="address-label">{{ label }}</span>
+  <span class="address-value"><span class="ruled">{% for y in (0,6,12) %}<span class="ruling" style="top:{{ y }}mm"></span>{% endfor %}{{ value or '' }}</span></span>
+</div>
+{% endmacro %}

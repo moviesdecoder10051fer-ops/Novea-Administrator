@@ -1,4 +1,6 @@
-{% extends "_base.html" %}{% block body %}{% from "_macros.html" import f,nz,dt,opt,yn,photo,sign,assessor,qual,exp,checklist with context %}{% set a=e.last_assessment or {} %}{% set m=e.met or {} %}{% set pr=e.previous_employment or {} %}{% set p=e.publications or {} %}{% set d=e.documents or {} %}
+{% extends "_base.html" %}{% block body %}
+<main class="faculty_sr_tutor">
+{% from "_macros.html" import f,nz,dt,opt,yn,photo,address,sign,assessor,qual,exp,checklist with context %}{% set a=e.last_assessment or {} %}{% set m=e.met or {} %}{% set pr=e.previous_employment or {} %}{% set p=e.publications or {} %}{% set d=e.documents or {} %}
 <small>NMC- Faculty Declaration Form (2024-25)V.1.1</small>
 <h1>Faculty/ SR/ Tutor/ Demonstrator Declaration Form</h1>
 <p>Name of the College: <b>{{ nz(e.college_name) }}</b></p>
@@ -31,8 +33,8 @@ vi. If yes, designation at the time of retirement: {{ f(e.retired_designation) }
 {{ sign(['Signature of the Faculty', 'Signature &amp; Seal of Dean']) }}
 
 <p class="pb">4. Complete Residential Address of the employee:</p>
-<p class="i">a. Present: {{ f(e.present_address, 300) }}<br>
-b. Permanent: {{ f(e.permanent_address, 300) }}</p>
+{{ address("a. Present:", e.present_address) }}
+{{ address("b. Permanent:", e.permanent_address) }}
 <p>5. Copy of Proof of Residence submitted and original verified: {{ yn(e.residence_proof_verified) }}<br>
 (Only copies of Passport/Aadhar card/Voter ID/Passport/Electricity bill/Landline Phone bill will be considered)</p>
 <p>6. Contact details:</p>
@@ -68,9 +70,9 @@ a. Copies of MBBS &amp; PG Degree certificates verified and attached: {{ yn(d.ge
 b. Copies of MBBS &amp; PG Degree Registration verified and attached: {{ yn(d.get('registrations')) }}
 </p>
 
-<p>12. Details of Teaching experience till date:</p>
+<p class="pb">12. Details of Teaching experience till date:</p>
 {{ exp([('jr','Junior Resident'),('sr','Senior Resident'),('tutor','Tutor'),('asst_prof','Asst. Professor'),('assoc_prof','Assoc. Professor'),('professor','Professor')]) }}
-<p>* Write NA (Not Applicable) for the designations not held</p>
+<p class="designation-note">* Write NA (Not Applicable) for the designations not held</p>
 
 <p>To be filled in by personnel from Indian Defense Services ONLY:</p>
 <table>
@@ -112,7 +114,7 @@ c. Reason for being relieved: {{ opt(pr.reason, ['Tendered resignation','Retired
 d. Relieving order issued by previous institution verified and attached: {{ yn(pr.relieving_order_verified) }}
 </p>
 
-<p>16. PAN Card Number: <b>{{ nz(e.pan) }}</b><br>
+<p class="pb publications">16. PAN Card Number: <b>{{ nz(e.pan) }}</b><br>
 17. Aadhar card Number: <b>{{ nz(e.aadhaar) }}</b><br>
 18. I have drawn total emoluments from this college in the current financial year as under:</p>
 <table>
@@ -143,7 +145,7 @@ International conference: {{ nz(o.international) }}</p>
 <p>23. Poster presentations: in zonal/ State/ National/ International Conference. {{ nz(e.posters) }}<br>
 24. Awards/ prizes: {{ nz(e.awards) }}</p>
 
-<div class="pb">
+<div class="pb statement">
 <h2>DECLARATION</h2>
 <ol>
 <li>I, Dr. {{ f(e.salutation_name) }} am working in the capacity of {{ f(e.designation, 150) }} in the Department of {{ f(e.department, 150) }} at {{ f(e.college_name, 200) }} Medical College and do hereby give an undertaking that I am employed as a full time teaching faculty, working from {{ f(e.work_from, 50) }} A.M. to {{ f(e.work_to, 50) }} P.M. daily at this Institute.</li>
@@ -160,7 +162,7 @@ International conference: {{ nz(o.international) }}</p>
 {{ sign(['(Signature of the Faculty)']) }}
 </div>
 
-<div class="pb">
+<div class="pb endorsement">
 <h2>ENDORSEMENT</h2>
 <ol>
 <li>This endorsement is the certification that the undersigned has satisfied herself/himself about the correctness, authenticity and veracity of the content of this declaration form in its entirety and endorsed the above declaration as true and correct. <b>I have personally verified all the certificates/documents submitted by the teaching faculty with the original certificates and documents that were submitted by her/him to the Institute and confirmed the same with the concerned Institute and have found them to be correct and authentic.</b></li>
@@ -171,7 +173,7 @@ International conference: {{ nz(o.international) }}</p>
 {{ sign(['Signature (Head of Dept.)<br>with official seal', 'Signature (Head of Institute)<br>with official seal']) }}
 </div>
 
-<div class="pb">
+<div class="pb checklist">
 {{ checklist([(1,'photo','Recent Passport size photo of Employee, Signed by Dean/Principal of college'),(2,'photo_id','Photo ID proof (Govt. Authority issued): Passport/PAN Card/Voter ID/Aadhar Card'),(3,'appointment_order','Certified copy of Appointment order of the present Institute.'),(4,'residence_proof','Proof of Residence: Passport/Voter Card/Electricity/Landline phone bill/ Aadhar Card'),(5,'joining_report','Joining report at the present institute.'),(6,'degrees','Copies of MBBS, PG, PhD degrees (as applicable).'),(7,'registrations','Copies of MBBS, PG, PhD degree Registration Certificates (as applicable).'),(8,'experience_certs','Copy of experience certificates of all teaching appointments before joining present post.'),(9,'relieving_order','Relieving order from the previous institution/posting.'),(10,'pan_aadhaar','Copy of PAN Card, AADHAR card'),(11,'letterhead','Letter head (in case of teachers who are practicing)'),(12,'ug_teacher_letter','Copy of letter from affiliating University recognizing as UG teacher'),(13,'pg_teacher_letter','Copy of letter from affiliating University recognizing as PG teacher (for PG assessment)'),(14,'met_certs','Copy of MET certificates: rBCW/ BCME/ CISP/ ACME/ Others')]) }}
 {{ sign(['Signature of Faculty<br>Date:', 'Signature of the HoD.<br>Date:']) }}
 {{ sign(['Signature of Head of Institute<br>Date:', 'Signed &amp; Verified (Assessor)<br>Date:']) }}
@@ -180,4 +182,5 @@ International conference: {{ nz(o.international) }}</p>
 II) The Faculty member will not be considered as a Teaching Faculty if the original Appointment letter, Relieving order, Experience certificates, Government Photo ID, Degrees, Registration Certificates, PAN Card, Aadhar Card, State Medical Council ID (if issued) are not produced for verification at the time of assessment.<br>
 III) Faculty members must submit the revised Declaration form in this format only, Submissions in the old format will be rejected and Faculty members will not be considered as Teaching Faculty.</p>
 </div>
+</main>
 {% endblock %}
