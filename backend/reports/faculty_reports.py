@@ -56,6 +56,55 @@ ANNEXURE_A_HEADERS = [
     "Signature",
 ]
 
+FACULTY_COLUMN_SCHEMAS: dict[str, list[dict[str, Any]]] = {
+    "unit_wise": [
+        {"key": "sr_no", "label": UNIT_WISE_HEADERS[0], "width": 8.0, "center": True, "text": False},
+        {"key": "designation", "label": UNIT_WISE_HEADERS[1], "width": 21.0, "center": False, "text": False},
+        {"key": "name", "label": UNIT_WISE_HEADERS[2], "width": 27.0, "center": False, "text": False},
+        {"key": "joining_date", "label": UNIT_WISE_HEADERS[3], "width": 14.0, "center": True, "text": False},
+        {"key": "relieved_retired_working", "label": UNIT_WISE_HEADERS[4], "width": 14.0, "center": True, "text": False},
+        {"key": "relieving_retirement_date", "label": UNIT_WISE_HEADERS[5], "width": 16.0, "center": True, "text": False},
+        {"key": "attendance", "label": UNIT_WISE_HEADERS[6], "width": 21.0, "center": True, "text": False},
+        {"key": "phone_no", "label": UNIT_WISE_HEADERS[7], "width": 15.0, "center": True, "text": True},
+        {"key": "email", "label": UNIT_WISE_HEADERS[8], "width": 31.0, "center": False, "text": False},
+        {"key": "signature", "label": UNIT_WISE_HEADERS[9], "width": 13.0, "center": False, "text": False},
+    ],
+    "nmc_faculty": [
+        {"key": "sl_no", "label": NMC_FACULTY_HEADERS[0], "width": 9.0, "center": True, "text": False},
+        {"key": "faculty_name", "label": NMC_FACULTY_HEADERS[1], "width": 28.0, "center": False, "text": False},
+        {"key": "aebas_id", "label": NMC_FACULTY_HEADERS[2], "width": 19.0, "center": True, "text": True},
+        {"key": "reg_no", "label": NMC_FACULTY_HEADERS[3], "width": 20.0, "center": True, "text": True},
+        {"key": "qualification", "label": NMC_FACULTY_HEADERS[4], "width": 21.0, "center": False, "text": False},
+        {"key": "department", "label": NMC_FACULTY_HEADERS[5], "width": 20.0, "center": False, "text": False},
+        {"key": "designation", "label": NMC_FACULTY_HEADERS[6], "width": 23.0, "center": False, "text": False},
+        {"key": "nature_of_employment", "label": NMC_FACULTY_HEADERS[7], "width": 23.0, "center": True, "text": False},
+        {"key": "teaching_experience", "label": NMC_FACULTY_HEADERS[8], "width": 17.0, "center": True, "text": False},
+    ],
+    "annexure_a": [
+        {"key": "sr_no", "label": ANNEXURE_A_HEADERS[0], "width": 10.0, "center": True, "text": False},
+        {"key": "name", "label": ANNEXURE_A_HEADERS[1], "width": 34.0, "center": False, "text": False},
+        {"key": "designation", "label": ANNEXURE_A_HEADERS[2], "width": 23.0, "center": False, "text": False},
+        {"key": "aebas_id", "label": ANNEXURE_A_HEADERS[3], "width": 19.0, "center": True, "text": True},
+        {"key": "current_pos_joining_date", "label": ANNEXURE_A_HEADERS[4], "width": 18.0, "center": True, "text": False},
+        {"key": "present_college_joining_date", "label": ANNEXURE_A_HEADERS[5], "width": 18.0, "center": True, "text": False},
+        {"key": "nmc_teq_status", "label": ANNEXURE_A_HEADERS[6], "width": 21.0, "center": True, "text": False},
+        {"key": "signature", "label": ANNEXURE_A_HEADERS[7], "width": 23.0, "center": False, "text": False},
+    ],
+}
+
+
+def _resolve_visible_columns(
+    report_key: str, visible_columns: list[str] | None
+) -> tuple[list[int], list[dict[str, Any]]]:
+    schema = FACULTY_COLUMN_SCHEMAS[report_key]
+    if not visible_columns:
+        return list(range(len(schema))), schema
+    requested = {str(k).strip() for k in visible_columns if str(k).strip()}
+    indices = [idx for idx, col in enumerate(schema) if col["key"] in requested]
+    if not indices:
+        return list(range(len(schema))), schema
+    return indices, [schema[i] for i in indices]
+
 
 def _safe_excel_text(val: Any) -> str:
     if val is None:
@@ -243,6 +292,7 @@ def normalize_faculty_report(
     filters: dict[str, Any] | None = None,
     selected_ids: list[int] | None = None,
     include_sensitive: bool = False,
+    visible_columns: list[str] | None = None,
 ) -> dict[str, Any]:
     filters = filters or {}
     FacultyReportTemplateConfig.ensure_defaults()
@@ -262,6 +312,17 @@ def normalize_faculty_report(
     if selected_ids:
         qs = qs.filter(id__in=[int(x) for x in selected_ids])
     else:
+        search = (filters.get("search") or "").strip()
+        if search:
+            qs = qs.filter(
+                Q(employee_id__icontains=search)
+                | Q(full_name__icontains=search)
+                | Q(email__icontains=search)
+                | Q(contact_number__icontains=search)
+                | Q(department__name__icontains=search)
+                | Q(unit__unit_name__icontains=search)
+                | Q(designation__title__icontains=search)
+            )
         if filters.get("department"):
             qs = qs.filter(department_id=int(filters["department"]))
         if filters.get("unit"):
@@ -310,6 +371,8 @@ def normalize_faculty_report(
         ))
     enriched.sort(key=lambda t: t[0])
 
+    col_indices, active_schema = _resolve_visible_columns(report_key, visible_columns)
+
     rows = []
     incomplete_employees = []
     for idx, (_, emp, desig, dept, unit, pos_join, status_label, end_d) in enumerate(enriched, start=1):
@@ -331,7 +394,7 @@ def normalize_faculty_report(
             })
 
         if report_key == "unit_wise":
-            cells = [
+            full_cells = [
                 idx,
                 desig.title if desig else "",
                 sal_name,
@@ -344,7 +407,7 @@ def normalize_faculty_report(
                 "",  # Signature always blank
             ]
         elif report_key == "nmc_faculty":
-            cells = [
+            full_cells = [
                 idx,
                 sal_name.upper(),
                 aebas,
@@ -356,7 +419,7 @@ def normalize_faculty_report(
                 teach_exp,
             ]
         else:  # annexure_a
-            cells = [
+            full_cells = [
                 idx,
                 sal_name,
                 desig.title if desig else "",
@@ -367,9 +430,14 @@ def normalize_faculty_report(
                 "",  # Signature always blank
             ]
 
+        cells = [full_cells[i] for i in col_indices]
         rows.append({
             "employee_pk": emp.id,
             "employee_code": emp.employee_id,
+            "department_name": dept.name if dept else "",
+            "unit_name": unit.unit_name if unit else "",
+            "designation_title": desig.title if desig else "",
+            "employment_status": emp.employment_status or "",
             "cells": cells,
             "missing_fields": missing,
         })
@@ -378,7 +446,7 @@ def normalize_faculty_report(
     unit_label = "________"
     if filters.get("unit_name"):
         unit_label = str(filters["unit_name"])
-    elif len({r["cells"][1] for r in rows}) >= 0 and filters.get("unit") and enriched:
+    elif len({r["cells"][0] for r in rows}) >= 0 and filters.get("unit") and enriched:
         u_obj = enriched[0][4]
         if u_obj:
             unit_label = u_obj.unit_name
@@ -388,7 +456,6 @@ def normalize_faculty_report(
             (cfg.report_heading if cfg and cfg.report_heading else "Unit-wise faculty and Senior Resident details:"),
             f"Unit no: {unit_label}",
         ]
-        headers = UNIT_WISE_HEADERS
         sheet_name = "Unit-wise"
     elif report_key == "nmc_faculty":
         headings = [
@@ -396,20 +463,33 @@ def normalize_faculty_report(
             (cfg.report_heading if cfg and cfg.report_heading else "LIST OF FULLTIME FACULTIES WORKING AS PER NMC"),
             f"MONTH AND YEAR OF SUBMISSION OF DETAILS : {month_name} - {sub_year}",
         ]
-        headers = NMC_FACULTY_HEADERS
         sheet_name = "NMC Faculty"
     else:
         headings = [
             (cfg.report_heading if cfg and cfg.report_heading else "ANNEXURE - A"),
         ]
-        headers = ANNEXURE_A_HEADERS
         sheet_name = "Annexure A"
+
+    headers = [c["label"] for c in active_schema]
+    column_keys = [c["key"] for c in active_schema]
+    widths = [c["width"] for c in active_schema]
+    center_cols = [i for i, c in enumerate(active_schema, start=1) if c["center"]]
+    text_cols = [i for i, c in enumerate(active_schema, start=1) if c["text"]]
+    all_columns = [
+        {"key": c["key"], "label": c["label"].replace("\n", " "), "default_visible": True}
+        for c in FACULTY_COLUMN_SCHEMAS[report_key]
+    ]
 
     return {
         "report_key": report_key,
         "sheet_name": sheet_name,
         "headings": headings,
         "headers": headers,
+        "column_keys": column_keys,
+        "all_columns": all_columns,
+        "widths": widths,
+        "center_cols": center_cols,
+        "text_cols": text_cols,
         "rows": rows,
         "total_employees": len(rows),
         "incomplete_count": len(incomplete_employees),
@@ -441,7 +521,6 @@ def _populate_sheet(ws, payload: dict[str, Any], blank: bool = False):
     ws.views.sheetView[0].showGridLines = True
 
     if key == "unit_wise":
-        widths = [8.0, 21.0, 27.0, 14.0, 14.0, 16.0, 21.0, 15.0, 31.0, 13.0]
         head_styles = [
             (14, False, "left", 29.0),
             (12, False, "left", 27.0),
@@ -449,12 +528,9 @@ def _populate_sheet(ws, payload: dict[str, Any], blank: bool = False):
         header_row_h = 105.0
         body_row_h = 31.0
         header_bold = False
-        text_cols = {8}  # Phone No.
-        center_cols = {1, 4, 5, 6, 7, 8}
         repeat_rows = "1:3"
         blank_count = 13
     elif key == "nmc_faculty":
-        widths = [9.0, 28.0, 19.0, 20.0, 21.0, 20.0, 23.0, 23.0, 17.0]
         head_styles = [
             (17, True, "center", 32.0),
             (21, True, "center", 36.0),
@@ -463,22 +539,21 @@ def _populate_sheet(ws, payload: dict[str, Any], blank: bool = False):
         header_row_h = 83.0
         body_row_h = 56.0
         header_bold = True
-        text_cols = {3, 4}  # AEBAS ID, Reg No
-        center_cols = {1, 3, 4, 8, 9}
         repeat_rows = "1:4"
         blank_count = 7
     else:  # annexure_a
-        widths = [10.0, 34.0, 23.0, 19.0, 18.0, 18.0, 21.0, 23.0]
         head_styles = [
             (14, True, "right", 29.0),
         ]
         header_row_h = 55.0
         body_row_h = 20.0
         header_bold = True
-        text_cols = {4}  # AEBAS ID
-        center_cols = {1, 4, 5, 6, 7}
         repeat_rows = "1:2"
         blank_count = 28
+
+    widths = payload.get("widths") or [c["width"] for c in FACULTY_COLUMN_SCHEMAS[key]]
+    center_cols = set(payload.get("center_cols") or [])
+    text_cols = set(payload.get("text_cols") or [])
 
     for c_idx, w in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(c_idx)].width = w
@@ -545,32 +620,31 @@ def build_faculty_pdf(payloads: list[dict[str, Any]]) -> bytes:
         h_html = ""
         if key == "unit_wise":
             h_html = (
-                f"<div style='text-align:left;font-size:14pt;margin-bottom:4px;'>{p['headings'][0]}</div>"
-                f"<div style='text-align:left;font-size:12pt;margin-bottom:8px;'>{p['headings'][1]}</div>"
+                f"<div style='text-align:left;font-size:14pt;margin-bottom:4px;'>{html.escape(str(p['headings'][0]))}</div>"
+                f"<div style='text-align:left;font-size:12pt;margin-bottom:8px;'>{html.escape(str(p['headings'][1]))}</div>"
             )
         elif key == "nmc_faculty":
             h_html = (
-                f"<div style='text-align:center;font-size:15pt;font-weight:bold;'>{p['headings'][0]}</div>"
-                f"<div style='text-align:center;font-size:18pt;font-weight:bold;'>{p['headings'][1]}</div>"
-                f"<div style='text-align:center;font-size:14pt;font-weight:bold;margin-bottom:8px;'>{p['headings'][2]}</div>"
+                f"<div style='text-align:center;font-size:15pt;font-weight:bold;'>{html.escape(str(p['headings'][0]))}</div>"
+                f"<div style='text-align:center;font-size:18pt;font-weight:bold;'>{html.escape(str(p['headings'][1]))}</div>"
+                f"<div style='text-align:center;font-size:14pt;font-weight:bold;margin-bottom:8px;'>{html.escape(str(p['headings'][2]))}</div>"
             )
         else:
-            h_html = f"<div style='text-align:right;font-size:14pt;font-weight:bold;margin-bottom:6px;'>{p['headings'][0]}</div>"
+            h_html = f"<div style='text-align:right;font-size:14pt;font-weight:bold;margin-bottom:6px;'>{html.escape(str(p['headings'][0]))}</div>"
+
+        widths = p.get("widths") or [15.0] * max(1, len(p["headers"]))
+        total_w = sum(widths) or 1.0
+        colgroup = "".join(f"<col style='width:{(w / total_w) * 100:.2f}%;'/>" for w in widths)
+        center_cols = set(p.get("center_cols") or [1])
 
         ths = "".join(
-            f"<th>{str(h).replace(chr(10), '<br/>')}</th>" for h in p["headers"]
+            f"<th>{html.escape(str(h)).replace(chr(10), '<br/>')}</th>" for h in p["headers"]
         )
         trs = []
         for r in p["rows"]:
             tds = []
             for idx, val in enumerate(r["cells"], start=1):
-                align = "center" if idx == 1 else "left"
-                if key == "unit_wise" and idx in (1, 4, 5, 6, 7, 8):
-                    align = "center"
-                elif key == "nmc_faculty" and idx in (1, 3, 4, 8, 9):
-                    align = "center"
-                elif key == "annexure_a" and idx in (1, 4, 5, 6, 7):
-                    align = "center"
+                align = "center" if idx in center_cols else "left"
                 tds.append(f"<td style='text-align:{align};'>{html.escape(str(val)) if val is not None else ''}</td>")
             trs.append(f"<tr>{''.join(tds)}</tr>")
 
@@ -579,6 +653,7 @@ def build_faculty_pdf(payloads: list[dict[str, Any]]) -> bytes:
         <section style="{pb}">
           {h_html}
           <table>
+            <colgroup>{colgroup}</colgroup>
             <thead><tr>{ths}</tr></thead>
             <tbody>{''.join(trs)}</tbody>
           </table>

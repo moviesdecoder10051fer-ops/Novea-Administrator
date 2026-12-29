@@ -47,6 +47,11 @@ EMPLOYEE_COLUMNS = [
     ("date_of_birth", "Date of Birth"),
     ("address", "Address"),
     ("remarks", "Remarks"),
+    ("unit_name", "Unit"),
+    ("salutation", "Salutation"),
+    ("current_position_joining_date", "Current Position Joining Date"),
+    ("nature_of_employment", "Nature of Employment"),
+    ("nmc_teq_status", "NMC TEQ Status"),
 ]
 
 EMPLOYEE_TEXT_KEYS = {"employee_id", "contact_number"}
@@ -78,22 +83,28 @@ STUDENT_TEXT_KEYS = {"student_id", "registration_number", "admission_number", "c
 
 
 def _filter_employees(params):
-    qs = Employee.objects.select_related("department", "designation").filter(is_archived=False)
+    qs = Employee.objects.select_related("department", "unit", "designation").filter(is_archived=False)
     search = (params.get("search") or "").strip()
     if search:
         qs = qs.filter(
             Q(employee_id__icontains=search)
             | Q(full_name__icontains=search)
             | Q(email__icontains=search)
+            | Q(contact_number__icontains=search)
             | Q(department__name__icontains=search)
+            | Q(unit__unit_name__icontains=search)
             | Q(designation__title__icontains=search)
         )
     if params.get("employee_id"):
         qs = qs.filter(id=params["employee_id"])
     if params.get("department"):
         qs = qs.filter(department_id=params["department"])
+    if params.get("unit"):
+        qs = qs.filter(unit_id=params["unit"])
     if params.get("designation"):
         qs = qs.filter(designation_id=params["designation"])
+    if params.get("employee_category"):
+        qs = qs.filter(employee_category__iexact=str(params["employee_category"]).strip())
     if params.get("employment_status"):
         qs = qs.filter(employment_status=params["employment_status"])
     if params.get("joining_from"):
@@ -163,6 +174,8 @@ def _filter_students(params):
 def _extract_emp_value(emp: Employee, key: str):
     if key == "department_name":
         return emp.department.name if emp.department else ""
+    if key == "unit_name":
+        return emp.unit.unit_name if emp.unit else ""
     if key == "designation_title":
         return emp.designation.title if emp.designation else ""
     if key == "calculated_experience":

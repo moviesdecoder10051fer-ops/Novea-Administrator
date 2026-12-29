@@ -8,7 +8,7 @@ import {
   Activity,
   CalendarPlus,
   GraduationCap,
-  Printer,
+  FileBarChart,
   RefreshCw,
   Search,
   UserCheck,
@@ -227,7 +227,7 @@ export default function DashboardPage() {
             { label: "Add Student", href: "/students/joining", icon: UserCheck },
             { label: "Employee Management", href: "/employees", icon: Users },
             { label: "Student Management", href: "/students", icon: GraduationCap },
-            { label: "Print Report", href: "/employees/reports", icon: Printer },
+            { label: "Reports", href: "/reports/employees/unit-wise", icon: FileBarChart },
           ].map((act) => {
             const Icon = act.icon;
             return (

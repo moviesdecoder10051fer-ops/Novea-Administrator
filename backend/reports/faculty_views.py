@@ -41,11 +41,18 @@ class FacultyReportPreviewView(APIView):
 
         filters = data.get("filters") or {}
         selected_ids = data.get("selected_ids") or []
+        visible_columns = data.get("visible_columns")
         include_sensitive = request.user.has_report_sensitive_access
 
         keys = ["unit_wise", "nmc_faculty", "annexure_a"] if report_key == "all_three" else [report_key]
         sheets = [
-            normalize_faculty_report(k, filters=filters, selected_ids=selected_ids, include_sensitive=include_sensitive)
+            normalize_faculty_report(
+                k,
+                filters=filters,
+                selected_ids=selected_ids,
+                include_sensitive=include_sensitive,
+                visible_columns=visible_columns if report_key != "all_three" else None,
+            )
             for k in keys
         ]
 
@@ -90,11 +97,18 @@ class FacultyReportExportView(APIView):
 
         filters = data.get("filters") or {}
         selected_ids = data.get("selected_ids") or []
+        visible_columns = data.get("visible_columns")
         include_sensitive = request.user.has_report_sensitive_access
 
         keys = ["unit_wise", "nmc_faculty", "annexure_a"] if report_key == "all_three" else [report_key]
         payloads = [
-            normalize_faculty_report(k, filters=filters, selected_ids=selected_ids, include_sensitive=include_sensitive)
+            normalize_faculty_report(
+                k,
+                filters=filters,
+                selected_ids=selected_ids,
+                include_sensitive=include_sensitive,
+                visible_columns=visible_columns if report_key != "all_three" else None,
+            )
             for k in keys
         ]
         primary = payloads[0]

@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.6.1-phase161-simple-reports] - 2026-12-29
+### Added & Changed
+- Simplified all ordinary tabular report pages (`Employee Report`, `Student Report`, `Unit-wise Faculty Report`, `NMC Full-Time Faculty Report`, `Annexure A`, `HR Report`) to use a single shared `SimpleReportTable.tsx` + `ColumnVisibilityMenu.tsx` + `ReportExportBar.tsx` architecture.
+- Removed `ExcelWorksheetViewer.tsx`, `FacultyReportWorkspace.tsx`, embedded A4 paper previews on ordinary tabular reports, and duplicate report links from `Employee Management`, `Student Management`, and `HR Management` navigation menus.
+- Placed `[Export Excel]` (green) and `[Export PDF]` (red) exclusively at the bottom-right of each report table.
+- Added server-side `visible_columns` filtering to `normalize_faculty_report`, `_populate_sheet`, and `build_faculty_pdf` (dynamic merged heading spans `A:<N>` and proportional PDF column widths), plus `/api/v1/recruitment/reports/export/` for HR Excel/PDF exports.
+- Persisted per-user column visibility and page size across reloads via `/api/v1/preferences/<table_key>/`.
+
 ## [1.6.0-phase16-reports] - 2026-12-29
 ### Added & Changed
 - Added dedicated **Reports** module (`/reports`, `/reports/employees/*`, `/reports/history`) with **Unit-wise Faculty and Senior Resident Details**, **Full-Time Faculty List as per NMC**, and **Annexure A - NMC TEQ** matching `VMCH-Faculty-Reports.xlsx`.

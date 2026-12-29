@@ -1052,3 +1052,174 @@ class RecruitmentReportView(APIView):
             "by_designation": by_desig,
             "by_status": by_status,
         })
+
+
+HR_REPORT_COLUMNS = [
+    ("reference_number", "Reference No."),
+    ("applicant_name", "Applicant Name"),
+    ("job_opening_title", "Job Opening"),
+    ("department_name", "Department"),
+    ("designation_title", "Designation"),
+    ("status", "Status"),
+    ("contact_number", "Contact Number"),
+    ("email", "Email"),
+    ("publications_count", "Publications"),
+    ("submitted_at", "Submitted At"),
+    ("converted_employee_id", "Converted Employee ID"),
+]
+HR_REPORT_TEXT_KEYS = {"reference_number", "contact_number", "converted_employee_id"}
+
+
+def _filter_hr_applications(params):
+    qs = Application.objects.select_related(
+        "applicant",
+        "job_opening",
+        "preferred_department",
+        "preferred_designation",
+        "converted_employee",
+    ).all()
+    search = (params.get("search") or "").strip()
+    if search:
+        qs = qs.filter(
+            Q(reference_number__icontains=search)
+            | Q(applicant__full_name__icontains=search)
+            | Q(applicant__email__icontains=search)
+            | Q(applicant__contact_number__icontains=search)
+            | Q(preferred_department__name__icontains=search)
+            | Q(preferred_designation__title__icontains=search)
+            | Q(job_opening__title__icontains=search)
+        )
+    if params.get("department"):
+        qs = qs.filter(preferred_department_id=params["department"])
+    if params.get("designation"):
+        qs = qs.filter(preferred_designation_id=params["designation"])
+    if params.get("status"):
+        qs = qs.filter(status=params["status"])
+    if params.get("job_opening"):
+        qs = qs.filter(job_opening_id=params["job_opening"])
+
+    scope = params.get("scope", "filtered")
+    if scope == "selected":
+        ids = params.get("selected_ids") or []
+        if isinstance(ids, str):
+            ids = [x.strip() for x in ids.split(",") if x.strip()]
+        if ids:
+            qs = qs.filter(id__in=[int(x) for x in ids])
+    return qs
+
+
+def _extract_hr_value(app: Application, key: str):
+    if key == "reference_number":
+        return app.reference_number
+    if key == "applicant_name":
+        return app.applicant.full_name if app.applicant else ""
+    if key == "job_opening_title":
+        return app.job_opening.title if app.job_opening else "General Application"
+    if key == "department_name":
+        return app.preferred_department.name if app.preferred_department else ""
+    if key == "designation_title":
+        return app.preferred_designation.title if app.preferred_designation else ""
+    if key == "status":
+        return app.status
+    if key == "contact_number":
+        return app.applicant.contact_number if app.applicant else ""
+    if key == "email":
+        return app.applicant.email if app.applicant else ""
+    if key == "publications_count":
+        return app.publications_count if app.publications_count is not None else ""
+    if key == "submitted_at":
+        return app.submitted_at.strftime("%Y-%m-%d") if app.submitted_at else ""
+    if key == "converted_employee_id":
+        return app.converted_employee.employee_id if app.converted_employee else ""
+    return ""
+
+
+class RecruitmentReportExportView(APIView):
+    permission_classes = [CanViewAnyHR]
+
+    def post(self, request):
+        from django.http import HttpResponse
+        from core.models import InstitutionSettings, ReportSettings
+        from reports.exporters import build_pdf_bytes, build_xlsx_bytes
+        from reports.models import ExportHistory
+
+        params = request.data or {}
+        fmt = (params.get("format") or "xlsx").lower()
+        if fmt not in ("xlsx", "pdf"):
+            return Response({"detail": "Unsupported export format. Use xlsx or pdf."}, status=status.HTTP_400_BAD_REQUEST)
+
+        requested_cols = params.get("columns")
+        if isinstance(requested_cols, str):
+            requested_cols = [c.strip() for c in requested_cols.split(",") if c.strip()]
+        col_map = dict(HR_REPORT_COLUMNS)
+        if requested_cols:
+            selected_cols = [(k, col_map[k]) for k in requested_cols if k in col_map]
+        else:
+            selected_cols = HR_REPORT_COLUMNS
+        if not selected_cols:
+            selected_cols = HR_REPORT_COLUMNS
+
+        headers = [label for _, label in selected_cols]
+        keys = [k for k, _ in selected_cols]
+        text_col_indices = {idx for idx, k in enumerate(keys) if k in HR_REPORT_TEXT_KEYS}
+
+        records = list(_filter_hr_applications(params))
+        rows = [[_extract_hr_value(rec, k) for k in keys] for rec in records]
+
+        inst = InstitutionSettings.get_solo()
+        rep = ReportSettings.get_solo()
+        report_title = params.get("report_title") or "HR Recruitment Applications Report"
+        orientation = params.get("orientation") or "landscape"
+        scope = params.get("scope", "filtered")
+        timestamp = timezone.now().strftime("%Y%m%d_%H%M%S")
+        filename = f"hr_applications_report_{timestamp}.{fmt}"
+
+        if fmt == "xlsx":
+            payload = build_xlsx_bytes(
+                sheet_title="HR Report",
+                institution_name=inst.institution_name,
+                report_title=report_title,
+                headers=headers,
+                rows=rows,
+                text_columns=text_col_indices,
+            )
+            content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        else:
+            logo_path = inst.logo.path if (rep.include_logo and inst.logo) else None
+            payload = build_pdf_bytes(
+                institution_name=inst.institution_name,
+                institution_address=inst.address,
+                report_title=report_title,
+                report_header=rep.report_header,
+                report_footer=rep.report_footer,
+                headers=headers,
+                rows=rows,
+                orientation=orientation,
+                include_signatures=False,
+                signature_labels=(
+                    rep.signature_left_label,
+                    rep.signature_center_label,
+                    rep.signature_right_label,
+                ),
+                logo_path=logo_path,
+            )
+            content_type = "application/pdf"
+
+        ExportHistory.objects.create(
+            user=request.user,
+            module="recruitment",
+            export_format=fmt,
+            scope=scope,
+            record_count=len(rows),
+            file_name=filename,
+        )
+        log_audit(
+            request,
+            action="DATA_EXPORTED",
+            resource_type="recruitment",
+            details={"format": fmt, "scope": scope, "record_count": len(rows), "file_name": filename},
+        )
+        response = HttpResponse(payload, content_type=content_type)
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        response["Cache-Control"] = "no-store, private"
+        return response

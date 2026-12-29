@@ -1,13 +1,17 @@
 "use client";
 
-import React from "react";
 import { AppShell } from "@/components/layout/AppShell";
-import { FacultyReportWorkspace } from "@/components/reports/FacultyReportWorkspace";
+import { FacultyReportSimplePage } from "@/components/reports/FacultyReportSimplePage";
 
-export default function NMCFacultyReportPage() {
+export default function NmcFacultyReportPage() {
   return (
     <AppShell>
-      <FacultyReportWorkspace defaultReportKey="nmc_faculty" />
+      <FacultyReportSimplePage
+        reportKey="nmc_faculty"
+        tableKey="nmc_faculty_report"
+        title="NMC Full-Time Faculty Report"
+        subtitle="Filter full-time teaching faculty records as per NMC, select columns, and export Excel or PDF."
+      />
     </AppShell>
   );
 }

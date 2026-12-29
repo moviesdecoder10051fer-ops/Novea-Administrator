@@ -27,4 +27,5 @@ urlpatterns = [
     path("documents/<int:pk>/download/", views.ApplicantDocumentDownloadView.as_view()),
     path("documents/<int:pk>/verify/", views.ApplicantDocumentVerifyView.as_view()),
     path("reports/", views.RecruitmentReportView.as_view()),
+    path("reports/export/", views.RecruitmentReportExportView.as_view()),
 ]
