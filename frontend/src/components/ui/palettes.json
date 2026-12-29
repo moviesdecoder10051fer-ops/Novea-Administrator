@@ -1,0 +1,902 @@
+[
+  {
+    "id": "crimson-sentinel",
+    "name": "Crimson Sentinel",
+    "genre": "Hero",
+    "colors": [
+      "#ce1635",
+      "#090B12",
+      "#1762E9",
+      "#4581ed",
+      "#1762e9",
+      "#f1f6fe",
+      "#181a20",
+      "#f9f9f9"
+    ]
+  },
+  {
+    "id": "solar-guardian",
+    "name": "Solar Guardian",
+    "genre": "Hero",
+    "colors": [
+      "#bc4409",
+      "#131A38",
+      "#FFC747",
+      "#ffc747",
+      "#856725",
+      "#fffcf4",
+      "#212844",
+      "#f9f9fa"
+    ]
+  },
+  {
+    "id": "violet-vigil",
+    "name": "Violet Vigil",
+    "genre": "Hero",
+    "colors": [
+      "#7725bf",
+      "#120B24",
+      "#47EBEE",
+      "#47ebee",
+      "#247879",
+      "#f4fefe",
+      "#201a31",
+      "#f9f9fa"
+    ]
+  },
+  {
+    "id": "emerald-titan",
+    "name": "Emerald Titan",
+    "genre": "Hero",
+    "colors": [
+      "#007957",
+      "#091D1C",
+      "#BEDF3F",
+      "#bedf3f",
+      "#617220",
+      "#fbfdf3",
+      "#182b2a",
+      "#f9f9f9"
+    ]
+  },
+  {
+    "id": "steel-falcon",
+    "name": "Steel Falcon",
+    "genre": "Hero",
+    "colors": [
+      "#28599c",
+      "#181927",
+      "#EC4038",
+      "#f3736d",
+      "#c6362f",
+      "#fef4f3",
+      "#262734",
+      "#f9f9fa"
+    ]
+  },
+  {
+    "id": "thunder-crown",
+    "name": "Thunder Crown",
+    "genre": "Hero",
+    "colors": [
+      "#4d42bc",
+      "#141529",
+      "#FFE058",
+      "#ffe058",
+      "#7a6c2a",
+      "#fffdf5",
+      "#222336",
+      "#f9f9fa"
+    ]
+  },
+  {
+    "id": "night-signal",
+    "name": "Night Signal",
+    "genre": "Midnight",
+    "colors": [
+      "#006ba3",
+      "#040C1A",
+      "#FB4FA1",
+      "#fb4fa1",
+      "#ba3a77",
+      "#fff4f9",
+      "#131b28",
+      "#f9f9f9"
+    ]
+  },
+  {
+    "id": "carbon-gold",
+    "name": "Carbon Gold",
+    "genre": "Midnight",
+    "colors": [
+      "#946200",
+      "#0F1014",
+      "#FFCF55",
+      "#ffcf55",
+      "#80682a",
+      "#fffcf5",
+      "#1d1e22",
+      "#f9f9f9"
+    ]
+  },
+  {
+    "id": "black-orchid",
+    "name": "Black Orchid",
+    "genre": "Midnight",
+    "colors": [
+      "#9d267f",
+      "#170E1E",
+      "#BC8CFF",
+      "#bc8cff",
+      "#7c5ca8",
+      "#fbf8ff",
+      "#251c2c",
+      "#f9f9f9"
+    ]
+  },
+  {
+    "id": "after-hours",
+    "name": "After Hours",
+    "genre": "Midnight",
+    "colors": [
+      "#433ac0",
+      "#11132F",
+      "#FD844B",
+      "#fd844b",
+      "#a45631",
+      "#fff8f4",
+      "#1f213b",
+      "#f9f9fa"
+    ]
+  },
+  {
+    "id": "moon-glass",
+    "name": "Moon Glass",
+    "genre": "Midnight",
+    "colors": [
+      "#45577d",
+      "#181E2C",
+      "#ACDFFF",
+      "#acdfff",
+      "#567080",
+      "#fafdff",
+      "#262c39",
+      "#f9f9fa"
+    ]
+  },
+  {
+    "id": "blue-ember",
+    "name": "Blue Ember",
+    "genre": "Midnight",
+    "colors": [
+      "#2053bf",
+      "#071931",
+      "#FF783F",
+      "#ff783f",
+      "#ad522b",
+      "#fff7f3",
+      "#16273d",
+      "#f9f9fa"
+    ]
+  },
+  {
+    "id": "vmch-classic",
+    "name": "VMCH Classic",
+    "genre": "Professional",
+    "colors": [
+      "#153e75",
+      "#0B2242",
+      "#53C6F4",
+      "#53c6f4",
+      "#30738e",
+      "#f5fcfe",
+      "#1a2f4d",
+      "#f9f9fa"
+    ]
+  },
+  {
+    "id": "boardroom",
+    "name": "Boardroom",
+    "genre": "Professional",
+    "colors": [
+      "#334b63",
+      "#15222E",
+      "#D0AB7B",
+      "#d0ab7b",
+      "#7f684b",
+      "#fcfaf7",
+      "#232f3b",
+      "#f9f9fa"
+    ]
+  },
+  {
+    "id": "executive-wine",
+    "name": "Executive Wine",
+    "genre": "Professional",
+    "colors": [
+      "#842743",
+      "#28131F",
+      "#E6BA91",
+      "#e6ba91",
+      "#816851",
+      "#fefbf8",
+      "#35212c",
+      "#faf9f9"
+    ]
+  },
+  {
+    "id": "harbour",
+    "name": "Harbour",
+    "genre": "Professional",
+    "colors": [
+      "#005f76",
+      "#0C2832",
+      "#44D7BC",
+      "#44d7bc",
+      "#267869",
+      "#f4fdfb",
+      "#1b353e",
+      "#f9fafa"
+    ]
+  },
+  {
+    "id": "charcoal",
+    "name": "Charcoal",
+    "genre": "Professional",
+    "colors": [
+      "#414657",
+      "#161824",
+      "#A7C5FF",
+      "#a7c5ff",
+      "#5c6c8c",
+      "#fafcff",
+      "#242631",
+      "#f9f9fa"
+    ]
+  },
+  {
+    "id": "ivy-hall",
+    "name": "Ivy Hall",
+    "genre": "Professional",
+    "colors": [
+      "#176344",
+      "#0A281F",
+      "#EACD7D",
+      "#eacd7d",
+      "#7a6b41",
+      "#fefcf7",
+      "#19352c",
+      "#f9faf9"
+    ]
+  },
+  {
+    "id": "surgical-teal",
+    "name": "Surgical Teal",
+    "genre": "Clinical",
+    "colors": [
+      "#007573",
+      "#082931",
+      "#74DFCF",
+      "#74dfcf",
+      "#3d766e",
+      "#f7fdfc",
+      "#17363d",
+      "#f9fafa"
+    ]
+  },
+  {
+    "id": "white-coat",
+    "name": "White Coat",
+    "genre": "Clinical",
+    "colors": [
+      "#285a9a",
+      "#10233C",
+      "#85DBFE",
+      "#85dbfe",
+      "#457284",
+      "#f8fdff",
+      "#1e3048",
+      "#f9fafa"
+    ]
+  },
+  {
+    "id": "pulse",
+    "name": "Pulse",
+    "genre": "Clinical",
+    "colors": [
+      "#b31748",
+      "#290F23",
+      "#FF9EAA",
+      "#ff9eaa",
+      "#945c63",
+      "#fff9fa",
+      "#361d30",
+      "#faf9fa"
+    ]
+  },
+  {
+    "id": "sterling",
+    "name": "Sterling",
+    "genre": "Clinical",
+    "colors": [
+      "#465f78",
+      "#112A40",
+      "#88C9AE",
+      "#88c9ae",
+      "#4e7363",
+      "#f8fcfa",
+      "#1f374b",
+      "#f9fafa"
+    ]
+  },
+  {
+    "id": "pharmacy",
+    "name": "Pharmacy",
+    "genre": "Clinical",
+    "colors": [
+      "#217239",
+      "#092719",
+      "#BBE189",
+      "#bbe189",
+      "#5f7346",
+      "#fbfdf8",
+      "#183427",
+      "#f9faf9"
+    ]
+  },
+  {
+    "id": "iris-care",
+    "name": "Iris Care",
+    "genre": "Clinical",
+    "colors": [
+      "#6040ad",
+      "#23163D",
+      "#D5B8FF",
+      "#d5b8ff",
+      "#75658c",
+      "#fcfbff",
+      "#302449",
+      "#faf9fa"
+    ]
+  },
+  {
+    "id": "pine-trail",
+    "name": "Pine Trail",
+    "genre": "Nature",
+    "colors": [
+      "#32643e",
+      "#142719",
+      "#EBA549",
+      "#eba549",
+      "#8d632c",
+      "#fefaf4",
+      "#223427",
+      "#f9faf9"
+    ]
+  },
+  {
+    "id": "monsoon",
+    "name": "Monsoon",
+    "genre": "Nature",
+    "colors": [
+      "#246774",
+      "#0D222A",
+      "#95EDC4",
+      "#95edc4",
+      "#497460",
+      "#f9fefb",
+      "#1c2f37",
+      "#f9f9fa"
+    ]
+  },
+  {
+    "id": "wild-berry",
+    "name": "Wild Berry",
+    "genre": "Nature",
+    "colors": [
+      "#a32f64",
+      "#32142A",
+      "#A3DC70",
+      "#a3dc70",
+      "#56753b",
+      "#f9fdf6",
+      "#3e2237",
+      "#faf9fa"
+    ]
+  },
+  {
+    "id": "olive-grove",
+    "name": "Olive Grove",
+    "genre": "Nature",
+    "colors": [
+      "#626514",
+      "#242710",
+      "#F5C767",
+      "#f5c767",
+      "#826937",
+      "#fefcf6",
+      "#31341e",
+      "#fafaf9"
+    ]
+  },
+  {
+    "id": "terracotta",
+    "name": "Terracotta",
+    "genre": "Nature",
+    "colors": [
+      "#a33d23",
+      "#341F17",
+      "#4CBEAA",
+      "#4cbeaa",
+      "#30786b",
+      "#f4fbfa",
+      "#402c25",
+      "#faf9f9"
+    ]
+  },
+  {
+    "id": "rainforest",
+    "name": "Rainforest",
+    "genre": "Nature",
+    "colors": [
+      "#006653",
+      "#05271F",
+      "#EDCB46",
+      "#edcb46",
+      "#7b6a24",
+      "#fefcf4",
+      "#14342c",
+      "#f9faf9"
+    ]
+  },
+  {
+    "id": "reef",
+    "name": "Reef",
+    "genre": "Ocean",
+    "colors": [
+      "#007695",
+      "#002C46",
+      "#FF8D71",
+      "#ff8d71",
+      "#a15947",
+      "#fff8f6",
+      "#0f3951",
+      "#f9fafa"
+    ]
+  },
+  {
+    "id": "deep-current",
+    "name": "Deep Current",
+    "genre": "Ocean",
+    "colors": [
+      "#143aa7",
+      "#07123E",
+      "#32D6DB",
+      "#32d6db",
+      "#1c787b",
+      "#f3fdfd",
+      "#16204a",
+      "#f9f9fa"
+    ]
+  },
+  {
+    "id": "lagoon",
+    "name": "Lagoon",
+    "genre": "Ocean",
+    "colors": [
+      "#007a71",
+      "#0B253E",
+      "#97EDFB",
+      "#97edfb",
+      "#487278",
+      "#f9feff",
+      "#1a324a",
+      "#f9fafa"
+    ]
+  },
+  {
+    "id": "sailcloth",
+    "name": "Sailcloth",
+    "genre": "Ocean",
+    "colors": [
+      "#31539e",
+      "#172540",
+      "#FDCE73",
+      "#fdce73",
+      "#81693b",
+      "#fffcf7",
+      "#25324b",
+      "#f9fafa"
+    ]
+  },
+  {
+    "id": "tide-pool",
+    "name": "Tide Pool",
+    "genre": "Ocean",
+    "colors": [
+      "#386395",
+      "#0A2532",
+      "#D7A3FB",
+      "#d7a3fb",
+      "#7f6094",
+      "#fdf9ff",
+      "#19323e",
+      "#f9fafa"
+    ]
+  },
+  {
+    "id": "coral-bay",
+    "name": "Coral Bay",
+    "genre": "Ocean",
+    "colors": [
+      "#bb3643",
+      "#062636",
+      "#48CCDB",
+      "#48ccdb",
+      "#2a767f",
+      "#f4fcfd",
+      "#153342",
+      "#f9fafa"
+    ]
+  },
+  {
+    "id": "laser-lime",
+    "name": "Laser Lime",
+    "genre": "Cyber",
+    "colors": [
+      "#337600",
+      "#0C180A",
+      "#B3FA16",
+      "#b3fa16",
+      "#54760a",
+      "#fafff1",
+      "#1b2619",
+      "#f9f9f9"
+    ]
+  },
+  {
+    "id": "neon-circuit",
+    "name": "Neon Circuit",
+    "genre": "Cyber",
+    "colors": [
+      "#7621c8",
+      "#1A0930",
+      "#19F9BB",
+      "#19f9bb",
+      "#0c7a5c",
+      "#f1fffb",
+      "#28183c",
+      "#f9f9fa"
+    ]
+  },
+  {
+    "id": "pixel-rush",
+    "name": "Pixel Rush",
+    "genre": "Cyber",
+    "colors": [
+      "#b9136b",
+      "#230726",
+      "#FFBB00",
+      "#ffbb00",
+      "#8a6500",
+      "#fffbf0",
+      "#301633",
+      "#faf9fa"
+    ]
+  },
+  {
+    "id": "arc-voltage",
+    "name": "Arc Voltage",
+    "genre": "Cyber",
+    "colors": [
+      "#124de6",
+      "#09113D",
+      "#B9FF48",
+      "#b9ff48",
+      "#557521",
+      "#fbfff4",
+      "#181f49",
+      "#f9f9fa"
+    ]
+  },
+  {
+    "id": "ultraviolet",
+    "name": "Ultraviolet",
+    "genre": "Cyber",
+    "colors": [
+      "#5b20cc",
+      "#160E3A",
+      "#FA61FF",
+      "#fa61ff",
+      "#a741ab",
+      "#fff6ff",
+      "#241c46",
+      "#f9f9fa"
+    ]
+  },
+  {
+    "id": "ion-storm",
+    "name": "Ion Storm",
+    "genre": "Cyber",
+    "colors": [
+      "#0068a0",
+      "#051826",
+      "#00FFF3",
+      "#00fff3",
+      "#007872",
+      "#f0fffe",
+      "#142633",
+      "#f9f9fa"
+    ]
+  },
+  {
+    "id": "film-noir",
+    "name": "Film Noir",
+    "genre": "Cinema",
+    "colors": [
+      "#363942",
+      "#101014",
+      "#D74B44",
+      "#db5f59",
+      "#bd423c",
+      "#fdf4f4",
+      "#1e1e22",
+      "#f9f9f9"
+    ]
+  },
+  {
+    "id": "golden-hour",
+    "name": "Golden Hour",
+    "genre": "Cinema",
+    "colors": [
+      "#aa4d00",
+      "#331B12",
+      "#FFCA3A",
+      "#ffca3a",
+      "#85691e",
+      "#fffcf3",
+      "#3f2920",
+      "#faf9f9"
+    ]
+  },
+  {
+    "id": "velvet-stage",
+    "name": "Velvet Stage",
+    "genre": "Cinema",
+    "colors": [
+      "#92152b",
+      "#2C0916",
+      "#DBB167",
+      "#dbb167",
+      "#81683d",
+      "#fdfaf6",
+      "#391824",
+      "#faf9f9"
+    ]
+  },
+  {
+    "id": "silver-screen",
+    "name": "Silver Screen",
+    "genre": "Cinema",
+    "colors": [
+      "#465565",
+      "#192435",
+      "#D5E1EB",
+      "#d5e1eb",
+      "#666c71",
+      "#fcfdfe",
+      "#273141",
+      "#f9fafa"
+    ]
+  },
+  {
+    "id": "desert-chase",
+    "name": "Desert Chase",
+    "genre": "Cinema",
+    "colors": [
+      "#985026",
+      "#342013",
+      "#46D7FF",
+      "#46d7ff",
+      "#26748a",
+      "#f4fdff",
+      "#402d21",
+      "#faf9f9"
+    ]
+  },
+  {
+    "id": "twilight",
+    "name": "Twilight",
+    "genre": "Cinema",
+    "colors": [
+      "#57388d",
+      "#1C103A",
+      "#FF877D",
+      "#ff877d",
+      "#a35650",
+      "#fff8f7",
+      "#2a1e46",
+      "#f9f9fa"
+    ]
+  },
+  {
+    "id": "rosewater",
+    "name": "Rosewater",
+    "genre": "Soft",
+    "colors": [
+      "#9e4161",
+      "#3B1B2C",
+      "#FAC1D4",
+      "#fac1d4",
+      "#82646e",
+      "#fffbfc",
+      "#472939",
+      "#faf9fa"
+    ]
+  },
+  {
+    "id": "lavender-mist",
+    "name": "Lavender Mist",
+    "genre": "Soft",
+    "colors": [
+      "#68529b",
+      "#251F40",
+      "#D2C5FA",
+      "#d2c5fa",
+      "#6f6884",
+      "#fcfcff",
+      "#322c4b",
+      "#faf9fa"
+    ]
+  },
+  {
+    "id": "peach-tea",
+    "name": "Peach Tea",
+    "genre": "Soft",
+    "colors": [
+      "#a34a37",
+      "#381E1C",
+      "#FFD1AE",
+      "#ffd1ae",
+      "#806857",
+      "#fffcfa",
+      "#442c2a",
+      "#faf9f9"
+    ]
+  },
+  {
+    "id": "mint-cream",
+    "name": "Mint Cream",
+    "genre": "Soft",
+    "colors": [
+      "#246953",
+      "#16352D",
+      "#A9F2CE",
+      "#a9f2ce",
+      "#517463",
+      "#fafefc",
+      "#24413a",
+      "#f9fafa"
+    ]
+  },
+  {
+    "id": "powder-blue",
+    "name": "Powder Blue",
+    "genre": "Soft",
+    "colors": [
+      "#44699d",
+      "#162943",
+      "#C1DDF9",
+      "#c1ddf9",
+      "#606e7c",
+      "#fbfdff",
+      "#24364e",
+      "#f9fafa"
+    ]
+  },
+  {
+    "id": "lilac-sky",
+    "name": "Lilac Sky",
+    "genre": "Soft",
+    "colors": [
+      "#85438e",
+      "#301A37",
+      "#B8E9FF",
+      "#b8e9ff",
+      "#58707a",
+      "#fbfeff",
+      "#3c2843",
+      "#faf9fa"
+    ]
+  },
+  {
+    "id": "royal-sapphire",
+    "name": "Royal Sapphire",
+    "genre": "Heritage",
+    "colors": [
+      "#173b87",
+      "#0B1733",
+      "#EBAD3B",
+      "#ebad3b",
+      "#8b6623",
+      "#fefaf3",
+      "#1a253f",
+      "#f9f9fa"
+    ]
+  },
+  {
+    "id": "mysore-silk",
+    "name": "Mysore Silk",
+    "genre": "Heritage",
+    "colors": [
+      "#88245b",
+      "#2D142F",
+      "#FFB94A",
+      "#ffb94a",
+      "#8a6428",
+      "#fffbf4",
+      "#3a223b",
+      "#faf9fa"
+    ]
+  },
+  {
+    "id": "temple-copper",
+    "name": "Temple Copper",
+    "genre": "Heritage",
+    "colors": [
+      "#963515",
+      "#321709",
+      "#58DAC5",
+      "#58dac5",
+      "#30786c",
+      "#f5fdfc",
+      "#3e2518",
+      "#faf9f9"
+    ]
+  },
+  {
+    "id": "peacock",
+    "name": "Peacock",
+    "genre": "Heritage",
+    "colors": [
+      "#006075",
+      "#081942",
+      "#67E384",
+      "#67e384",
+      "#377846",
+      "#f6fdf8",
+      "#17274d",
+      "#f9f9fa"
+    ]
+  },
+  {
+    "id": "indigo-loom",
+    "name": "Indigo Loom",
+    "genre": "Heritage",
+    "colors": [
+      "#353b90",
+      "#191A39",
+      "#F78454",
+      "#f78454",
+      "#a35737",
+      "#fff8f5",
+      "#272845",
+      "#f9f9fa"
+    ]
+  },
+  {
+    "id": "maroon-gold",
+    "name": "Maroon Gold",
+    "genre": "Heritage",
+    "colors": [
+      "#82172e",
+      "#260911",
+      "#FFDD75",
+      "#ffdd75",
+      "#7a6a38",
+      "#fffdf7",
+      "#33181f",
+      "#faf9f9"
+    ]
+  }
+]

@@ -1,5 +1,6 @@
 "use client";
 
+import PalettePicker from "@/components/ui/PalettePicker";
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -69,7 +70,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0b2242] relative overflow-hidden">
+    <div className="vm-login min-h-screen flex flex-col bg-[#0b2242] relative overflow-hidden">
       {/* Full-screen institutional backdrop + overlay */}
       <div
         aria-hidden="true"
@@ -78,7 +79,7 @@ export default function LoginPage() {
       />
       <div
         aria-hidden="true"
-        className="fixed inset-0 bg-gradient-to-br from-[#081a33]/80 via-[#153e75]/65 to-[#0b2242]/85"
+        className="vm-wash fixed inset-0 bg-gradient-to-br from-[#081a33]/80 via-[#153e75]/65 to-[#0b2242]/85"
       />
 
       {/* White Institutional Header */}
@@ -103,6 +104,7 @@ export default function LoginPage() {
             </div>
           </div>
 
+          <PalettePicker />
           <div className="hidden sm:flex items-center shrink-0">
             <NoveaBrand align="right" />
           </div>
@@ -137,7 +139,7 @@ export default function LoginPage() {
           initial={{ opacity: 0, y: 16, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.25 }}
-          className="w-full max-w-[420px] rounded-2xl bg-white border border-slate-200/90 shadow-2xl p-7 sm:p-8 text-slate-900"
+          className="vm-card w-full max-w-[420px] rounded-2xl bg-white border border-slate-200/90 shadow-2xl p-7 sm:p-8 text-slate-900"
         >
           <div className="flex flex-col items-center text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#153e75] text-white shadow-sm">

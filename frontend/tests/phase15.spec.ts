@@ -1,12 +1,14 @@
 import { expect, test } from "@playwright/test";
 import fs from "fs";
 import path from "path";
+import { loginRespectingThrottle } from "./test_helpers";
 
 const SCREENSHOT_DIR = path.resolve(__dirname, "../../docs/screenshots/phase15");
 fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
 
 test.describe("VMCH Phase 1.5 Verification", () => {
   test("Branding, Developer Console RBAC, Single-Page Employee Creation, and Responsive Viewports", async ({ page }) => {
+    test.setTimeout(120000);
     // 1. Login Page Branding
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto("/login");
@@ -16,10 +18,7 @@ test.describe("VMCH Phase 1.5 Verification", () => {
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "01-login-vmch-novea.png") });
 
     // Login as Developer Admin
-    await page.fill("#username", "admin");
-    await page.fill("#password", "Admin@12345");
-    await page.click('button[type="submit"]');
-    await page.waitForURL("**/dashboard");
+    await loginRespectingThrottle(page, "admin", "Admin@12345");
 
     // 2. Dashboard & Developer Console nav visible
     await expect(page.getByText("Developer Console")).toBeVisible();

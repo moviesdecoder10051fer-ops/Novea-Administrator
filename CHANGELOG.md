@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.7.2-phase172-themes] - 2026-12-29
+### Added & Changed
+- Completed **60 three-colour institutional themes** across **10 categories** (`180` palette × display-mode combinations) with `frontend/src/lib/theme.ts`, `frontend/src/components/ui/palettes.json`, and `frontend/src/app/themes.css`.
+- Redesigned **Settings → Appearance** (`settings/page.tsx` & `PalettePicker.tsx`) with Section A (Display Mode cards), Section B (Current Theme live miniature UI preview + 3 colour swatches), and Section C (inline 60-theme gallery with search, 10 category filters, result count, and `Restore VMCH Classic`).
+- Added per-user authenticated theme + display-mode persistence via `/api/v1/preferences/ui_appearance/` in `AppProviders.tsx` with `localStorage` fallback, logout reset, and delayed-response protection.
+- Fixed global `1px` borders across cards, inputs, tables, dropdowns, modals, tabs, and navigation (`@media screen` scoped), tuned `steel-falcon` dark bright contrast to pass `180/180` WCAG 2.2 AA checks (`scripts/verify_themes_contrast.py`), improved `NoveaBrand.tsx` contrast, and themed dashboard Recharts bars.
+- Updated `scripts/start-local.sh` and `scripts/check-local.sh` with a 90-second health-check retry window.
+- Added `frontend/tests/phase172_themes.spec.ts` and documentation (`docs/THEME_MANAGEMENT.md`, `docs/THEME_ACCESSIBILITY.md`, `docs/PRODUCTION_DEPLOYMENT.md`).
+
 ## [1.6.2-phase162-regression-fixes] - 2026-12-29
 ### Fixed & Updated
 - Verified `arun` (`Data Entry Operator`, `is_active=True`, `must_change_password=False`) authentication, session persistence, permitted modules, and RBAC restrictions (`accounts.spec.ts` and `declarations.spec.ts`).

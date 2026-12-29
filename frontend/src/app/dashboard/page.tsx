@@ -255,7 +255,7 @@ export default function DashboardPage() {
                     <XAxis dataKey="code" tick={{ fontSize: 11 }} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                     <Tooltip />
-                    <Bar dataKey="count" fill="#153e75" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="count" fill="var(--vm-primary, #153e75)" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -276,7 +276,7 @@ export default function DashboardPage() {
                     <XAxis dataKey="code" tick={{ fontSize: 11 }} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                     <Tooltip />
-                    <Bar dataKey="count" fill="#0284c7" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="count" fill="var(--vm-link, #0284c7)" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

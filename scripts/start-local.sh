@@ -77,8 +77,8 @@ else
   fi
 fi
 
-echo "==> Waiting for services to become healthy..."
-for _ in $(seq 1 30); do
+echo "==> Waiting for services to become healthy (up to 90s)..."
+for _ in $(seq 1 90); do
   if python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/', timeout=2)" 2>/dev/null; then
     break
   fi
@@ -86,12 +86,12 @@ for _ in $(seq 1 30); do
 done
 
 if ! python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/', timeout=2)" 2>/dev/null; then
-  echo "ERROR: Backend failed to respond. Check $LOG_DIR/backend.log" >&2
+  echo "ERROR: Backend failed to respond within 90s. Check $LOG_DIR/backend.log" >&2
   tail -n 30 "$LOG_DIR/backend.log" >&2 || true
   exit 1
 fi
 
-for _ in $(seq 1 30); do
+for _ in $(seq 1 90); do
   if python3 -c "import urllib.request; urllib.request.urlopen('http://localhost:3000/login', timeout=2)" 2>/dev/null; then
     break
   fi

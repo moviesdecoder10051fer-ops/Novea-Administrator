@@ -38,7 +38,7 @@ Executed `cd backend && uv run python manage.py check`, `uv run python manage.py
 
 ## 3. Real-Browser Playwright E2E Verification
 Executed `npx playwright test --workers=1 --reporter=list` against live local persistent servers (`http://localhost:3000` & `http://127.0.0.1:8000`) using headless Chromium with `TEST_DEV_PW` and `TEST_ARUN_PW`:
-- **9 / 9 PASSED** (1.1m, 0 failed, 0 skipped):
+- **10 / 10 PASSED** (1.3m, 0 failed, 0 skipped), including `phase172_themes.spec.ts` (60 themes, 10 categories, inline Appearance gallery, search/filter, reload persistence, cross-user isolation, borders, mobile zero-overflow) and `scripts/verify_themes_contrast.py` (**180 / 180** combinations passing WCAG 2.2 AA).
   - `accounts.spec.ts` (2/2): `Developer` (Administrator) and `arun` (Data Entry Operator) login, session persistence, permitted modules, RBAC restrictions, and logout.
   - `declarations.spec.ts` (2/2): `Developer` declaration workflow + responsive screenshots, and `arun` denied access (403) to Employee Declarations.
   - `e2e.spec.ts` (1/1): Full 11-route flow, `Employee Report` & `Student Report` Phase 1.6.1 selectors, exports, roles, themes, and 5 viewports.

@@ -337,7 +337,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Dark Navy Horizontal Navigation Bar (Desktop) */}
         <nav
           aria-label="Primary horizontal navigation"
-          className="hidden lg:block bg-[#0f2d56] dark:bg-slate-950 border-t border-[#1e4b8a] dark:border-slate-800"
+          className="vm-nav hidden lg:block bg-[#0f2d56] dark:bg-slate-950 border-t border-[#1e4b8a] dark:border-slate-800"
         >
           <div className="max-w-[1600px] mx-auto px-4 sm:px-6 flex items-center gap-1 h-11">
             {NAV_ITEMS.filter((item) => {

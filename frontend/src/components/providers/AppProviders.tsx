@@ -1,10 +1,17 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { ThemeProvider } from "next-themes";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ThemeProvider, useTheme } from "next-themes";
 import { MotionConfig, AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, AlertCircle, Info, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import {
+  DEFAULT_PALETTE_ID,
+  applyPalette,
+  getCurrentPaletteId,
+  resolveValidPaletteId,
+  subscribePalette,
+} from "@/lib/theme";
 import type { InstitutionSettings, User } from "@/types";
 
 interface ToastItem {
@@ -40,12 +47,120 @@ const ToastContext = createContext<ToastContextValue>({
   toast: () => {},
 });
 
+interface AppearanceContextValue {
+  paletteId: string;
+  setPalette: (id: string) => void;
+  setDisplayMode: (mode: string) => void;
+}
+
+const AppearanceContext = createContext<AppearanceContextValue>({
+  paletteId: DEFAULT_PALETTE_ID,
+  setPalette: () => {},
+  setDisplayMode: () => {},
+});
+
 export function useAuth() {
   return useContext(AuthContext);
 }
 
 export function useToast() {
   return useContext(ToastContext);
+}
+
+export function useAppearance() {
+  return useContext(AppearanceContext);
+}
+
+function AppearanceProvider({
+  user,
+  children,
+}: {
+  user: User | null;
+  children: React.ReactNode;
+}) {
+  const { theme, setTheme } = useTheme();
+  const paletteId = useSyncExternalStore(
+    subscribePalette,
+    getCurrentPaletteId,
+    () => DEFAULT_PALETTE_ID
+  );
+  const userTouchedRef = useRef(false);
+  const loadedUserIdRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!user) {
+      if (loadedUserIdRef.current !== null) {
+        loadedUserIdRef.current = null;
+        userTouchedRef.current = false;
+        applyPalette(DEFAULT_PALETTE_ID);
+      }
+      return;
+    }
+
+    if (loadedUserIdRef.current === user.id) return;
+    loadedUserIdRef.current = user.id;
+    userTouchedRef.current = false;
+    let active = true;
+
+    apiFetch<{ column_widths?: { palette?: string; mode?: string } }>("/preferences/ui_appearance/")
+      .then((pref) => {
+        if (!active || userTouchedRef.current) return;
+        const savedPalette = pref?.column_widths?.palette;
+        if (savedPalette) {
+          applyPalette(savedPalette);
+        }
+        const savedMode = pref?.column_widths?.mode;
+        if (savedMode && ["light", "dark", "system"].includes(savedMode)) {
+          setTheme(savedMode);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [user, setTheme]);
+
+  const persistAppearance = useCallback(
+    (nextPalette: string, nextMode: string) => {
+      if (!user) return;
+      apiFetch("/preferences/ui_appearance/", {
+        method: "PUT",
+        body: JSON.stringify({
+          column_widths: {
+            palette: resolveValidPaletteId(nextPalette),
+            mode: ["light", "dark", "system"].includes(nextMode) ? nextMode : "system",
+          },
+        }),
+      }).catch(() => {});
+    },
+    [user]
+  );
+
+  const setPalette = useCallback(
+    (id: string) => {
+      userTouchedRef.current = true;
+      const validId = applyPalette(id);
+      persistAppearance(validId, theme || "system");
+    },
+    [persistAppearance, theme]
+  );
+
+  const setDisplayMode = useCallback(
+    (mode: string) => {
+      userTouchedRef.current = true;
+      const validMode = ["light", "dark", "system"].includes(mode) ? mode : "system";
+      setTheme(validMode);
+      persistAppearance(getCurrentPaletteId(), validMode);
+    },
+    [persistAppearance, setTheme]
+  );
+
+  return (
+    <AppearanceContext.Provider value={{ paletteId, setPalette, setDisplayMode }}>
+      {children}
+    </AppearanceContext.Provider>
+  );
 }
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
@@ -93,8 +208,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange={false}>
       <MotionConfig reducedMotion="user">
         <AuthContext.Provider value={{ user, loading, branding, refreshUser, setUser, logout }}>
-          <ToastContext.Provider value={{ toast }}>
-            {children}
+          <AppearanceProvider user={user}>
+            <ToastContext.Provider value={{ toast }}>
+              {children}
             {/* Global Toast Container */}
             <div
               aria-live="polite"
@@ -137,7 +253,8 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
                 ))}
               </AnimatePresence>
             </div>
-          </ToastContext.Provider>
+            </ToastContext.Provider>
+          </AppearanceProvider>
         </AuthContext.Provider>
       </MotionConfig>
     </ThemeProvider>

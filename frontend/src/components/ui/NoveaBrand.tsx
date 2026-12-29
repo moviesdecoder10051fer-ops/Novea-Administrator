@@ -44,8 +44,8 @@ export function NoveaBrand({ className = "", align = "right", inverted = false }
         </span>
       </div>
       <span
-        className={`mt-0.5 text-[9.5px] leading-none font-medium tracking-wide ${
-          inverted ? "text-blue-200/80" : "text-slate-500 dark:text-slate-400"
+        className={`mt-0.5 text-[10px] leading-none font-semibold tracking-wide ${
+          inverted ? "text-blue-100" : "text-slate-600 dark:text-slate-300"
         }`}
       >
         Developed by Martin

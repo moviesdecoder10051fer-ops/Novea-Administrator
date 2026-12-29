@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./themes.css";
 import { AppProviders } from "@/components/providers/AppProviders";
 
 export const metadata: Metadata = {
@@ -15,6 +16,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="font-sans antialiased">
+        <script dangerouslySetInnerHTML={{ __html: "try{document.documentElement.dataset.vmch=localStorage.getItem('vmch-palette')||'vmch-classic'}catch{}" }} />
         <AppProviders>{children}</AppProviders>
       </body>
     </html>

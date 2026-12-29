@@ -1,6 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+MAX_WAIT="${VMCH_HEALTH_TIMEOUT:-90}"
+
+wait_for_url() {
+  local url="$1"
+  local label="$2"
+  local i=0
+  while [ "$i" -lt "$MAX_WAIT" ]; do
+    if python3 -c "import urllib.request, sys; r = urllib.request.urlopen(sys.argv[1], timeout=2); sys.exit(0 if 200 <= r.status < 400 else 1)" "$url" 2>/dev/null; then
+      echo "  [OK] $label reachable at $url"
+      return 0
+    fi
+    i=$((i + 1))
+    sleep 1
+  done
+  echo "  [DOWN] $label not reachable at $url after ${MAX_WAIT}s"
+  return 1
+}
+
 echo "==> Checking VMCH local services..."
 if command -v systemctl >/dev/null 2>&1 && systemctl --user is-active default.target >/dev/null 2>&1; then
   for unit in vmch-backend.service vmch-frontend.service; do
@@ -10,23 +28,6 @@ if command -v systemctl >/dev/null 2>&1 && systemctl --user is-active default.ta
   done
 fi
 
-if python3 -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/', timeout=2).read().decode())" 2>/dev/null; then
-  echo "  [OK] Backend API reachable at http://127.0.0.1:8000/api/v1/health/"
-else
-  echo "  [DOWN] Backend API not reachable"
-  exit 1
-fi
-
-if python3 -c "import urllib.request; r = urllib.request.urlopen('http://localhost:3000/login', timeout=2); print('localhost:3000 -> HTTP', r.status)" 2>/dev/null; then
-  echo "  [OK] Frontend reachable at http://localhost:3000"
-else
-  echo "  [DOWN] Frontend not reachable at http://localhost:3000"
-  exit 1
-fi
-
-if python3 -c "import urllib.request; r = urllib.request.urlopen('http://127.0.0.1:3000/login', timeout=2); print('127.0.0.1:3000 -> HTTP', r.status)" 2>/dev/null; then
-  echo "  [OK] Frontend reachable at http://127.0.0.1:3000"
-else
-  echo "  [DOWN] Frontend not reachable at http://127.0.0.1:3000"
-  exit 1
-fi
+wait_for_url "http://127.0.0.1:8000/api/v1/health/" "Backend API"
+wait_for_url "http://localhost:3000/login" "Frontend (localhost)"
+wait_for_url "http://127.0.0.1:3000/login" "Frontend (127.0.0.1)"
