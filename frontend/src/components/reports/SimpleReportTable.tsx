@@ -90,14 +90,16 @@ export function SimpleReportTable<T>({
   const [pageSize, setPageSize] = useState<number>(20);
   const [sorting, setSorting] = useState<SortingState>([]);
   const prefsLoadedKeyRef = useRef<string | null>(null);
+  const userModifiedRef = useRef(false);
 
   useEffect(() => {
     if (allColumnKeys.length === 0) return;
     if (prefsLoadedKeyRef.current === tableKey) return;
     let active = true;
+    userModifiedRef.current = false;
     apiFetch<TablePreferenceResponse>(`/preferences/${tableKey}/`)
       .then((pref) => {
-        if (!active) return;
+        if (!active || userModifiedRef.current) return;
         const validSet = new Set(allColumnKeys);
         const saved = (pref.visible_columns || []).filter((k) => validSet.has(k));
         if (saved.length > 0) {
@@ -129,18 +131,16 @@ export function SimpleReportTable<T>({
   };
 
   const handleVisibleChange = (nextKeys: string[]) => {
+    userModifiedRef.current = true;
     setVisibleKeys(nextKeys);
-    if (prefsLoadedKeyRef.current === tableKey) {
-      persistPreferences(nextKeys, pageSize);
-    }
+    persistPreferences(nextKeys, pageSize);
   };
 
   const handleRestoreDefaults = () => {
+    userModifiedRef.current = true;
     const defaults = defaultVisibleKeys.length > 0 ? defaultVisibleKeys : allColumnKeys;
     setVisibleKeys(defaults);
-    if (prefsLoadedKeyRef.current === tableKey) {
-      persistPreferences(defaults, pageSize);
-    }
+    persistPreferences(defaults, pageSize);
   };
 
   const handlePageSizeChange = (nextSize: number) => {

@@ -1,8 +1,10 @@
 # Test & Performance Report
 
 ## 1. Automated Backend Tests (`pytest`)
-Executed `cd backend && uv run pytest -v`:
-- **34 / 34 PASSED** in 28.22s:
+Executed `cd backend && uv run python manage.py check`, `uv run python manage.py makemigrations --check --dry-run`, and `uv run pytest -v`:
+- `manage.py check`: **0 issues**
+- `makemigrations --check --dry-run`: **No changes detected**
+- **34 / 34 PASSED** in 31.81s:
   - Includes all 31 baseline tests plus 3 new Phase 1.6.1 tests in `core/tests/test_phase161_simple_reports.py`:
     - `test_faculty_visible_columns_excel_and_pdf_filtering` — PASSED (visible-column Excel & PDF filtering, dynamic merged heading span `A1:D1`, selected-only row export)
     - `test_faculty_sensitive_masking_and_preferences_persistence` — PASSED (AEBAS masking for non-sensitive users, per-user preference persistence for all 6 report keys)
@@ -35,8 +37,15 @@ Executed `cd backend && uv run pytest -v`:
 - `npx next build --webpack` — **PASSED** (all 34 application routes compiled cleanly)
 
 ## 3. Real-Browser Playwright E2E Verification
-Executed against live local persistent servers (`http://localhost:3000` & `http://127.0.0.1:8000`) using headless Chromium:
-- `tests/phase161_simple_reports.spec.ts` — **1 / 1 PASSED** (5.0s): verified cleaned-up navigation, single-table UI without `ExcelWorksheetViewer` or embedded A4 previews, `Columns` popover toggle + DB persistence across `page.reload()`, actual `.xlsx` (9 visible columns, `A1:I1` merged header) and `.pdf` (2 pages) downloads, `Employee Declarations` preservation, and tablet/mobile responsive views.
+Executed `npx playwright test --workers=1 --reporter=list` against live local persistent servers (`http://localhost:3000` & `http://127.0.0.1:8000`) using headless Chromium with `TEST_DEV_PW` and `TEST_ARUN_PW`:
+- **9 / 9 PASSED** (1.1m, 0 failed, 0 skipped):
+  - `accounts.spec.ts` (2/2): `Developer` (Administrator) and `arun` (Data Entry Operator) login, session persistence, permitted modules, RBAC restrictions, and logout.
+  - `declarations.spec.ts` (2/2): `Developer` declaration workflow + responsive screenshots, and `arun` denied access (403) to Employee Declarations.
+  - `e2e.spec.ts` (1/1): Full 11-route flow, `Employee Report` & `Student Report` Phase 1.6.1 selectors, exports, roles, themes, and 5 viewports.
+  - `phase15.spec.ts` (1/1): Branding, Developer Console RBAC, single-page employee creation, responsive viewports.
+  - `phase16_reports.spec.ts` (1/1): All 6 simplified reports, single clean table, column visibility, visible-column Excel/PDF exports, attendance, and tablet/mobile responsive layouts.
+  - `phase161_simple_reports.spec.ts` (1/1): Navigation cleanup, `Columns` popover toggle + DB persistence across reload, `.xlsx`/`.pdf` downloads, declarations preserved, and responsive screenshots.
+  - `recruitment.spec.ts` (1/1): Public `/apply` → HR review → shortlist → interview → offer → onboarding → convert to employee → declarations.
 - **6 / 6 PASSED** (35.1s):
   - `e2e.spec.ts` — Verified Login, Dashboard, all routes, all 5 responsive viewports (`1920x1080`, `1440x900`, `1366x768`, `768x1024`, `390x844`), Import modal + Excel template download, Excel/CSV exports, Column visibility persistence, simplified Employee & Student Reports, Auto Trigger disabled state, About Us, Settings Dark Mode, Logout, and Viewer RBAC.
   - `accounts.spec.ts` (2 tests) — Verified `Developer` (`Administrator`) and `arun` (`Data Entry Operator`) browser login, profile display, session persistence, and server-side RBAC enforcement.

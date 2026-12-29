@@ -1,19 +1,16 @@
 import { expect, test } from "@playwright/test";
-
-const DEV_PW = process.env.TEST_DEV_PW || "";
-const ARUN_PW = process.env.TEST_ARUN_PW || "";
+import { requireEnvCredential } from "./test_helpers";
 
 function getCsrf(cookies: { name: string; value: string }[]): string {
   return cookies.find((c) => c.name === "csrftoken")?.value || "";
 }
 
 test.describe("Employee Declarations Integration & RBAC", () => {
-  test.skip(!DEV_PW || !ARUN_PW, "TEST_DEV_PW and TEST_ARUN_PW env vars are required");
-
   test("Developer creates synthetic Martin, edits declaration profile, previews all 3 forms + combined, and captures responsive screenshots", async ({
     page,
     context,
   }) => {
+    const DEV_PW = requireEnvCredential("TEST_DEV_PW");
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/login");
     await page.fill("#username", "Developer");
@@ -214,6 +211,7 @@ test.describe("Employee Declarations Integration & RBAC", () => {
   });
 
   test("arun (unauthorized Operator) is denied access to Employee Declarations", async ({ page }) => {
+    const ARUN_PW = requireEnvCredential("TEST_ARUN_PW");
     await page.goto("/login");
     await page.fill("#username", "arun");
     await page.fill("#password", ARUN_PW);

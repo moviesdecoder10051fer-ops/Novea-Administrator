@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.2-phase162-regression-fixes] - 2026-12-29
+### Fixed & Updated
+- Verified `arun` (`Data Entry Operator`, `is_active=True`, `must_change_password=False`) authentication, session persistence, permitted modules, and RBAC restrictions (`accounts.spec.ts` and `declarations.spec.ts`).
+- Fixed `SimpleReportTable.tsx` race condition where a delayed initial `GET /preferences/<table_key>/` response could overwrite a user's column-visibility toggle.
+- Updated obsolete report headings and selectors in `frontend/tests/e2e.spec.ts` (`Employee Report`, `Student Report`) and rewrote `frontend/tests/phase16_reports.spec.ts` to verify all 6 simplified Phase 1.6.1 reports (`Employee Report`, `Student Report`, `Unit-wise Faculty Report`, `NMC Full-Time Faculty Report`, `Annexure A`, `HR Report`), single-table rendering, column visibility, visible-column Excel/PDF exports, attendance, and responsive layouts.
+- Added `frontend/tests/test_helpers.ts` with `requireEnvCredential()` (explicit diagnostic instead of silent `test.skip`) and `loginRespectingThrottle()` for full sequential Playwright runs against the `10/minute` DRF `login` throttle.
+
 ## [1.6.1-phase161-simple-reports] - 2026-12-29
 ### Added & Changed
 - Simplified all ordinary tabular report pages (`Employee Report`, `Student Report`, `Unit-wise Faculty Report`, `NMC Full-Time Faculty Report`, `Annexure A`, `HR Report`) to use a single shared `SimpleReportTable.tsx` + `ColumnVisibilityMenu.tsx` + `ReportExportBar.tsx` architecture.

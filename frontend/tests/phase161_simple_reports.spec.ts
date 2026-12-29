@@ -1,26 +1,22 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
+import { loginRespectingThrottle, requireEnvCredential } from "./test_helpers";
 
-const DEV_PW = process.env.TEST_DEV_PW || "";
 const SHOT_DIR = "../docs/screenshots/phase161-simple-reports";
 const SAMPLE_DIR = "/home/loosifer/Documents/VMCH_REPORT_SAMPLES/phase161";
 
 test.describe("Phase 1.6.1 Simplified Report Module E2E", () => {
-  test.skip(!DEV_PW, "TEST_DEV_PW env var is required");
-
   test("Navigation cleanup, single table + column persistence, Excel/PDF downloads, dark/mobile views, and declarations preserved", async ({
     page,
   }) => {
+    test.setTimeout(120000);
+    const DEV_PW = requireEnvCredential("TEST_DEV_PW");
     fs.mkdirSync(SHOT_DIR, { recursive: true });
     fs.mkdirSync(SAMPLE_DIR, { recursive: true });
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/login");
-    await page.fill("#username", "Developer");
-    await page.fill("#password", DEV_PW);
-    await page.click('button[type="submit"]');
-    await page.waitForURL("**/dashboard");
+    await loginRespectingThrottle(page, "Developer", DEV_PW);
 
     // 1. Navigation cleanup verification
     await page.getByRole("button", { name: "Employee Management" }).hover();

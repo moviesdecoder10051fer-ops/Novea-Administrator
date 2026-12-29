@@ -1,17 +1,11 @@
 import { expect, test } from "@playwright/test";
-
-const DEV_PW = process.env.TEST_DEV_PW || "";
-const ARUN_PW = process.env.TEST_ARUN_PW || "";
+import { loginRespectingThrottle, requireEnvCredential } from "./test_helpers";
 
 test.describe("Verify Developer (Admin) and arun (Operator) Accounts", () => {
-  test.skip(!DEV_PW || !ARUN_PW, "TEST_DEV_PW and TEST_ARUN_PW env vars are required");
-
   test("Developer administrator login, session persistence, full permissions, and logout", async ({ page }) => {
-    await page.goto("/login");
-    await page.fill("#username", "Developer");
-    await page.fill("#password", DEV_PW);
-    await page.click('button[type="submit"]');
-    await page.waitForURL("**/dashboard");
+    test.setTimeout(120000);
+    const DEV_PW = requireEnvCredential("TEST_DEV_PW");
+    await loginRespectingThrottle(page, "Developer", DEV_PW);
 
     // Profile display & session persistence across reload
     await expect(page.getByText("Developer").first()).toBeVisible();
@@ -42,11 +36,9 @@ test.describe("Verify Developer (Admin) and arun (Operator) Accounts", () => {
   });
 
   test("arun operator login, session persistence, permitted modules, RBAC restrictions, and logout", async ({ page }) => {
-    await page.goto("/login");
-    await page.fill("#username", "arun");
-    await page.fill("#password", ARUN_PW);
-    await page.click('button[type="submit"]');
-    await page.waitForURL("**/dashboard");
+    test.setTimeout(120000);
+    const ARUN_PW = requireEnvCredential("TEST_ARUN_PW");
+    await loginRespectingThrottle(page, "arun", ARUN_PW);
 
     // Profile display & session persistence across reload
     await expect(page.getByText("arun").first()).toBeVisible();

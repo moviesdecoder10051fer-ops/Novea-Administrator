@@ -1,18 +1,17 @@
 import { expect, test } from "@playwright/test";
-
-const DEV_PW = process.env.TEST_DEV_PW || "";
+import { loginRespectingThrottle, requireEnvCredential } from "./test_helpers";
 
 function getCsrf(cookies: { name: string; value: string }[]): string {
   return cookies.find((c) => c.name === "csrftoken")?.value || "";
 }
 
 test.describe("HR Recruitment & Public /apply E2E", () => {
-  test.skip(!DEV_PW, "TEST_DEV_PW env var is required");
-
   test("Public /apply -> HR Review -> Shortlist -> Interview -> Offer -> Onboarding -> Convert to Employee -> Declarations", async ({
     page,
     context,
   }) => {
+    test.setTimeout(120000);
+    const DEV_PW = requireEnvCredential("TEST_DEV_PW");
     await page.setViewportSize({ width: 1440, height: 900 });
 
     // 1. Public /apply submission (unauthenticated)
@@ -79,11 +78,7 @@ test.describe("HR Recruitment & Public /apply E2E", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
 
     // 2. Login as Developer (Admin)
-    await page.goto("/login");
-    await page.fill("#username", "Developer");
-    await page.fill("#password", DEV_PW);
-    await page.click('button[type="submit"]');
-    await page.waitForURL("**/dashboard");
+    await loginRespectingThrottle(page, "Developer", DEV_PW);
 
     const cookies = await context.cookies();
     const csrf = getCsrf(cookies);
