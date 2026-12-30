@@ -179,3 +179,18 @@ export function calculateCalendarDuration(
     display: `${years} Years ${months} Months ${days} Days`,
   };
 }
+
+export function stripDuplicateTitle(salutation: string, firstName: string): string {
+  const sal = (salutation || "").trim();
+  if (!sal || sal.toLowerCase() === "none") return firstName;
+  const escaped = sal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return firstName.replace(new RegExp(`^\\s*${escaped}\\s+`, "i"), "");
+}
+
+export function composeFullName(salutation: string, firstName: string, lastName = ""): string {
+  const sal = (salutation || "").trim();
+  const cleanSal = !sal || sal.toLowerCase() === "none" ? "" : sal;
+  const first = stripDuplicateTitle(cleanSal, firstName || "").trim();
+  const last = (lastName || "").trim();
+  return [cleanSal, first, last].filter(Boolean).join(" ");
+}

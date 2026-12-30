@@ -123,6 +123,8 @@ export interface Employee {
   id: number;
   employee_id: string;
   salutation?: string;
+  first_name?: string;
+  last_name?: string;
   full_name: string;
   date_of_birth: string;
   gender: "Male" | "Female" | "Other";

@@ -17,6 +17,7 @@ from accounts.permissions import CanWriteRecords
 from core.audit import log_audit
 from core.models import Department, DepartmentUnit, Designation, InstitutionSettings
 from core.validators import (
+    compose_full_name,
     validate_aadhaar,
     validate_abha,
     validate_email_address,
@@ -209,7 +210,15 @@ class EmployeeDraftFinalizeView(APIView):
 
         # Server-side validation on key fields
         try:
-            full_name = validate_person_name(personal.get("full_name", ""), "Full name")
+            salutation = (personal.get("salutation") or "").strip()
+            if salutation.lower() == "none":
+                salutation = ""
+            first_name = validate_person_name(personal.get("first_name", ""), "First name")
+            last_name = validate_person_name(personal.get("last_name", ""), "Last name")
+            if first_name:
+                full_name = compose_full_name(salutation, first_name, last_name)
+            else:
+                full_name = validate_person_name(personal.get("full_name", ""), "Full name")
             validate_person_name(personal.get("father_name", ""), "Father's name")
             validate_person_name(personal.get("mother_name", ""), "Mother's name")
             validate_person_name(personal.get("spouse_name", ""), "Spouse name")
@@ -230,7 +239,9 @@ class EmployeeDraftFinalizeView(APIView):
 
         emp_payload = {
             "employee_id": employment.get("employee_id") or "",
-            "salutation": personal.get("salutation") or "",
+            "salutation": salutation,
+            "first_name": first_name,
+            "last_name": last_name,
             "full_name": full_name,
             "date_of_birth": personal.get("date_of_birth"),
             "gender": personal.get("gender") or "",

@@ -6,6 +6,7 @@ import {
   calculateAgeFromDob,
   calculateCalendarDuration,
   normalizeMobileNumber,
+  stripDuplicateTitle,
   validateEmailAddress,
   validateMobileNumber,
   validatePersonName,
@@ -18,6 +19,7 @@ interface BaseFieldProps {
   error?: string | null;
   hint?: string;
   htmlFor?: string;
+  alignTop?: boolean;
 }
 
 export function SmartFieldWrapper({
@@ -26,35 +28,125 @@ export function SmartFieldWrapper({
   error,
   hint,
   htmlFor,
+  alignTop = false,
   children,
 }: BaseFieldProps & { children: React.ReactNode }) {
   return (
-    <div className="space-y-1">
-      <label
-        htmlFor={htmlFor}
-        className="block text-[13.5px] font-semibold text-slate-800 dark:text-slate-200 leading-snug"
+    <div className="min-w-0">
+      <div
+        className={`flex flex-col sm:flex-row ${
+          alignTop ? "sm:items-start" : "sm:items-center"
+        } gap-1 sm:gap-1.5`}
       >
-        {label}
-        {required && (
-          <span className="text-red-600 dark:text-red-400 ml-0.5" aria-hidden="true">
-            *
+        <label
+          htmlFor={htmlFor}
+          className={`shrink-0 text-[13px] font-semibold text-slate-800 dark:text-slate-200 leading-tight whitespace-nowrap ${
+            alignTop ? "sm:pt-2" : ""
+          }`}
+        >
+          {label}
+          {required && (
+            <span className="text-red-600 dark:text-red-400 ml-0.5" aria-hidden="true">
+              *
+            </span>
+          )}
+          <span className="ml-1 text-slate-500 dark:text-slate-400 font-normal" aria-hidden="true">
+            -
           </span>
-        )}
-      </label>
-      {children}
-      {error ? (
-        <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
+        </label>
+        <div className="flex-1 min-w-0">{children}</div>
+      </div>
+      {error && (
+        <p role="alert" className="mt-0.5 text-[11.5px] font-medium text-red-600 dark:text-red-400">
           {error}
         </p>
-      ) : hint ? (
-        <p className="text-[11.5px] text-slate-500 dark:text-slate-400">{hint}</p>
-      ) : null}
+      )}
+      {!error && hint && (
+        <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">{hint}</p>
+      )}
     </div>
   );
 }
 
 const INPUT_BASE_CLS =
-  "w-full h-[42px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-[14.5px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60";
+  "w-full h-[35px] rounded-[6px] border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 text-[14px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60";
+
+export const DEFAULT_TITLES = ["None", "Mr.", "Mrs.", "Ms.", "Dr.", "Prof.", "Prof. Dr."];
+
+export function TitleFirstNameInput({
+  title,
+  firstName,
+  onTitleChange,
+  onFirstNameChange,
+  titleOptions = DEFAULT_TITLES,
+  required = true,
+  id = "emp-first-name",
+}: {
+  title: string;
+  firstName: string;
+  onTitleChange: (val: string) => void;
+  onFirstNameChange: (val: string) => void;
+  titleOptions?: string[];
+  required?: boolean;
+  id?: string;
+}) {
+  const cleanTitle = title || "None";
+  const nameErr = validatePersonName(firstName, "First name");
+  const dupTitleErr =
+    cleanTitle !== "None" &&
+    firstName.trim().toLowerCase().startsWith(cleanTitle.toLowerCase() + " ")
+      ? `Title "${cleanTitle}" is already selected in the Title dropdown.`
+      : null;
+  const shownErr = nameErr || dupTitleErr;
+
+  return (
+    <SmartFieldWrapper label="First Name" required={required} error={shownErr} htmlFor={id}>
+      <div
+        className={`flex items-center h-[35px] rounded-[6px] border bg-white dark:bg-slate-900 focus-within:ring-2 focus-within:ring-blue-500 overflow-hidden ${
+          shownErr
+            ? "border-red-500 dark:border-red-500"
+            : "border-slate-300 dark:border-slate-700"
+        }`}
+      >
+        <select
+          aria-label="Title"
+          data-testid="title-select"
+          value={cleanTitle}
+          onChange={(e) => {
+            const nextTitle = e.target.value === "None" ? "" : e.target.value;
+            onTitleChange(nextTitle);
+            if (nextTitle) {
+              const stripped = stripDuplicateTitle(nextTitle, firstName);
+              if (stripped !== firstName) onFirstNameChange(stripped);
+            }
+          }}
+          className="h-full w-[82px] shrink-0 bg-slate-50 dark:bg-slate-800 px-1.5 text-[13.5px] font-medium text-slate-900 dark:text-slate-100 border-r border-slate-300 dark:border-slate-700 focus:outline-none rounded-l-[5px]"
+        >
+          {titleOptions.map((opt) => (
+            <option key={opt} value={opt}>
+              {opt}
+            </option>
+          ))}
+        </select>
+        <input
+          id={id}
+          type="text"
+          aria-label="First Name"
+          value={firstName}
+          onChange={(e) => {
+            const v = e.target.value;
+            const cleaned = cleanTitle !== "None" ? stripDuplicateTitle(cleanTitle, v) : v;
+            onFirstNameChange(cleaned);
+          }}
+          placeholder="First Name (English / Tamil)"
+          maxLength={100}
+          aria-invalid={Boolean(shownErr)}
+          className="flex-1 min-w-0 h-full bg-transparent px-2.5 text-[14px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none rounded-r-[5px]"
+        />
+      </div>
+    </SmartFieldWrapper>
+  );
+}
 
 export function SmartTextInput({
   label,
@@ -188,7 +280,7 @@ export function PhoneInput({
   required,
   error,
   hint,
-  placeholder = "10-digit mobile or +91...",
+  placeholder = "10-digit mobile",
   id,
 }: {
   label: string;
@@ -336,12 +428,12 @@ export function SegmentedDateInput({
   };
 
   const segCls =
-    "h-[42px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-center text-[14.5px] font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500";
+    "h-[35px] rounded-[6px] border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-center text-[14px] font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500";
   const shownError = externalError || localError;
 
   return (
     <SmartFieldWrapper label={label} required={required} error={shownError} htmlFor={id}>
-      <div className="flex items-center gap-1.5 flex-nowrap">
+      <div className="flex items-center gap-1 flex-nowrap">
         <input
           id={id}
           ref={ddRef}
@@ -358,7 +450,7 @@ export function SegmentedDateInput({
             commitSegments(v, mm, yyyy);
             if (v.length === 2) mmRef.current?.focus();
           }}
-          className={`${segCls} w-[50px] ${shownError ? "border-red-500" : ""}`}
+          className={`${segCls} w-[44px] ${shownError ? "border-red-500" : ""}`}
         />
         <span className="text-slate-400 font-bold select-none">/</span>
         <input
@@ -379,7 +471,7 @@ export function SegmentedDateInput({
             commitSegments(dd, v, yyyy);
             if (v.length === 2) yyyyRef.current?.focus();
           }}
-          className={`${segCls} w-[50px] ${shownError ? "border-red-500" : ""}`}
+          className={`${segCls} w-[44px] ${shownError ? "border-red-500" : ""}`}
         />
         <span className="text-slate-400 font-bold select-none">/</span>
         <input
@@ -399,7 +491,7 @@ export function SegmentedDateInput({
             setYyyy(v);
             commitSegments(dd, mm, v);
           }}
-          className={`${segCls} w-[80px] ${shownError ? "border-red-500" : ""}`}
+          className={`${segCls} w-[72px] ${shownError ? "border-red-500" : ""}`}
         />
         <div className="relative">
           <input
@@ -429,7 +521,7 @@ export function SegmentedDateInput({
             type="button"
             onClick={() => nativeRef.current?.showPicker?.() ?? nativeRef.current?.click()}
             aria-label={`Open calendar for ${label}`}
-            className="h-[42px] w-[38px] inline-flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+            className="h-[35px] w-[34px] inline-flex items-center justify-center rounded-[6px] border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
           >
             <Calendar className="h-4 w-4" />
           </button>
@@ -443,14 +535,14 @@ export function CalculatedAgeField({ dob }: { dob: string }) {
   const age = calculateAgeFromDob(dob);
   return (
     <SmartFieldWrapper label="Age">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <input
           type="text"
           readOnly
           value={age !== null ? String(age) : ""}
           placeholder="—"
           aria-label="Calculated Age"
-          className="w-[74px] h-[42px] rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-3 text-center text-[15px] font-bold text-slate-900 dark:text-slate-100"
+          className="w-[60px] h-[35px] rounded-[6px] border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-2 text-center text-[14px] font-bold text-slate-900 dark:text-slate-100"
         />
         <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Years</span>
       </div>
@@ -459,7 +551,7 @@ export function CalculatedAgeField({ dob }: { dob: string }) {
 }
 
 export function CalculatedExperienceField({
-  label = "Calculated Experience",
+  label = "VMCH Exp",
   fromDate,
   toDate,
 }: {
@@ -475,7 +567,7 @@ export function CalculatedExperienceField({
         readOnly
         value={fromDate ? dur.display : "—"}
         aria-label={label}
-        className="w-full h-[42px] rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-3 text-[13.5px] font-semibold text-slate-900 dark:text-slate-100"
+        className="w-full h-[35px] rounded-[6px] border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-2.5 text-[13px] font-semibold text-slate-900 dark:text-slate-100"
       />
     </SmartFieldWrapper>
   );
@@ -499,14 +591,14 @@ export function AddressInput({
   id?: string;
 }) {
   return (
-    <SmartFieldWrapper label={label} required={required} error={error} htmlFor={id}>
+    <SmartFieldWrapper label={label} required={required} error={error} htmlFor={id} alignTop>
       <textarea
         id={id}
         rows={3}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-[14.5px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        className="w-full rounded-[6px] border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-[14px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
       />
     </SmartFieldWrapper>
   );
@@ -584,15 +676,15 @@ export function SecureIdentifierInput({
           placeholder={placeholder}
           maxLength={maxLength}
           autoComplete="off"
-          className={`${INPUT_BASE_CLS} pr-10 ${error ? "border-red-500" : ""}`}
+          className={`${INPUT_BASE_CLS} pr-9 ${error ? "border-red-500" : ""}`}
         />
         <button
           type="button"
           onClick={() => setReveal((r) => !r)}
           aria-label={reveal ? `Hide ${label}` : `Show ${label}`}
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
         >
-          {reveal ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          {reveal ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
         </button>
       </div>
     </SmartFieldWrapper>

@@ -9,6 +9,7 @@ from accounts.models import User
 from core.models import Department, DepartmentUnit, Designation
 from core.validators import (
     calculate_calendar_duration,
+    compose_full_name,
     validate_aadhaar,
     validate_abha,
     validate_email_address,
@@ -72,6 +73,10 @@ def test_phase18_validators_and_calendar_duration():
 
     dur = calculate_calendar_duration(date(2020, 2, 29), date(2024, 2, 29))
     assert dur["years"] == 4 and dur["months"] == 0 and dur["days"] == 0
+
+    assert compose_full_name("Dr.", "Arun", "A") == "Dr. Arun A"
+    assert compose_full_name("Dr.", "Dr. Arun", "A") == "Dr. Arun A"
+    assert compose_full_name("None", "Martin", "") == "Martin"
 
 
 @pytest.mark.django_db

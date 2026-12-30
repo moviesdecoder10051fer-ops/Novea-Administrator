@@ -33,6 +33,20 @@ def validate_person_name(value: str, field_label: str = "Name") -> str:
     return text
 
 
+def compose_full_name(salutation: str, first_name: str, last_name: str = "") -> str:
+    """Compose display full_name without duplicating title/salutation prefixes."""
+    sal = (salutation or "").strip()
+    if sal.lower() == "none":
+        sal = ""
+    first = (first_name or "").strip()
+    last = (last_name or "").strip()
+    if sal and first:
+        pattern = re.compile(rf"^\s*{re.escape(sal)}\s+", flags=re.IGNORECASE)
+        first = pattern.sub("", first).strip()
+    parts = [p for p in (sal, first, last) if p]
+    return " ".join(parts)
+
+
 def normalize_mobile_number(value: str) -> str:
     if not value:
         return ""

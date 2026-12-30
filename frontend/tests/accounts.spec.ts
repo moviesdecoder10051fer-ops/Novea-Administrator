@@ -48,7 +48,8 @@ test.describe("Verify Developer (Admin) and arun (Operator) Accounts", () => {
 
     // Permitted modules: Employee Entry, Employee Listing, PG Student Listing, Reports, Export
     await page.goto("/employees/entry");
-    await expect(page.getByRole("heading", { name: /Employee Registration/i })).toBeVisible();
+    await expect(page.getByTestId("step-tab-1")).toBeVisible();
+    await expect(page.getByText("Section A — Personal Information")).toBeVisible();
     await page.goto("/employees");
     await expect(page.getByRole("link", { name: "Add Employee" })).toBeVisible();
     await page.goto("/students/joining");

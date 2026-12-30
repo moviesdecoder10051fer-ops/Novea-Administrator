@@ -8,6 +8,8 @@ export type FieldWidthPreset =
   | "third"
   | "quarter"
   | "fifth"
+  | "firstName60"
+  | "lastName40"
   | "dob"
   | "age"
   | "small"
@@ -19,7 +21,9 @@ const PRESET_SPAN_CLASS: Record<FieldWidthPreset, string> = {
   third: "sm:col-span-6 lg:col-span-20",
   quarter: "sm:col-span-6 lg:col-span-15",
   fifth: "sm:col-span-4 lg:col-span-12",
-  dob: "sm:col-span-7 lg:col-span-18",
+  firstName60: "sm:col-span-7 lg:col-span-36",
+  lastName40: "sm:col-span-5 lg:col-span-24",
+  dob: "sm:col-span-7 lg:col-span-20",
   age: "sm:col-span-5 lg:col-span-10",
   small: "sm:col-span-4 lg:col-span-10",
   emailWide: "sm:col-span-12 lg:col-span-30",

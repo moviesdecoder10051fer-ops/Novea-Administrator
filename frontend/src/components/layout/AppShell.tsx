@@ -135,7 +135,15 @@ const ROUTE_TITLES: Record<string, { title: string; crumbs: string[] }> = {
   "/settings": { title: "Settings", crumbs: ["Home", "Settings"] },
 };
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({
+  children,
+  hideBreadcrumb = false,
+  compact = false,
+}: {
+  children: React.ReactNode;
+  hideBreadcrumb?: boolean;
+  compact?: boolean;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, loading, branding, logout, refreshUser } = useAuth();
@@ -550,29 +558,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </AnimatePresence>
 
       {/* Breadcrumb & Page Context Bar */}
-      <div className="bg-white/80 dark:bg-slate-900/80 border-b border-slate-200/80 dark:border-slate-800 no-print">
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-            {routeMeta.crumbs.map((crumb, idx) => (
-              <React.Fragment key={crumb}>
-                {idx > 0 && <ChevronRight className="h-3 w-3" />}
-                <span
-                  className={
-                    idx === routeMeta.crumbs.length - 1
-                      ? "font-semibold text-[#153e75] dark:text-blue-400"
-                      : ""
-                  }
-                >
-                  {crumb}
-                </span>
-              </React.Fragment>
-            ))}
+      {!hideBreadcrumb && (
+        <div className="bg-white/80 dark:bg-slate-900/80 border-b border-slate-200/80 dark:border-slate-800 no-print">
+          <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+              {routeMeta.crumbs.map((crumb, idx) => (
+                <React.Fragment key={crumb}>
+                  {idx > 0 && <ChevronRight className="h-3 w-3" />}
+                  <span
+                    className={
+                      idx === routeMeta.crumbs.length - 1
+                        ? "font-semibold text-[#153e75] dark:text-blue-400"
+                        : ""
+                    }
+                  >
+                    {crumb}
+                  </span>
+                </React.Fragment>
+              ))}
+            </div>
+            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              {routeMeta.title}
+            </span>
           </div>
-          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            {routeMeta.title}
-          </span>
         </div>
-      </div>
+      )}
 
       {/* Main Content */}
       <motion.main
@@ -580,7 +590,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2 }}
-        className="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto"
+        className={
+          compact
+            ? "flex-1 px-3 sm:px-4 pt-2 pb-20 max-w-[1600px] w-full mx-auto"
+            : "flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto"
+        }
       >
         {children}
       </motion.main>

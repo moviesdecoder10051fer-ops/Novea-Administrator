@@ -31,6 +31,8 @@ class EmployeeSerializer(serializers.ModelSerializer):
             "id",
             "employee_id",
             "salutation",
+            "first_name",
+            "last_name",
             "full_name",
             "date_of_birth",
             "gender",

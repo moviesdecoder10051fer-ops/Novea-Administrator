@@ -42,6 +42,8 @@ class Employee(models.Model):
 
     employee_id = models.CharField(max_length=32, unique=True, db_index=True)
     salutation = models.CharField(max_length=20, blank=True, default="")
+    first_name = models.CharField(max_length=100, blank=True, default="")
+    last_name = models.CharField(max_length=100, blank=True, default="")
     full_name = models.CharField(max_length=150, db_index=True)
     date_of_birth = models.DateField()
     gender = models.CharField(max_length=16, choices=Gender.choices, blank=True, default="")

@@ -76,6 +76,9 @@ def build_employee_registration_pdf(
     identifiers = payload.get("identifiers") or {}
     declaration = payload.get("declaration") or {}
 
+    full_name_display = personal.get("full_name") or " ".join(
+        p for p in (personal.get("salutation"), personal.get("first_name"), personal.get("last_name")) if p and p != "None"
+    )
     is_draft = mode == "draft"
     watermark_html = "<div class='watermark'>DRAFT</div>" if is_draft else ""
     display_emp_id = employee_id or ("Pending ID" if is_draft else "—")
@@ -150,7 +153,7 @@ def build_employee_registration_pdf(
         else f"""
         <h3>1. Personal Information</h3>
         <table>
-          <tr><th>Full Name</th><td>{_esc(personal.get('full_name'))}</td><th>Father's Name</th><td>{_esc(personal.get('father_name'))}</td></tr>
+          <tr><th>Full Name</th><td>{_esc(full_name_display)}</td><th>Father's Name</th><td>{_esc(personal.get('father_name'))}</td></tr>
           <tr><th>Mother's Name</th><td>{_esc(personal.get('mother_name'))}</td><th>Spouse Name</th><td>{_esc(personal.get('spouse_name'))}</td></tr>
           <tr><th>Date of Birth</th><td>{_fmt_date(personal.get('date_of_birth'))}</td><th>Age</th><td>{_age_from_dob(personal.get('date_of_birth'))}</td></tr>
           <tr><th>Gender</th><td>{_esc(personal.get('gender'))}</td><th>Blood Group</th><td>{_esc(personal.get('blood_group'))}</td></tr>
@@ -286,7 +289,7 @@ def build_employee_registration_pdf(
         <strong>Date:</strong> {date.today().strftime('%d/%m/%Y')}
       </div>
       <div style="font-size:8.5pt;margin-top:2px;">
-        <strong>Name:</strong> {_esc(personal.get('full_name'))} &nbsp;|&nbsp;
+        <strong>Name:</strong> {_esc(full_name_display)} &nbsp;|&nbsp;
         <strong>Dept:</strong> {_esc(employment.get('department_name'))} &nbsp;|&nbsp;
         <strong>Designation:</strong> {_esc(employment.get('designation_title'))}
       </div>

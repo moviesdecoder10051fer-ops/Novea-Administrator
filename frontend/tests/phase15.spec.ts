@@ -31,8 +31,7 @@ test.describe("VMCH Phase 1.5 Verification", () => {
 
     // 4. Five-Page Employee Registration Workflow
     await page.goto("/employees/entry");
-    await expect(page.getByRole("heading", { name: "Employee Registration" })).toBeVisible();
-    await expect(page.getByText("Page 1 of 5")).toBeVisible();
+    await expect(page.getByTestId("step-tab-1")).toBeVisible();
     await expect(page.getByText("Section A — Personal Information")).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "04-employee-single-page.png") });
 
