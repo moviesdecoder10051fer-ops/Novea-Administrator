@@ -5,6 +5,7 @@ import { AlertCircle, CheckCircle2, Clock, MinusCircle, XCircle } from "lucide-r
 
 interface TableStatusBadgeProps {
   status: string | null | undefined;
+  compact?: boolean;
 }
 
 type Variant = "success" | "warning" | "danger" | "info" | "neutral";
@@ -88,7 +89,7 @@ function VariantIcon({ variant }: { variant: Variant }) {
   return <MinusCircle className="w-3 h-3 shrink-0" aria-hidden="true" />;
 }
 
-export function TableStatusBadge({ status }: TableStatusBadgeProps) {
+export function TableStatusBadge({ status, compact = true }: TableStatusBadgeProps) {
   const clean = (status || "").trim();
   if (!clean || clean === "—") {
     return <span className="text-[var(--table-muted-text)]">—</span>;
@@ -97,7 +98,9 @@ export function TableStatusBadge({ status }: TableStatusBadgeProps) {
   return (
     <span
       title={clean}
-      className={`inline-flex items-center gap-1 h-[24px] px-2.5 rounded-full border text-[12px] font-medium leading-none whitespace-nowrap max-w-full ${VARIANT_CLASSES[variant]}`}
+      className={`inline-flex items-center gap-1 rounded-full border font-medium leading-none whitespace-nowrap max-w-full ${
+        compact ? "h-[20px] px-2 text-[11px]" : "h-[24px] px-2.5 text-[12px]"
+      } ${VARIANT_CLASSES[variant]}`}
     >
       <VariantIcon variant={variant} />
       <span className="truncate">{clean}</span>

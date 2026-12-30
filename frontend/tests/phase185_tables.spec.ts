@@ -36,12 +36,26 @@ test.describe("Phase 1.8.5 Professional Enterprise Table UI & Geometry Verificat
         colWidthDiffs: ths.map((h, i) => (firstRowTds[i] ? Math.abs(h.width - firstRowTds[i].width) : 0)),
       };
     });
-    expect(nmcGeometry.headerHeights.every((h) => Math.abs(h - 52) <= 1)).toBeTruthy();
+    expect(nmcGeometry.headerHeights.every((h) => Math.abs(h - 36) <= 2)).toBeTruthy();
     if (nmcGeometry.rowHeights.length > 0) {
-      expect(nmcGeometry.rowHeights.every((h) => Math.abs(h - 44) <= 1)).toBeTruthy();
+      expect(nmcGeometry.rowHeights.every((h) => Math.abs(h - 26) <= 2)).toBeTruthy();
     }
     expect(nmcGeometry.colLeftDiffs.every((d) => d <= 1.5)).toBeTruthy();
     expect(nmcGeometry.colWidthDiffs.every((d) => d <= 1.5)).toBeTruthy();
+
+    // Verify Spacious density option restores 52px header and 44px rows
+    await page.getByTestId("columns-visibility-button").click();
+    await page.getByTestId("density-spacious").click();
+    await page.keyboard.press("Escape");
+    const spaciousGeometry = await page.evaluate(() => ({
+      headerH: document.querySelector("table thead th")?.getBoundingClientRect().height || 0,
+      rowH: document.querySelector("table tbody tr")?.getBoundingClientRect().height || 0,
+    }));
+    expect(Math.abs(spaciousGeometry.headerH - 52) <= 2).toBeTruthy();
+    expect(Math.abs(spaciousGeometry.rowH - 44) <= 2).toBeTruthy();
+    await page.getByTestId("columns-visibility-button").click();
+    await page.getByTestId("density-compact").click();
+    await page.keyboard.press("Escape");
 
     // 2. Annexure A Report — headings, Pending Verification badge, uniform 44px rows
     await page.goto("/reports/employees/annexure-a");

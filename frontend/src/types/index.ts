@@ -225,6 +225,15 @@ export interface PGStudent {
     status_note: string;
     display: string;
   };
+  calculated_batch?: {
+    batch: string;
+    admission_year: number | null;
+    completion_year: number | null;
+    expected_completion_date: string;
+    duration_years: number;
+    extra_months: number;
+    duration_display: string;
+  };
   date_of_joining: string;
   previous_qualification: string;
   previous_institution: string;

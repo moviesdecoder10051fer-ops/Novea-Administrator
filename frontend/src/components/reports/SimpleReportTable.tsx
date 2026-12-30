@@ -11,7 +11,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { apiFetch } from "@/lib/api";
-import { VMCHDataTable } from "@/components/table/VMCHDataTable";
+import { TableDensity, VMCHDataTable } from "@/components/table/VMCHDataTable";
 import { formatEmptyCell, getColumnWidthConfig } from "@/components/table/tableColumnUtils";
 import { ExportFormat, ExportScope } from "./ReportExportMenu";
 import { ReportPaginationFooter } from "./ReportPaginationFooter";
@@ -49,6 +49,7 @@ interface TablePreferenceResponse {
   visible_columns: string[];
   column_widths: Record<string, number>;
   page_size: number;
+  density?: string;
 }
 
 const VALID_PAGE_SIZES = [10, 20, 30, 50, 100, 200, 500];
@@ -125,6 +126,7 @@ export function SimpleReportTable<T>({
     defaultVisibleKeys.length > 0 ? defaultVisibleKeys : allColumnKeys
   );
   const [localPageSize, setLocalPageSize] = useState<number>(serverPagination?.pageSize || 30);
+  const [density, setDensity] = useState<TableDensity>("compact");
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnSizing, setColumnSizing] = useState<ColumnSizingState>({});
   const prefsLoadedKeyRef = useRef<string | null>(null);
@@ -154,6 +156,9 @@ export function SimpleReportTable<T>({
         if (pref.page_size && VALID_PAGE_SIZES.includes(pref.page_size)) {
           setLocalPageSize(pref.page_size);
           pageSizeCallbackRef.current?.(pref.page_size);
+        }
+        if (pref.density && (pref.density === "compact" || pref.density === "comfortable" || pref.density === "spacious")) {
+          setDensity(pref.density);
         }
         prefsLoadedKeyRef.current = tableKey;
       })
@@ -210,6 +215,14 @@ export function SimpleReportTable<T>({
     if (prefsLoadedKeyRef.current === tableKey) {
       persistPreferences(visibleKeys, nextSize);
     }
+  };
+
+  const handleDensityChange = (nextDensity: TableDensity) => {
+    setDensity(nextDensity);
+    apiFetch(`/preferences/${tableKey}/`, {
+      method: "PUT",
+      body: JSON.stringify({ density: nextDensity }),
+    }).catch(() => {});
   };
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
@@ -343,97 +356,98 @@ export function SimpleReportTable<T>({
   const currentCount = pageRows.length;
 
   return (
-    <div className="space-y-3">
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 shadow-sm">
-        <UnifiedReportToolbar
-          search={search}
-          onSearchChange={onSearchChange}
-          dateFrom={dateFrom}
-          onDateFromChange={onDateFromChange || (() => {})}
-          dateTo={dateTo}
-          onDateToChange={onDateToChange || (() => {})}
-          activeFilterCount={activeFilterCount}
-          onApplyFilters={onApplyFilters}
-          onClearFilters={onClearFilters || (() => {})}
-          filterContent={filters}
-          columns={columns.map((c) => ({
-            key: c.key,
-            label: c.label,
-            defaultVisible: c.defaultVisible,
-          }))}
-          visibleKeys={visibleKeys}
-          onVisibleKeysChange={handleVisibleChange}
-          onRestoreDefaultColumns={handleRestoreDefaults}
-          onExport={handleExportAction}
-          exporting={exportingFormat}
-          filteredCount={filteredCount}
-          selectedCount={selectedIds.length}
-          currentPageCount={currentCount}
-          canExportExcel={canExportExcel}
-          canExportPdf={canExportPdf}
-        />
+    <div className="flex-1 min-h-0 flex flex-col gap-1.5">
+      <UnifiedReportToolbar
+        search={search}
+        onSearchChange={onSearchChange}
+        dateFrom={dateFrom}
+        onDateFromChange={onDateFromChange || (() => {})}
+        dateTo={dateTo}
+        onDateToChange={onDateToChange || (() => {})}
+        activeFilterCount={activeFilterCount}
+        onApplyFilters={onApplyFilters}
+        onClearFilters={onClearFilters || (() => {})}
+        filterContent={filters}
+        columns={columns.map((c) => ({
+          key: c.key,
+          label: c.label,
+          defaultVisible: c.defaultVisible,
+        }))}
+        visibleKeys={visibleKeys}
+        onVisibleKeysChange={handleVisibleChange}
+        onRestoreDefaultColumns={handleRestoreDefaults}
+        density={density}
+        onDensityChange={handleDensityChange}
+        onExport={handleExportAction}
+        exporting={exportingFormat}
+        filteredCount={filteredCount}
+        selectedCount={selectedIds.length}
+        currentPageCount={currentCount}
+        canExportExcel={canExportExcel}
+        canExportPdf={canExportPdf}
+      />
 
-        {selectedIds.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 px-3 py-1.5 text-xs text-blue-900 dark:text-blue-200">
-            <span>
-              <strong>{selectedIds.length}</strong> {selectedIds.length === 1 ? "record" : "records"} selected
-              {!allPageSelected && pageRowIds.length > 0 && (
-                <>
-                  {" "}
-                  ·{" "}
-                  <button
-                    type="button"
-                    onClick={selectAllOnPage}
-                    className="font-semibold underline hover:text-blue-700 dark:hover:text-blue-100"
-                  >
-                    Select all {pageRowIds.length} on this page
-                  </button>
-                </>
-              )}
-            </span>
-            <button
-              type="button"
-              onClick={() => onSelectedIdsChange([])}
-              className="font-semibold text-blue-700 dark:text-blue-300 hover:underline"
-            >
-              Clear selection
-            </button>
-          </div>
-        )}
+      {selectedIds.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 px-3 py-1 text-xs text-blue-900 dark:text-blue-200 shrink-0">
+          <span>
+            <strong>{selectedIds.length}</strong> {selectedIds.length === 1 ? "record" : "records"} selected
+            {!allPageSelected && pageRowIds.length > 0 && (
+              <>
+                {" "}
+                ·{" "}
+                <button
+                  type="button"
+                  onClick={selectAllOnPage}
+                  className="font-semibold underline hover:text-blue-700 dark:hover:text-blue-100"
+                >
+                  Select all {pageRowIds.length} on this page
+                </button>
+              </>
+            )}
+          </span>
+          <button
+            type="button"
+            onClick={() => onSelectedIdsChange([])}
+            className="font-semibold text-blue-700 dark:text-blue-300 hover:underline"
+          >
+            Clear selection
+          </button>
+        </div>
+      )}
 
-        <VMCHDataTable
-          table={table}
-          getRowId={getRowId}
-          loading={loading}
-          emptyMessage={emptyMessage}
-          enableSelection
-          selectedSet={selectedSet}
-          allPageSelected={allPageSelected}
-          onToggleAllOnPage={toggleAllOnPage}
-          onToggleRow={toggleRow}
-          enableResizing
-          onAutoFitColumn={handleAutoFitColumn}
-          onResetWidths={handleResetWidths}
-          hasCustomWidths={Object.keys(columnSizing).length > 0}
-        />
+      <VMCHDataTable
+        table={table}
+        getRowId={getRowId}
+        loading={loading}
+        emptyMessage={emptyMessage}
+        density={density}
+        enableSelection
+        selectedSet={selectedSet}
+        allPageSelected={allPageSelected}
+        onToggleAllOnPage={toggleAllOnPage}
+        onToggleRow={toggleRow}
+        enableResizing
+        onAutoFitColumn={handleAutoFitColumn}
+        onResetWidths={handleResetWidths}
+        hasCustomWidths={Object.keys(columnSizing).length > 0}
+      />
 
-        <ReportPaginationFooter
-          page={currentPage}
-          pageSize={currentPageSize}
-          totalPages={totalPages}
-          filteredCount={filteredCount}
-          totalRecords={totalRecords}
-          currentCount={currentCount}
-          onPageChange={(nextPage) => {
-            if (serverPagination) {
-              serverPagination.onPageChange(nextPage);
-            } else {
-              table.setPageIndex(nextPage - 1);
-            }
-          }}
-          onPageSizeChange={handlePageSizeChange}
-        />
-      </div>
+      <ReportPaginationFooter
+        page={currentPage}
+        pageSize={currentPageSize}
+        totalPages={totalPages}
+        filteredCount={filteredCount}
+        totalRecords={totalRecords}
+        currentCount={currentCount}
+        onPageChange={(nextPage) => {
+          if (serverPagination) {
+            serverPagination.onPageChange(nextPage);
+          } else {
+            table.setPageIndex(nextPage - 1);
+          }
+        }}
+        onPageSizeChange={handlePageSizeChange}
+      />
     </div>
   );
 }

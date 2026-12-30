@@ -12,7 +12,7 @@ from rest_framework.views import APIView
 
 from accounts.permissions import CanWriteRecords
 from core.audit import log_audit
-from core.calculations import calculate_employee_experience, calculate_student_progression
+from core.calculations import calculate_employee_experience, calculate_student_progression, derive_student_batch
 from core.models import AcademicYear, Course, Department, Designation, InstitutionSettings, ReportSettings
 from employees.models import Employee
 from employees.serializers import EmployeeSerializer
@@ -61,15 +61,20 @@ STUDENT_COLUMNS = [
     ("registration_number", "Registration No."),
     ("admission_number", "Admission No."),
     ("full_name", "Full Name"),
-    ("academic_year_label", "Academic Year"),
-    ("calculated_academic_year", "Current Study Year"),
+    ("batch", "Batch"),
+    ("current_study_year", "Current Study Year"),
+    ("academic_year_label", "Admission Academic Year"),
+    ("current_academic_year", "Current Academic Year"),
+    ("calculated_academic_year", "Academic Progression"),
     ("course_name", "Course"),
+    ("course_duration", "Course Duration"),
+    ("expected_completion_date", "Expected Completion Date"),
     ("department_name", "Department"),
     ("specialization", "Specialization"),
-    ("date_of_joining", "Date of Joining"),
+    ("date_of_joining", "Joining Date"),
     ("admission_status", "Admission Status"),
-    ("student_status", "Student Status"),
-    ("contact_number", "Contact Number"),
+    ("student_status", "Status"),
+    ("contact_number", "Mobile Number"),
     ("email", "Email"),
     ("previous_qualification", "Previous Qualification"),
     ("previous_institution", "Previous Institution"),
@@ -145,6 +150,8 @@ def _filter_students(params):
             | Q(registration_number__icontains=search)
             | Q(full_name__icontains=search)
             | Q(email__icontains=search)
+            | Q(batch_label__icontains=search)
+            | Q(academic_year__label__icontains=search)
             | Q(course__name__icontains=search)
             | Q(department__name__icontains=search)
         )
@@ -166,6 +173,47 @@ def _filter_students(params):
         qs = qs.filter(date_of_joining__gte=s_from)
     if s_to:
         qs = qs.filter(date_of_joining__lte=s_to)
+
+    # Batch & study-year filtering (supports explicit or derived batch and multiple comma-separated batches)
+    raw_batches = params.get("batches") or params.get("batch")
+    target_batches: list[str] = []
+    if raw_batches:
+        if isinstance(raw_batches, list):
+            target_batches = [str(b).strip().replace("-", "–") for b in raw_batches if str(b).strip()]
+        else:
+            target_batches = [b.strip().replace("-", "–") for b in str(raw_batches).split(",") if b.strip()]
+    target_study_year = (params.get("study_year") or "").strip()
+    if target_batches or target_study_year:
+        inst = InstitutionSettings.get_solo()
+        matched_ids = []
+        for s in qs:
+            sd = s.academic_start_date or (s.academic_year.start_date if s.academic_year else s.date_of_joining)
+            dur = s.programme_duration_years or (s.course.duration_years if s.course else 3)
+            b_val = derive_student_batch(
+                explicit_batch_label=s.batch_label,
+                academic_start_date=sd,
+                admission_academic_year_label=s.academic_year.label if s.academic_year else "",
+                programme_duration_years=dur,
+                calendar_start_month=inst.academic_year_start_month,
+                calendar_start_day=inst.academic_year_start_day,
+            )["batch"]
+            if target_batches and b_val not in target_batches:
+                continue
+            if target_study_year:
+                sy_val = calculate_student_progression(
+                    academic_start_date=sd,
+                    programme_duration_years=dur,
+                    progression_exception=s.progression_exception,
+                    progression_offset_years=s.progression_offset_years,
+                    completion_confirmed=s.completion_confirmed,
+                    student_status=s.student_status,
+                    calendar_start_month=inst.academic_year_start_month,
+                    calendar_start_day=inst.academic_year_start_day,
+                )["study_year_label"]
+                if sy_val != target_study_year:
+                    continue
+            matched_ids.append(s.id)
+        qs = qs.filter(id__in=matched_ids)
 
     scope = params.get("scope", "filtered")
     if scope == "selected":
@@ -205,11 +253,28 @@ def _extract_stu_value(stu: PGStudent, key: str):
         return stu.course.name if stu.course else ""
     if key == "department_name":
         return stu.department.name if stu.department else ""
-    if key == "calculated_academic_year":
+    if key in ("batch", "course_duration", "expected_completion_date"):
         inst = InstitutionSettings.get_solo()
         start_date = stu.academic_start_date or (stu.academic_year.start_date if stu.academic_year else stu.date_of_joining)
         duration = stu.programme_duration_years or (stu.course.duration_years if stu.course else 3)
-        return calculate_student_progression(
+        b_info = derive_student_batch(
+            explicit_batch_label=stu.batch_label,
+            academic_start_date=start_date,
+            admission_academic_year_label=stu.academic_year.label if stu.academic_year else "",
+            programme_duration_years=duration,
+            calendar_start_month=inst.academic_year_start_month,
+            calendar_start_day=inst.academic_year_start_day,
+        )
+        if key == "batch":
+            return b_info["batch"]
+        if key == "course_duration":
+            return b_info["duration_display"]
+        return b_info["expected_completion_date"]
+    if key in ("calculated_academic_year", "current_study_year", "current_academic_year"):
+        inst = InstitutionSettings.get_solo()
+        start_date = stu.academic_start_date or (stu.academic_year.start_date if stu.academic_year else stu.date_of_joining)
+        duration = stu.programme_duration_years or (stu.course.duration_years if stu.course else 3)
+        prog = calculate_student_progression(
             academic_start_date=start_date,
             programme_duration_years=duration,
             progression_exception=stu.progression_exception,
@@ -218,7 +283,12 @@ def _extract_stu_value(stu: PGStudent, key: str):
             student_status=stu.student_status,
             calendar_start_month=inst.academic_year_start_month,
             calendar_start_day=inst.academic_year_start_day,
-        )["display"]
+        )
+        if key == "current_study_year":
+            return prog["study_year_label"]
+        if key == "current_academic_year":
+            return prog["current_academic_period"]
+        return prog["display"]
     return getattr(stu, key, "")
 
 
@@ -320,9 +390,25 @@ class PGStudentReportPreviewView(APIView):
             details={"count": len(records), "report_type": request.query_params.get("report_type", "summary")},
         )
 
+        available_batches = sorted(
+            {
+                derive_student_batch(
+                    explicit_batch_label=s.batch_label,
+                    academic_start_date=s.academic_start_date or (s.academic_year.start_date if s.academic_year else s.date_of_joining),
+                    admission_academic_year_label=s.academic_year.label if s.academic_year else "",
+                    programme_duration_years=s.programme_duration_years or (s.course.duration_years if s.course else 3),
+                    calendar_start_month=inst.academic_year_start_month,
+                    calendar_start_day=inst.academic_year_start_day,
+                )["batch"]
+                for s in PGStudent.objects.select_related("academic_year", "course").filter(is_archived=False)
+            }
+            - {""}
+        )
+
         return Response(
             {
                 "records": PGStudentSerializer(records, many=True).data,
+                "available_batches": available_batches,
                 "total_count": filtered_count,
                 "total_records": total_records,
                 "filtered_count": filtered_count,

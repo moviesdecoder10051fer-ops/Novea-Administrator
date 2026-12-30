@@ -48,7 +48,7 @@ export function ReportPaginationFooter({
   return (
     <div
       data-testid="report-pagination-footer"
-      className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-300"
+      className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-2.5 py-0.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300 shrink-0"
     >
       {/* LEFT: Showing X entries out of Y */}
       <div className="flex flex-wrap items-center gap-2">
@@ -77,7 +77,7 @@ export function ReportPaginationFooter({
             data-testid="report-page-size-select"
             value={pageSize}
             onChange={(e) => onPageSizeChange(Number(e.target.value))}
-            className="h-[30px] rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs font-semibold"
+            className="h-[26px] rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 text-xs font-semibold"
           >
             {PAGE_SIZES.map((s) => (
               <option key={s} value={s}>
@@ -93,7 +93,7 @@ export function ReportPaginationFooter({
             disabled={page <= 1}
             onClick={() => onPageChange(1)}
             aria-label="First page"
-            className="h-[30px] px-2 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1"
+            className="h-[26px] px-1.5 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1"
           >
             <ChevronsLeft className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">First</span>
@@ -103,7 +103,7 @@ export function ReportPaginationFooter({
             disabled={page <= 1}
             onClick={() => onPageChange(page - 1)}
             aria-label="Previous page"
-            className="h-[30px] px-2 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1"
+            className="h-[26px] px-1.5 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Previous</span>
@@ -111,7 +111,7 @@ export function ReportPaginationFooter({
 
           {pageNumbers.map((p, idx) =>
             p === "..." ? (
-              <span key={`el-${idx}`} className="px-1.5 text-slate-400">
+              <span key={`el-${idx}`} className="px-1 text-slate-400">
                 ...
               </span>
             ) : (
@@ -119,7 +119,7 @@ export function ReportPaginationFooter({
                 key={p}
                 type="button"
                 onClick={() => onPageChange(p)}
-                className={`h-[30px] min-w-[30px] px-2 rounded border text-xs font-semibold ${
+                className={`h-[26px] min-w-[26px] px-1.5 rounded border text-xs font-semibold ${
                   p === page
                     ? "border-[#153e75] bg-[#153e75] text-white"
                     : "border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
@@ -135,7 +135,7 @@ export function ReportPaginationFooter({
             disabled={page >= totalPages}
             onClick={() => onPageChange(page + 1)}
             aria-label="Next page"
-            className="h-[30px] px-2 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1"
+            className="h-[26px] px-1.5 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1"
           >
             <span className="hidden sm:inline">Next</span>
             <ChevronRight className="w-3.5 h-3.5" />
@@ -145,7 +145,7 @@ export function ReportPaginationFooter({
             disabled={page >= totalPages}
             onClick={() => onPageChange(totalPages)}
             aria-label="Last page"
-            className="h-[30px] px-2 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1"
+            className="h-[26px] px-1.5 rounded border border-slate-300 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1"
           >
             <span className="hidden sm:inline">Last</span>
             <ChevronsRight className="w-3.5 h-3.5" />

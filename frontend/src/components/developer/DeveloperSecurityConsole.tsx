@@ -208,11 +208,9 @@ export function DeveloperSecurityConsole({ section }: { section: SecuritySection
       setCatalog(catRes);
       const rList = Array.isArray(rolesRes) ? rolesRes : rolesRes.results || [];
       setRoles(rList);
-      if (!selectedRoleId && rList.length > 0) {
-        setSelectedRoleId(String(rList[0].id));
-      }
-      if (!fieldTargetId && rList.length > 0) {
-        setFieldTargetId(String(rList[0].id));
+      if (rList.length > 0) {
+        setSelectedRoleId((prev) => prev || String(rList[0].id));
+        setFieldTargetId((prev) => prev || String(rList[0].id));
       }
       const uList = Array.isArray(usersRes) ? usersRes : usersRes.results || [];
       setUsers(uList);
@@ -221,7 +219,7 @@ export function DeveloperSecurityConsole({ section }: { section: SecuritySection
     } finally {
       setLoading(false);
     }
-  }, [toast, selectedRoleId, fieldTargetId]);
+  }, [toast]);
 
   useEffect(() => {
     const t = setTimeout(() => {

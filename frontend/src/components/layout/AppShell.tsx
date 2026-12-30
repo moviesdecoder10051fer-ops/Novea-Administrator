@@ -217,6 +217,12 @@ export function AppShell({
     crumbs: ["Home", pathname.replace("/", "")],
   };
 
+  const isReportRoute =
+    pathname.startsWith("/reports") ||
+    pathname.startsWith("/employees/reports") ||
+    pathname.startsWith("/students/reports") ||
+    pathname.startsWith("/hr/reports");
+
   const handleLogout = async () => {
     await logout();
     setLogoutConfirmOpen(false);
@@ -225,37 +231,56 @@ export function AppShell({
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#eef4fb] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+    <div
+      className={
+        isReportRoute
+          ? "h-dvh flex flex-col overflow-hidden bg-[#eef4fb] dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+          : "min-h-screen flex flex-col bg-[#eef4fb] dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+      }
+    >
       {/* Top White Institutional Header */}
-      <header className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-xs no-print">
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <header
+        className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-xs no-print shrink-0"
+      >
+        <div
+          data-testid="app-header"
+          className={`max-w-[1600px] mx-auto px-3 sm:px-5 flex items-center justify-between gap-3 ${
+            isReportRoute ? "h-[42px]" : "h-16"
+          }`}
+        >
           {/* Left: Mobile Menu + VMCH Logo + Institution Name */}
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden rounded-lg p-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="lg:hidden rounded-lg p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
               aria-label="Open navigation menu"
             >
               <Menu className="h-5 w-5" />
             </button>
 
-            <Link href="/dashboard" className="flex items-center gap-3 min-w-0">
+            <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
               <Image
                 src="/vmch-logo.svg"
                 alt="VMCH Logo"
-                width={40}
-                height={40}
+                width={isReportRoute ? 28 : 40}
+                height={isReportRoute ? 28 : 40}
                 unoptimized
-                className="h-10 w-10 shrink-0 object-contain"
+                className={`${isReportRoute ? "h-7 w-7" : "h-10 w-10"} shrink-0 object-contain`}
               />
               <div className="min-w-0">
-                <p className="truncate text-sm sm:text-base font-bold text-[#153e75] dark:text-blue-400 leading-tight">
+                <p
+                  className={`truncate font-bold text-[#153e75] dark:text-blue-400 leading-tight ${
+                    isReportRoute ? "text-xs sm:text-sm" : "text-sm sm:text-base"
+                  }`}
+                >
                   {branding?.institution_name || "VMCH"}
                 </p>
-                <p className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-tight">
-                  Internal Administration &amp; Automation System
-                </p>
+                {!isReportRoute && (
+                  <p className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-tight">
+                    Internal Administration &amp; Automation System
+                  </p>
+                )}
               </div>
             </Link>
           </div>
@@ -344,10 +369,17 @@ export function AppShell({
 
         {/* Dark Navy Horizontal Navigation Bar (Desktop) */}
         <nav
+          data-testid="app-nav"
           aria-label="Primary horizontal navigation"
-          className="vm-nav hidden lg:block bg-[#0f2d56] dark:bg-slate-950 border-t border-[#1e4b8a] dark:border-slate-800"
+          className={`vm-nav hidden lg:block bg-[#0f2d56] dark:bg-slate-950 border-t border-[#1e4b8a] dark:border-slate-800 ${
+            isReportRoute ? "h-[34px]" : ""
+          }`}
         >
-          <div className="max-w-[1600px] mx-auto px-4 sm:px-6 flex items-center gap-1 h-11">
+          <div
+            className={`max-w-[1600px] mx-auto px-3 sm:px-5 flex items-center gap-1 ${
+              isReportRoute ? "h-[33px]" : "h-11"
+            }`}
+          >
             {NAV_ITEMS.filter((item) => {
               if (item.key === "developer") {
                 return Boolean(user.can_manage_developer_masters || user.can_manage_security);
@@ -369,7 +401,9 @@ export function AppShell({
                   <Link
                     key={item.key}
                     href={item.href}
-                    className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors duration-150 ${
+                    className={`inline-flex items-center gap-1.5 rounded-md px-2.5 ${
+                      isReportRoute ? "py-1" : "py-1.5"
+                    } text-xs font-semibold transition-colors duration-150 ${
                       active
                         ? "bg-white text-[#0f2d56] shadow-xs"
                         : "text-blue-100 hover:bg-white/10 hover:text-white"
@@ -394,7 +428,9 @@ export function AppShell({
                   <button
                     type="button"
                     onClick={() => setOpenDropdown((cur) => (cur === item.key ? null : item.key))}
-                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors duration-150 ${
+                    className={`inline-flex items-center gap-1.5 rounded-md px-2.5 ${
+                      isReportRoute ? "py-1" : "py-1.5"
+                    } text-xs font-semibold transition-colors duration-150 ${
                       isGroupActive
                         ? "bg-white text-[#0f2d56] shadow-xs"
                         : "text-blue-100 hover:bg-white/10 hover:text-white"
@@ -558,7 +594,7 @@ export function AppShell({
       </AnimatePresence>
 
       {/* Breadcrumb & Page Context Bar */}
-      {!hideBreadcrumb && (
+      {!hideBreadcrumb && !isReportRoute && (
         <div className="bg-white/80 dark:bg-slate-900/80 border-b border-slate-200/80 dark:border-slate-800 no-print">
           <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
@@ -591,7 +627,9 @@ export function AppShell({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.2 }}
         className={
-          compact
+          isReportRoute
+            ? "flex-1 min-h-0 flex flex-col px-2.5 py-1.5 max-w-[1600px] w-full mx-auto overflow-hidden"
+            : compact
             ? "flex-1 px-3 sm:px-4 pt-2 pb-20 max-w-[1600px] w-full mx-auto"
             : "flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto"
         }
@@ -599,15 +637,17 @@ export function AppShell({
         {children}
       </motion.main>
 
-      <footer className="border-t border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 py-2.5 px-4 sm:px-6 no-print">
-        <div className="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-          <span>{branding?.institution_name || "VMCH"} &mdash; Internal Administration &amp; Automation System</span>
-          <div className="flex items-center gap-2">
-            <span className="font-semibold tracking-wider text-slate-700 dark:text-slate-200">NOVEA</span>
-            <span className="text-[9.5px] text-slate-400 dark:text-slate-500">Developed by Martin</span>
+      {!isReportRoute && (
+        <footer className="border-t border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 py-2.5 px-4 sm:px-6 no-print">
+          <div className="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+            <span>{branding?.institution_name || "VMCH"} &mdash; Internal Administration &amp; Automation System</span>
+            <div className="flex items-center gap-2">
+              <span className="font-semibold tracking-wider text-slate-700 dark:text-slate-200">NOVEA</span>
+              <span className="text-[9.5px] text-slate-400 dark:text-slate-500">Developed by Martin</span>
+            </div>
           </div>
-        </div>
-      </footer>
+        </footer>
+      )}
 
       <ConfirmDialog
         open={logoutConfirmOpen}

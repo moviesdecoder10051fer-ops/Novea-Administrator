@@ -4,6 +4,8 @@ import React, { useMemo } from "react";
 import { Header, Row, Table as TanStackTable, flexRender } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown, RotateCcw } from "lucide-react";
 
+export type TableDensity = "compact" | "comfortable" | "spacious";
+
 export interface VMCHTableColumnMeta {
   align?: "left" | "center" | "right";
   tabularNums?: boolean;
@@ -12,11 +14,57 @@ export interface VMCHTableColumnMeta {
   allowBlank?: boolean;
 }
 
+const DENSITY_SPEC: Record<
+  TableDensity,
+  {
+    headerH: string;
+    rowH: string;
+    innerH: string;
+    padX: string;
+    padY: string;
+    font: string;
+    cbSize: string;
+    chkWidth: number;
+  }
+> = {
+  compact: {
+    headerH: "h-[34px]",
+    rowH: "h-[25px]",
+    innerH: "h-[22px]",
+    padX: "px-2",
+    padY: "py-0",
+    font: "text-[12.5px]",
+    cbSize: "h-3.5 w-3.5",
+    chkWidth: 34,
+  },
+  comfortable: {
+    headerH: "h-[42px]",
+    rowH: "h-[35px]",
+    innerH: "h-[26px]",
+    padX: "px-2.5",
+    padY: "py-1",
+    font: "text-[13px]",
+    cbSize: "h-4 w-4",
+    chkWidth: 38,
+  },
+  spacious: {
+    headerH: "h-[52px]",
+    rowH: "h-[44px]",
+    innerH: "h-[30px]",
+    padX: "px-3",
+    padY: "py-1.5",
+    font: "text-[13px]",
+    cbSize: "h-4 w-4",
+    chkWidth: 40,
+  },
+};
+
 interface VMCHDataTableProps<T> {
   table: TanStackTable<T>;
   getRowId: (row: T) => number | string;
   loading?: boolean;
   emptyMessage?: string;
+  density?: TableDensity;
   enableSelection?: boolean;
   selectedSet?: Set<number | string>;
   allPageSelected?: boolean;
@@ -26,7 +74,6 @@ interface VMCHDataTableProps<T> {
   onAutoFitColumn?: (columnId: string) => void;
   onResetWidths?: () => void;
   hasCustomWidths?: boolean;
-  maxHeightClass?: string;
   stickyFirstDataColumn?: boolean;
   onRowClick?: (row: T) => void;
 }
@@ -36,6 +83,7 @@ export function VMCHDataTable<T>({
   getRowId,
   loading = false,
   emptyMessage = "No matching records found.",
+  density = "compact",
   enableSelection = true,
   selectedSet,
   allPageSelected = false,
@@ -45,17 +93,16 @@ export function VMCHDataTable<T>({
   onAutoFitColumn,
   onResetWidths,
   hasCustomWidths = false,
-  maxHeightClass = "max-h-[calc(100vh-260px)] min-h-[280px]",
   stickyFirstDataColumn = true,
   onRowClick,
 }: VMCHDataTableProps<T>) {
   const leafColumns = table.getVisibleLeafColumns();
   const pageRows = table.getRowModel().rows;
+  const spec = DENSITY_SPEC[density] || DENSITY_SPEC.compact;
 
-  // Calculate sticky left offsets: checkbox (40px) + first sticky column (e.g. sr_no/sl_no/full_name)
   const stickyOffsets = useMemo(() => {
     const offsets: Record<string, { left: number; isLastSticky: boolean }> = {};
-    let currentLeft = enableSelection ? 40 : 0;
+    let currentLeft = enableSelection ? spec.chkWidth : 0;
     const stickyIds: string[] = [];
 
     leafColumns.forEach((col, idx) => {
@@ -78,17 +125,17 @@ export function VMCHDataTable<T>({
       currentLeft += col.getSize();
     });
     return offsets;
-  }, [leafColumns, enableSelection, stickyFirstDataColumn]);
+  }, [leafColumns, enableSelection, stickyFirstDataColumn, spec.chkWidth]);
 
   const totalTableWidth = useMemo(() => {
     const colsWidth = leafColumns.reduce((sum, c) => sum + c.getSize(), 0);
-    return (enableSelection ? 40 : 0) + colsWidth;
-  }, [leafColumns, enableSelection]);
+    return (enableSelection ? spec.chkWidth : 0) + colsWidth;
+  }, [leafColumns, enableSelection, spec.chkWidth]);
 
   return (
-    <div className="space-y-1.5">
+    <div className="flex-1 min-h-0 flex flex-col gap-1">
       {hasCustomWidths && onResetWidths && (
-        <div className="flex justify-end">
+        <div className="flex justify-end shrink-0">
           <button
             type="button"
             onClick={onResetWidths}
@@ -103,25 +150,27 @@ export function VMCHDataTable<T>({
 
       <div
         data-testid="vmch-table-scroll-container"
-        className={`relative w-full overflow-auto rounded-[10px] border border-[var(--table-border-strong)] bg-[var(--table-row-background)] shadow-xs ${maxHeightClass}`}
+        className="relative flex-1 min-h-0 w-full overflow-auto rounded-[8px] border border-[var(--table-border-strong)] bg-[var(--table-row-background)]"
       >
         <table
           data-testid="vmch-data-table"
+          data-density={density}
           style={{ width: `${Math.max(totalTableWidth, 640)}px`, minWidth: "100%" }}
-          className="border-separate border-spacing-0 table-fixed text-[13px] text-[var(--table-text)]"
+          className={`border-separate border-spacing-0 table-fixed ${spec.font} text-[var(--table-text)]`}
         >
           <thead className="sticky top-0 z-20 bg-[var(--table-header-background)] text-[var(--table-header-foreground)]">
             {table.getHeaderGroups().map((hg) => (
-              <tr
-                key={hg.id}
-                style={{ height: "var(--table-header-height, 52px)" }}
-                className="h-[52px]"
-              >
+              <tr key={hg.id} className={spec.headerH}>
                 {enableSelection && (
                   <th
                     scope="col"
-                    style={{ width: "40px", minWidth: "40px", maxWidth: "40px", left: 0 }}
-                    className="md:sticky md:top-0 md:left-0 md:z-30 h-[52px] box-border bg-[var(--table-header-background)] border-b-2 border-b-[var(--table-header-border)] border-r border-r-[var(--table-border)] px-2 text-center align-middle"
+                    style={{
+                      width: `${spec.chkWidth}px`,
+                      minWidth: `${spec.chkWidth}px`,
+                      maxWidth: `${spec.chkWidth}px`,
+                      left: 0,
+                    }}
+                    className={`md:sticky md:top-0 md:left-0 md:z-30 ${spec.headerH} box-border bg-[var(--table-header-background)] border-b border-b-[var(--table-header-border)] border-r border-r-[var(--table-border)] px-1 text-center align-middle`}
                   >
                     <div className="flex items-center justify-center h-full">
                       <input
@@ -129,7 +178,7 @@ export function VMCHDataTable<T>({
                         checked={allPageSelected}
                         onChange={onToggleAllOnPage}
                         aria-label="Select all rows on current page"
-                        className="h-4 w-4 rounded border-[var(--table-border-strong)] accent-[var(--vm-primary,#153e75)] cursor-pointer"
+                        className={`${spec.cbSize} rounded border-[var(--table-border-strong)] accent-[var(--vm-primary,#153e75)] cursor-pointer`}
                       />
                     </div>
                   </th>
@@ -147,41 +196,50 @@ export function VMCHDataTable<T>({
                   const stickyInfo = stickyOffsets[header.column.id];
                   const colWidth = header.getSize();
                   const ariaSort =
-                    sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : header.column.getCanSort() ? "none" : undefined;
+                    sorted === "asc"
+                      ? "ascending"
+                      : sorted === "desc"
+                      ? "descending"
+                      : header.column.getCanSort()
+                      ? "none"
+                      : undefined;
 
                   return (
                     <th
                       key={header.id}
                       scope="col"
                       aria-sort={ariaSort}
-                      title={meta.fullHeaderTooltip || (typeof header.column.columnDef.header === "string" ? header.column.columnDef.header : undefined)}
+                      title={
+                        meta.fullHeaderTooltip ||
+                        (typeof header.column.columnDef.header === "string" ? header.column.columnDef.header : undefined)
+                      }
                       style={{
                         width: `${colWidth}px`,
                         minWidth: `${colWidth}px`,
                         maxWidth: `${colWidth}px`,
                         ...(stickyInfo ? { left: `${stickyInfo.left}px` } : {}),
                       }}
-                      className={`group relative h-[52px] box-border bg-[var(--table-header-background)] border-b-2 border-b-[var(--table-header-border)] border-r border-r-[var(--table-border)] last:border-r-0 px-3 py-1.5 font-semibold text-[13px] leading-[1.2] align-middle select-none ${
+                      className={`group relative ${spec.headerH} box-border bg-[var(--table-header-background)] border-b border-b-[var(--table-header-border)] border-r border-r-[var(--table-border)] last:border-r-0 ${spec.padX} ${spec.padY} font-semibold ${spec.font} leading-[1.15] align-middle select-none ${
                         stickyInfo ? "md:sticky md:top-0 md:z-30" : ""
-                      } ${stickyInfo?.isLastSticky ? "md:shadow-[2px_0_4px_-2px_rgba(0,0,0,0.12)]" : ""}`}
+                      } ${stickyInfo?.isLastSticky ? "md:shadow-[2px_0_4px_-2px_rgba(0,0,0,0.1)]" : ""}`}
                     >
-                      <div className="flex items-center justify-between gap-1.5 h-full w-full min-w-0">
+                      <div className="flex items-center justify-between gap-1 h-full w-full min-w-0">
                         {header.column.getCanSort() ? (
                           <button
                             type="button"
                             onClick={header.column.getToggleSortingHandler()}
-                            className={`flex items-center gap-1.5 w-full min-w-0 h-full ${alignCls} hover:text-[var(--vm-primary,#153e75)] dark:hover:text-blue-300 focus:outline-none`}
+                            className={`flex items-center gap-1 w-full min-w-0 h-full ${alignCls} hover:text-[var(--vm-primary,#153e75)] dark:hover:text-blue-300 focus:outline-none`}
                           >
                             <span className="line-clamp-2 break-words min-w-0">
                               {flexRender(header.column.columnDef.header, header.getContext())}
                             </span>
-                            <span className="w-4 h-4 shrink-0 inline-flex items-center justify-center">
+                            <span className="w-3.5 h-3.5 shrink-0 inline-flex items-center justify-center">
                               {sorted === "asc" ? (
-                                <ArrowUp className="w-3.5 h-3.5 text-[var(--vm-primary,#153e75)] dark:text-blue-400" />
+                                <ArrowUp className="w-3 h-3 text-[var(--vm-primary,#153e75)] dark:text-blue-400" />
                               ) : sorted === "desc" ? (
-                                <ArrowDown className="w-3.5 h-3.5 text-[var(--vm-primary,#153e75)] dark:text-blue-400" />
+                                <ArrowDown className="w-3 h-3 text-[var(--vm-primary,#153e75)] dark:text-blue-400" />
                               ) : (
-                                <ArrowUpDown className="w-3.5 h-3.5 opacity-45 group-hover:opacity-80 transition-opacity" />
+                                <ArrowUpDown className="w-3 h-3 opacity-45 group-hover:opacity-80 transition-opacity" />
                               )}
                             </span>
                           </button>
@@ -204,7 +262,7 @@ export function VMCHDataTable<T>({
                           onDoubleClick={() => onAutoFitColumn?.(header.column.id)}
                           onClick={(e) => e.stopPropagation()}
                           title="Drag to resize, double-click to auto-fit"
-                          className={`absolute right-0 top-1 bottom-1 w-1.5 cursor-col-resize select-none touch-none rounded transition-colors ${
+                          className={`absolute right-0 top-0.5 bottom-0.5 w-1.5 cursor-col-resize select-none touch-none rounded transition-colors ${
                             header.column.getIsResizing()
                               ? "bg-[var(--vm-primary,#153e75)] opacity-100"
                               : "bg-transparent group-hover:bg-[var(--table-border-strong)]/70"
@@ -218,22 +276,22 @@ export function VMCHDataTable<T>({
             ))}
           </thead>
 
-          <tbody className="divide-y divide-[var(--table-border)]">
+          <tbody>
             {loading ? (
-              Array.from({ length: 6 }).map((_, rIdx) => (
-                <tr key={`skel-${rIdx}`} className="h-[44px] bg-[var(--table-row-background)] animate-pulse">
+              Array.from({ length: 12 }).map((_, rIdx) => (
+                <tr key={`skel-${rIdx}`} className={`${spec.rowH} bg-[var(--table-row-background)] animate-pulse`}>
                   {enableSelection && (
-                    <td className="h-[44px] box-border px-2 border-r border-[var(--table-border)] text-center align-middle">
-                      <div className="h-4 w-4 rounded bg-slate-200 dark:bg-slate-700 mx-auto" />
+                    <td className={`${spec.rowH} box-border px-1 border-b border-r border-[var(--table-border)] text-center align-middle`}>
+                      <div className="h-3.5 w-3.5 rounded bg-slate-200 dark:bg-slate-700 mx-auto" />
                     </td>
                   )}
                   {leafColumns.map((col, cIdx) => (
                     <td
                       key={`skel-${rIdx}-${cIdx}`}
                       style={{ width: `${col.getSize()}px` }}
-                      className="h-[44px] box-border px-3 border-r border-[var(--table-border)] last:border-r-0 align-middle"
+                      className={`${spec.rowH} box-border ${spec.padX} border-b border-r border-[var(--table-border)] last:border-r-0 align-middle`}
                     >
-                      <div className="h-3.5 rounded bg-slate-200 dark:bg-slate-700 w-3/4" />
+                      <div className="h-3 rounded bg-slate-200 dark:bg-slate-700 w-3/4" />
                     </td>
                   ))}
                 </tr>
@@ -242,7 +300,7 @@ export function VMCHDataTable<T>({
               <tr>
                 <td
                   colSpan={leafColumns.length + (enableSelection ? 1 : 0)}
-                  className="px-4 py-12 text-center text-[13px] text-[var(--table-muted-text)] bg-[var(--table-row-background)]"
+                  className="px-4 py-10 text-center text-[13px] text-[var(--table-muted-text)] bg-[var(--table-row-background)]"
                 >
                   {emptyMessage}
                 </td>
@@ -261,14 +319,18 @@ export function VMCHDataTable<T>({
                   <tr
                     key={String(id)}
                     onClick={onRowClick ? () => onRowClick(row.original) : undefined}
-                    style={{ height: "var(--table-row-height, 44px)" }}
-                    className={`h-[44px] transition-colors duration-150 ${rowBgClass} ${onRowClick ? "cursor-pointer" : ""}`}
+                    className={`${spec.rowH} transition-colors duration-150 ${rowBgClass} ${onRowClick ? "cursor-pointer" : ""}`}
                   >
                     {enableSelection && (
                       <td
                         onClick={(e) => e.stopPropagation()}
-                        style={{ width: "40px", minWidth: "40px", maxWidth: "40px", left: 0 }}
-                        className={`md:sticky md:left-0 md:z-10 h-[44px] box-border px-2 border-r border-[var(--table-border)] text-center align-middle ${
+                        style={{
+                          width: `${spec.chkWidth}px`,
+                          minWidth: `${spec.chkWidth}px`,
+                          maxWidth: `${spec.chkWidth}px`,
+                          left: 0,
+                        }}
+                        className={`md:sticky md:left-0 md:z-10 ${spec.rowH} box-border px-1 border-b border-r border-[var(--table-border)] text-center align-middle ${
                           isSelected
                             ? "bg-[var(--table-row-selected)] shadow-[inset_3px_0_0_var(--vm-primary,#153e75)]"
                             : rIdx % 2 === 1
@@ -282,7 +344,7 @@ export function VMCHDataTable<T>({
                             checked={isSelected}
                             onChange={() => onToggleRow?.(id)}
                             aria-label={`Select row ${String(id)}`}
-                            className="h-4 w-4 rounded border-[var(--table-border-strong)] accent-[var(--vm-primary,#153e75)] cursor-pointer"
+                            className={`${spec.cbSize} rounded border-[var(--table-border-strong)] accent-[var(--vm-primary,#153e75)] cursor-pointer`}
                           />
                         </div>
                       </td>
@@ -291,7 +353,11 @@ export function VMCHDataTable<T>({
                       const meta = (cell.column.columnDef.meta || {}) as VMCHTableColumnMeta;
                       const align = meta.align || "left";
                       const alignCls =
-                        align === "center" ? "text-center justify-center" : align === "right" ? "text-right justify-end" : "text-left justify-start";
+                        align === "center"
+                          ? "text-center justify-center"
+                          : align === "right"
+                          ? "text-right justify-end"
+                          : "text-left justify-start";
                       const stickyInfo = stickyOffsets[cell.column.id];
                       const colWidth = cell.column.getSize();
                       const rawVal = cell.getValue();
@@ -308,7 +374,7 @@ export function VMCHDataTable<T>({
                             maxWidth: `${colWidth}px`,
                             ...(stickyInfo ? { left: `${stickyInfo.left}px` } : {}),
                           }}
-                          className={`h-[44px] box-border px-3 py-1.5 border-r border-[var(--table-border)] last:border-r-0 align-middle overflow-hidden ${
+                          className={`${spec.rowH} box-border ${spec.padX} ${spec.padY} border-b border-r border-[var(--table-border)] last:border-r-0 align-middle overflow-hidden ${
                             meta.tabularNums ? "tabular-nums" : ""
                           } ${
                             stickyInfo
@@ -322,7 +388,7 @@ export function VMCHDataTable<T>({
                               : ""
                           } ${stickyInfo?.isLastSticky ? "md:shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]" : ""}`}
                         >
-                          <div className={`flex items-center h-[30px] w-full min-w-0 overflow-hidden ${alignCls}`}>
+                          <div className={`flex items-center ${spec.innerH} w-full min-w-0 overflow-hidden ${alignCls}`}>
                             <div className="truncate w-full min-w-0">
                               {flexRender(cell.column.columnDef.cell, cell.getContext())}
                             </div>

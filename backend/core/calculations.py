@@ -138,13 +138,17 @@ def calculate_student_progression(
     status_note = ""
     if completion_confirmed or student_status == "Completed":
         status_note = "Completed (Confirmed)"
+        study_year_label = "Completed"
     elif study_year > duration:
         review_required = True
         status_note = "Review Required (Duration Elapsed)"
+        study_year_label = f"Year {study_year}"
     elif progression_exception and progression_exception != "none":
         status_note = f"Exception: {progression_exception.replace('_', ' ').title()}"
+        study_year_label = f"Year {study_year}"
+    else:
+        study_year_label = f"Year {study_year}"
 
-    study_year_label = f"Year {study_year}"
     display = f"{study_year_label} ({cur_period_label})"
     if review_required:
         display = f"{study_year_label} ({cur_period_label}) — Review Required"
@@ -157,6 +161,98 @@ def calculate_student_progression(
         "review_required": review_required,
         "status_note": status_note,
         "display": display,
+    }
+
+
+def derive_student_batch(
+    explicit_batch_label: str = "",
+    academic_start_date: date | None = None,
+    admission_academic_year_label: str = "",
+    programme_duration_years: int = 3,
+    extra_months: int = 0,
+    calendar_start_month: int = 6,
+    calendar_start_day: int = 1,
+) -> dict[str, Any]:
+    """
+    Authoritative student cohort batch calculation.
+    Uses explicit stored batch_label when valid; otherwise derives from admission
+    start date (or admission academic year) + configured course duration & extra months.
+    Never derives batch from current date.
+    """
+    duration = max(1, int(programme_duration_years or 3))
+    extra_m = max(0, int(extra_months or 0))
+    total_years_for_span = duration + ((extra_m + 11) // 12 if extra_m > 0 else 0)
+
+    admission_year: int | None = None
+    if academic_start_date:
+        admission_year, _, _ = get_academic_period_for_date(
+            academic_start_date, calendar_start_month, calendar_start_day
+        )
+    elif admission_academic_year_label:
+        import re
+        m = re.match(r"^\s*(\d{4})", str(admission_academic_year_label))
+        if m:
+            admission_year = int(m.group(1))
+
+    clean_explicit = (explicit_batch_label or "").strip().replace("-", "–")
+    if clean_explicit:
+        import re
+        m_exp = re.match(r"^\s*(\d{4})\s*–\s*(\d{4})\s*$", clean_explicit)
+        if m_exp:
+            start_y, end_y = int(m_exp.group(1)), int(m_exp.group(2))
+            exp_date = (
+                add_calendar_years_months(academic_start_date, duration, extra_m).isoformat()
+                if academic_start_date
+                else f"{end_y}-05-31"
+            )
+            return {
+                "batch": f"{start_y}–{end_y}",
+                "admission_year": start_y,
+                "completion_year": end_y,
+                "expected_completion_date": exp_date,
+                "duration_years": duration,
+                "extra_months": extra_m,
+                "duration_display": f"{duration} yrs" + (f" {extra_m} mos" if extra_m else ""),
+            }
+        return {
+            "batch": clean_explicit,
+            "admission_year": admission_year,
+            "completion_year": (admission_year + total_years_for_span) if admission_year else None,
+            "expected_completion_date": (
+                add_calendar_years_months(academic_start_date, duration, extra_m).isoformat()
+                if academic_start_date
+                else ""
+            ),
+            "duration_years": duration,
+            "extra_months": extra_m,
+            "duration_display": f"{duration} yrs" + (f" {extra_m} mos" if extra_m else ""),
+        }
+
+    if admission_year is None:
+        return {
+            "batch": "",
+            "admission_year": None,
+            "completion_year": None,
+            "expected_completion_date": "",
+            "duration_years": duration,
+            "extra_months": extra_m,
+            "duration_display": f"{duration} yrs" + (f" {extra_m} mos" if extra_m else ""),
+        }
+
+    completion_year = admission_year + total_years_for_span
+    exp_date = (
+        add_calendar_years_months(academic_start_date, duration, extra_m).isoformat()
+        if academic_start_date
+        else f"{completion_year}-05-31"
+    )
+    return {
+        "batch": f"{admission_year}–{completion_year}",
+        "admission_year": admission_year,
+        "completion_year": completion_year,
+        "expected_completion_date": exp_date,
+        "duration_years": duration,
+        "extra_months": extra_m,
+        "duration_display": f"{duration} yrs" + (f" {extra_m} mos" if extra_m else ""),
     }
 
 

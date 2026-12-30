@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Filter, X } from "lucide-react";
+import type { TableDensity } from "@/components/table/VMCHDataTable";
 import { ColumnOption, ColumnVisibilityMenu } from "./ColumnVisibilityMenu";
 import { ExportFormat, ExportScope, ReportExportMenu } from "./ReportExportMenu";
 
@@ -20,6 +21,8 @@ interface UnifiedReportToolbarProps {
   visibleKeys: string[];
   onVisibleKeysChange: (next: string[]) => void;
   onRestoreDefaultColumns: () => void;
+  density?: TableDensity;
+  onDensityChange?: (d: TableDensity) => void;
   onExport: (fmt: ExportFormat, scope: ExportScope) => Promise<void> | void;
   exporting?: ExportFormat | null;
   filteredCount: number;
@@ -44,6 +47,8 @@ export function UnifiedReportToolbar({
   visibleKeys,
   onVisibleKeysChange,
   onRestoreDefaultColumns,
+  density = "compact",
+  onDensityChange,
   onExport,
   exporting = null,
   filteredCount,
@@ -74,10 +79,13 @@ export function UnifiedReportToolbar({
   const dateInvalid = Boolean(dateFrom && dateTo && dateFrom > dateTo);
 
   return (
-    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 flex flex-wrap items-center justify-between gap-2">
+    <div
+      data-testid="report-toolbar"
+      className="px-0.5 py-0.5 flex flex-wrap items-center justify-between gap-1.5 shrink-0"
+    >
       {/* LEFT: Search, From Date, To Date, Filters */}
-      <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto lg:flex-1">
-        <div className="relative w-full sm:w-56">
+      <div className="flex flex-wrap items-center gap-1.5 w-full lg:w-auto lg:flex-1">
+        <div className="relative w-full sm:w-52">
           <input
             type="text"
             value={search}
@@ -85,7 +93,7 @@ export function UnifiedReportToolbar({
             placeholder="Search records..."
             aria-label="Search records"
             data-testid="report-search-input"
-            className="w-full h-[36px] rounded-[6px] border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 pr-7 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#153e75]/30"
+            className="w-full h-[30px] rounded-[6px] border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 pr-7 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#153e75]/30"
           />
           {search && (
             <button
@@ -99,31 +107,31 @@ export function UnifiedReportToolbar({
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 text-xs">
+        <div className="flex items-center gap-1 text-xs">
           <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-            From Date
+            From
           </label>
           <input
             type="date"
             aria-label="From Date"
             value={dateFrom}
             onChange={(e) => onDateFromChange(e.target.value)}
-            className={`h-[36px] rounded-[6px] border px-2 text-xs bg-white dark:bg-slate-950 ${
+            className={`h-[30px] rounded-[6px] border px-2 text-xs bg-white dark:bg-slate-950 ${
               dateInvalid ? "border-red-500" : "border-slate-300 dark:border-slate-700"
             }`}
           />
         </div>
 
-        <div className="flex items-center gap-1.5 text-xs">
+        <div className="flex items-center gap-1 text-xs">
           <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-            To Date
+            To
           </label>
           <input
             type="date"
             aria-label="To Date"
             value={dateTo}
             onChange={(e) => onDateToChange(e.target.value)}
-            className={`h-[36px] rounded-[6px] border px-2 text-xs bg-white dark:bg-slate-950 ${
+            className={`h-[30px] rounded-[6px] border px-2 text-xs bg-white dark:bg-slate-950 ${
               dateInvalid ? "border-red-500" : "border-slate-300 dark:border-slate-700"
             }`}
           />
@@ -135,7 +143,7 @@ export function UnifiedReportToolbar({
               type="button"
               data-testid="report-filters-button"
               onClick={() => setFiltersOpen((o) => !o)}
-              className={`h-[36px] inline-flex items-center gap-1.5 rounded-[6px] border px-3 text-xs font-semibold transition ${
+              className={`h-[30px] inline-flex items-center gap-1.5 rounded-[6px] border px-2.5 text-xs font-semibold transition ${
                 activeFilterCount > 0
                   ? "border-[#153e75] bg-[#153e75]/10 text-[#153e75] dark:text-blue-400"
                   : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50"
@@ -205,6 +213,8 @@ export function UnifiedReportToolbar({
           visibleKeys={visibleKeys}
           onChange={onVisibleKeysChange}
           onRestoreDefaults={onRestoreDefaultColumns}
+          density={density}
+          onDensityChange={onDensityChange}
         />
         <ReportExportMenu
           onExport={onExport}
