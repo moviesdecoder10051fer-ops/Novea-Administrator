@@ -10,7 +10,12 @@ from PIL import Image
 from pypdf import PdfReader, PdfWriter
 from weasyprint import HTML
 
-from core.calculations import calculate_employee_experience
+from core.calculations import (
+    calculate_calendar_duration,
+    calculate_employee_experience,
+    duration_from_intervals,
+    summarize_employee_experience,
+)
 from core.models import InstitutionSettings
 from employees.models import Employee
 from .models import (
@@ -97,11 +102,16 @@ def _duration_from_intervals(intervals: list[tuple[date, date]]) -> tuple[int, i
     return total_months // 12, total_months % 12
 
 
-def _load_validated_photo_data_uri(profile: EmployeeDeclarationProfile | None) -> str:
-    if not profile or not profile.photo:
+def _load_validated_photo_data_uri(profile: EmployeeDeclarationProfile | None, employee: Employee | None = None) -> str:
+    file_field = profile.photo if (profile and profile.photo) else None
+    if not file_field and employee is not None:
+        doc = employee.documents.filter(category="profile_photo").first()
+        if doc and doc.file:
+            file_field = doc.file
+    if not file_field:
         return ""
     try:
-        with profile.photo.open("rb") as f:
+        with file_field.open("rb") as f:
             raw = f.read(MAX_PHOTO_BYTES + 1)
         if len(raw) > MAX_PHOTO_BYTES:
             return ""
@@ -191,48 +201,47 @@ def serialize_employee_declaration(
             qual_single[q.degree_type] = item
 
     # Experience periods grouped by role_key + non-overlapping total teaching experience
+    exp_summary = summarize_employee_experience(employee, as_of=ref_date)
     exp_rows: dict[str, list[dict]] = {}
-    teaching_intervals: list[tuple[date, date]] = []
-    all_prev_intervals: list[tuple[date, date]] = []
-    role_intervals: dict[str, list[tuple[date, date]]] = {}
     defence_rows: dict[str, dict] = {}
     for p in employee.experience_periods.all():
+        if p.role_key in ("graded", "classified", "advisor"):
+            end_d = ref_date if p.is_ongoing else p.to_date
+            calc = calculate_calendar_duration(p.from_date, end_d, inclusive_end=True) if (p.from_date and end_d) else {"years": "", "months": "", "days": ""}
+            defence_rows[p.role_key] = {
+                "department": p.department,
+                "institution": p.institution,
+                "from": p.from_date.isoformat() if p.from_date else "",
+                "to": (end_d.isoformat() if end_d else ""),
+                "is_ongoing": p.is_ongoing,
+                "years": calc["years"],
+                "months": calc["months"],
+                "days": calc["days"],
+            }
+            continue
+
+        norm_role = "jr" if p.role_key in ("jr1", "jr2", "jr3") else p.role_key
         end_d = ref_date if p.is_ongoing else p.to_date
-        y, m = (0, 0)
-        if p.from_date and end_d and end_d >= p.from_date:
-            calc = calculate_employee_experience(p.from_date, as_of=end_d)
-            y, m = calc["years"], calc["months"]
-            all_prev_intervals.append((p.from_date, end_d))
-            if p.role_key in ("jr", "jr1", "jr2", "jr3", "sr", "tutor", "asst_prof", "assoc_prof", "professor"):
-                teaching_intervals.append((p.from_date, end_d))
-                role_intervals.setdefault(p.role_key, []).append((p.from_date, end_d))
-        row_dict = {
+        if end_d and p.is_ongoing and end_d > ref_date:
+            end_d = ref_date
+        has_dates = bool(p.from_date and end_d and end_d >= p.from_date)
+        calc = calculate_calendar_duration(p.from_date, end_d, inclusive_end=True) if has_dates else {"years": "", "months": "", "days": ""}
+        exp_rows.setdefault(norm_role, []).append({
             "department": p.department,
             "institution": p.institution,
             "from": p.from_date.isoformat() if p.from_date else "",
-            "to": p.to_date.isoformat() if p.to_date else "",
+            "to": (ref_date.isoformat() if p.is_ongoing else (p.to_date.isoformat() if p.to_date else "")),
             "is_ongoing": p.is_ongoing,
-            "years": y if (p.from_date and end_d) else "",
-            "months": m if (p.from_date and end_d) else "",
-        }
-        if p.role_key in ("graded", "classified", "advisor"):
-            defence_rows[p.role_key] = row_dict
-        else:
-            exp_rows.setdefault(p.role_key, []).append(row_dict)
+            "years": calc["years"] if has_dates else "",
+            "months": calc["months"] if has_dates else "",
+            "days": calc["days"] if has_dates else "",
+        })
 
-    tot_teach_y, tot_teach_m = _duration_from_intervals(teaching_intervals)
-    prev_y, prev_m = _duration_from_intervals(all_prev_intervals)
-    prof_intervals = list(all_prev_intervals)
-    if employee.date_of_joining:
-        vmch_end = ref_date
-        if employee.employment_status in ("Inactive", "Resigned", "Retired", "Archived") and employee.employment_end_date:
-            vmch_end = min(ref_date, employee.employment_end_date)
-        if vmch_end >= employee.date_of_joining:
-            prof_intervals.append((employee.date_of_joining, vmch_end))
-    tot_prof_y, tot_prof_m = _duration_from_intervals(prof_intervals)
+    tot_teach = exp_summary["total_recorded_teaching_experience"]
+    tot_prev = exp_summary["previous_institution_experience"]
+    tot_prof = exp_summary["total_professional_experience"]
     designation_wise_teaching = {
-        rk: f"{ry} years, {rm} months"
-        for rk, (ry, rm) in ((k, _duration_from_intervals(ivs)) for k, ivs in role_intervals.items())
+        rk: d["display"] for rk, d in exp_summary["designation_wise"].items()
     }
 
     inspections = [
@@ -270,7 +279,7 @@ def serialize_employee_declaration(
         "designation": employee.designation.title if employee.designation else "",
         "college_name": inst.institution_name,
         "city": _extract_city(inst.address),
-        "photo_data_uri": _load_validated_photo_data_uri(profile) if include_sensitive else "",
+        "photo_data_uri": _load_validated_photo_data_uri(profile, employee) if include_sensitive else "",
         "present_address": (profile.present_address if profile else "") or employee.address,
         "permanent_address": (profile.permanent_address if profile else "") or employee.address,
         "alternative_address": profile.alternative_address if profile else "",
@@ -315,10 +324,12 @@ def serialize_employee_declaration(
         "qualifications": qual_single,
         "qualification_rows": qual_rows,
         "experience_rows": exp_rows,
+        "has_teaching_history": bool(exp_rows),
         "defence": defence_rows,
-        "total_teaching_experience": f"{tot_teach_y} years, {tot_teach_m} months",
-        "previous_experience": f"{prev_y} years, {prev_m} months",
-        "total_professional_experience": f"{tot_prof_y} years, {tot_prof_m} months",
+        "total_teaching_experience": f"{tot_teach['years']} years, {tot_teach['months']} months",
+        "total_teaching_experience_full": tot_teach["display"],
+        "previous_experience": f"{tot_prev['years']} years, {tot_prev['months']} months",
+        "total_professional_experience": f"{tot_prof['years']} years, {tot_prof['months']} months",
         "designation_wise_teaching": designation_wise_teaching,
         "vmch_service": vmch_service["display"],
         "other_inspections": inspections,
@@ -447,6 +458,161 @@ def render_declaration_pdf(
         draft_mode=draft_mode or (not tpl_cfg.is_approved),
     )
 
+    with _RENDER_SEMAPHORE:
+        return HTML(string=html, url_fetcher=_safe_url_fetcher).write_pdf()
+
+
+def render_declaration_from_draft_payload(
+    payload: dict,
+    form_id: str = "faculty_sr_tutor",
+    academic_year: str = "",
+    financial_year: str = "",
+    as_of_date: date | None = None,
+    photo_bytes: bytes | None = None,
+    photo_mime: str = "image/jpeg",
+    include_sensitive: bool = True,
+    draft_mode: bool = True,
+) -> bytes:
+    """Render original declaration form (default: faculty_sr_tutor) directly from an unsaved registration draft payload."""
+    if form_id not in ALLOWED_FORMS:
+        raise ValueError(f"Unsupported form_id: {form_id}")
+
+    DeclarationTemplateConfig.ensure_defaults()
+    tpl_cfg = DeclarationTemplateConfig.objects.get(form_id=form_id)
+    ref_date = as_of_date or date.today()
+    inst = InstitutionSettings.get_solo()
+
+    personal = payload.get("personal") or {}
+    contact = payload.get("contact") or {}
+    address = payload.get("address") or {}
+    profession = payload.get("profession") or {}
+    employment = payload.get("employment") or {}
+    identifiers = payload.get("identifiers") or {}
+    declaration = payload.get("declaration") or {}
+
+    sal = (personal.get("salutation") or "").strip()
+    if sal.lower() == "none":
+        sal = ""
+    fn = (personal.get("first_name") or "").strip()
+    ln = (personal.get("last_name") or "").strip()
+    full_name = f"{sal} {fn} {ln}".strip() if fn else (personal.get("full_name") or "").strip()
+    full_name = re.sub(r"\s+", " ", full_name)
+
+    dob_val = None
+    if personal.get("date_of_birth"):
+        try:
+            dob_val = date.fromisoformat(str(personal["date_of_birth"])[:10])
+        except ValueError:
+            dob_val = None
+
+    photo_data_uri = ""
+    if include_sensitive and photo_bytes and len(photo_bytes) <= MAX_PHOTO_BYTES:
+        mime = photo_mime if photo_mime in ("image/png", "image/jpeg") else "image/jpeg"
+        photo_data_uri = f"data:{mime};base64,{base64.b64encode(photo_bytes).decode('ascii')}"
+
+    qual_rows: dict[str, list[dict]] = {"mbbs": [], "md_ms": [], "dm_mch": [], "phd": []}
+    qual_single: dict[str, dict] = {}
+    for q in payload.get("qualifications") or []:
+        dt_key = (q.get("degree_type") or "md_ms").lower()
+        if dt_key not in qual_rows:
+            dt_key = "md_ms"
+        item = {
+            "subject": q.get("subject") or q.get("specialisation") or "",
+            "year": q.get("passing_year") or q.get("year") or "",
+            "college": q.get("college_name") or q.get("college") or "",
+            "reg_no": q.get("reg_no") or profession.get("medical_council_reg_no") or "",
+            "reg_date": q.get("reg_date") or profession.get("registration_date") or "",
+            "council": q.get("council") or profession.get("medical_council_name") or "",
+        }
+        qual_rows[dt_key].append(item)
+        if dt_key not in qual_single:
+            qual_single[dt_key] = item
+
+    exp_rows: dict[str, list[dict]] = {}
+    teaching_intervals: list[tuple[date, date]] = []
+    for ex in sorted(payload.get("experiences") or [], key=lambda r: (r.get("from_date") or "", r.get("institution") or "")):
+        rk = (ex.get("role_key") or "other").lower()
+        norm_role = "jr" if rk in ("jr1", "jr2", "jr3") else rk
+        f_str = str(ex.get("from_date") or "")[:10]
+        t_str = str(ex.get("to_date") or "")[:10]
+        is_ongoing = bool(ex.get("is_ongoing"))
+        f_d = date.fromisoformat(f_str) if len(f_str) == 10 else None
+        t_d = ref_date if is_ongoing else (date.fromisoformat(t_str) if len(t_str) == 10 else None)
+        calc = calculate_calendar_duration(f_d, t_d, inclusive_end=True) if (f_d and t_d and t_d >= f_d) else None
+        if f_d and t_d and t_d >= f_d and ex.get("is_teaching", True):
+            teaching_intervals.append((f_d, t_d))
+        exp_rows.setdefault(norm_role, []).append({
+            "department": ex.get("department") or employment.get("department_name") or "",
+            "institution": ex.get("institution") or "",
+            "from": f_str,
+            "to": ref_date.isoformat() if is_ongoing else t_str,
+            "is_ongoing": is_ongoing,
+            "years": calc["years"] if calc else "",
+            "months": calc["months"] if calc else "",
+            "days": calc["days"] if calc else "",
+        })
+
+    tot_teach = duration_from_intervals(teaching_intervals, inclusive_end=True)
+    ctx = {
+        "full_name": full_name,
+        "salutation_name": re.sub(r"^\s*dr\.?\s+", "", full_name, flags=re.IGNORECASE).strip() or full_name,
+        "dob": dob_val.isoformat() if dob_val else "",
+        "age": compute_age(dob_val, ref_date),
+        "department": employment.get("department_name") or "",
+        "designation": employment.get("designation_title") or "",
+        "college_name": inst.institution_name,
+        "city": _extract_city(inst.address),
+        "photo_data_uri": photo_data_uri,
+        "present_address": address.get("present_address") or "",
+        "permanent_address": address.get("permanent_address") or address.get("present_address") or "",
+        "alternative_address": address.get("alternative_address") or "",
+        "hostel_room": address.get("hostel_room") or "",
+        "mobile": contact.get("contact_number") or "",
+        "email": contact.get("email") or "",
+        "office_phone": contact.get("office_phone") or "",
+        "home_phone": contact.get("home_phone") or "",
+        "pan": (identifiers.get("pan") or "") if include_sensitive else "",
+        "aadhaar": (identifiers.get("aadhaar") or "") if include_sensitive else "",
+        "residence_proof_verified": declaration.get("residence_proof_verified"),
+        "appointment_type": employment.get("nature_of_employment") or employment.get("employment_type") or "",
+        "time_type": employment.get("full_part_time") or "",
+        "joining_date": employment.get("date_of_joining") or "",
+        "appointment_order_attached": declaration.get("appointment_order_attached"),
+        "joining_report_verified": declaration.get("joining_report_verified"),
+        "private_practice_type": declaration.get("private_practice_type") or "",
+        "private_practice": declaration.get("private_practice") or {},
+        "retired_govt": declaration.get("retired_govt"),
+        "retired_designation": declaration.get("retired_designation") or "",
+        "last_assessment": declaration.get("last_assessment") or {},
+        "met": declaration.get("met") or {},
+        "qualifications": qual_single,
+        "qualification_rows": qual_rows,
+        "experience_rows": exp_rows,
+        "has_teaching_history": bool(exp_rows),
+        "defence": {},
+        "total_teaching_experience": f"{tot_teach['years']} years, {tot_teach['months']} months",
+        "other_inspections": [],
+        "teaching_sessions": [],
+        "previous_employment": declaration.get("previous_employment") or {},
+        "publications": declaration.get("publications") or {},
+        "oral": declaration.get("oral") or {},
+        "posters": declaration.get("posters") or "",
+        "awards": declaration.get("awards") or "",
+        "other_info": declaration.get("remarks") or "",
+        "financial_year": financial_year,
+        "assessment_year": "",
+        "form16_fy": financial_year,
+        "form16_ay": "",
+        "salary_month_rows": _build_salary_month_rows(financial_year, {}),
+        "academic_year": academic_year,
+        "submission_date": ref_date.isoformat(),
+        "documents": declaration.get("documents") or {},
+    }
+
+    html = _JINJA_ENV.get_template(f"{form_id}.html").render(
+        e=ctx,
+        draft_mode=draft_mode or (not tpl_cfg.is_approved),
+    )
     with _RENDER_SEMAPHORE:
         return HTML(string=html, url_fetcher=_safe_url_fetcher).write_pdf()
 

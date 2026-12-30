@@ -46,7 +46,7 @@ export function EmployeeSummaryPreview({
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const generatePdfBlobUrl = useCallback(
-    async (mode: "draft" | "final" | "checklist" | "combined") => {
+    async (useDraftPayload = false) => {
       setLoadingPdf(true);
       setPdfError(null);
       try {
@@ -59,10 +59,12 @@ export function EmployeeSummaryPreview({
           },
           credentials: "include",
           body: JSON.stringify({
-            mode,
+            mode: "declaration",
+            form_id: "faculty_sr_tutor",
             payload,
             draft_id: draftId || undefined,
             employee_id: employeeId || undefined,
+            use_draft_payload: useDraftPayload,
           }),
         });
         if (!res.ok) {
@@ -87,27 +89,23 @@ export function EmployeeSummaryPreview({
 
   useEffect(() => {
     const t = setTimeout(() => {
-      generatePdfBlobUrl(isEditMode ? "final" : "draft");
+      generatePdfBlobUrl(!employeeId);
     }, 0);
     return () => {
       clearTimeout(t);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [employeeId]);
 
-  const handleDownload = async (mode: "draft" | "final" | "checklist" | "combined") => {
-    const url = await generatePdfBlobUrl(mode);
+  const handleDownload = async () => {
+    const url = await generatePdfBlobUrl(!employeeId);
     if (!url) return;
+    const empCode =
+      ((payload.employment as Record<string, unknown> | undefined)?.employee_id as string) ||
+      (employeeId ? `EMP-${employeeId}` : "DRAFT");
     const a = document.createElement("a");
     a.href = url;
-    a.download =
-      mode === "final"
-        ? "Employee_Registration_Final.pdf"
-        : mode === "checklist"
-        ? "Employee_Document_Checklist.pdf"
-        : mode === "combined"
-        ? "Employee_Registration_With_Attachments.pdf"
-        : "Employee_Registration_Draft.pdf";
+    a.download = `${empCode}_Faculty_SR_Tutor_Declaration.pdf`;
     a.click();
   };
 
@@ -204,24 +202,17 @@ export function EmployeeSummaryPreview({
           <div className="flex flex-wrap gap-2 pt-2">
             <button
               type="button"
-              onClick={() => generatePdfBlobUrl(isEditMode ? "final" : "draft")}
+              onClick={() => generatePdfBlobUrl(!employeeId)}
               className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-xs font-semibold"
             >
               <RefreshCw className="h-3.5 w-3.5" /> Regenerate
             </button>
             <button
               type="button"
-              onClick={() => handleDownload(isEditMode ? "final" : "draft")}
+              onClick={handleDownload}
               className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-xs font-semibold"
             >
               <Download className="h-3.5 w-3.5" /> Download PDF
-            </button>
-            <button
-              type="button"
-              onClick={() => handleDownload("checklist")}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 py-1.5 text-xs font-semibold"
-            >
-              <FileText className="h-3.5 w-3.5" /> Checklist PDF
             </button>
             <button
               type="button"
@@ -234,18 +225,25 @@ export function EmployeeSummaryPreview({
         </div>
       </div>
 
-      {/* Real Backend A4 PDF Preview */}
+      {/* Original Faculty / SR / Tutor / Demonstrator Declaration A4 PDF Preview */}
       <div className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 space-y-2">
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+            <FileText className="h-3.5 w-3.5 text-[#153e75]" />
+            Original Declaration Preview — Faculty / SR / Tutor / Demonstrator Declaration Form
+          </span>
+          <span className="text-[11px] text-slate-500">A4 WeasyPrint PDF</span>
+        </div>
         {pdfError && <p className="text-xs text-red-600">{pdfError}</p>}
         {loadingPdf ? (
           <div className="h-[520px] flex items-center justify-center text-xs text-slate-500">
-            Generating authoritative A4 Registration PDF...
+            Generating Faculty / SR / Tutor Declaration A4 PDF...
           </div>
         ) : pdfUrl ? (
           <iframe
             ref={iframeRef}
             src={pdfUrl}
-            title="Employee Registration A4 PDF Preview"
+            title="Faculty SR Tutor Declaration A4 PDF Preview"
             className="w-full h-[640px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white"
           />
         ) : null}
@@ -277,7 +275,7 @@ export function EmployeeSummaryPreview({
             ? "Convert to Employee"
             : isEditMode
             ? "Update Employee"
-            : "Create Employee"}
+            : "Save Employee"}
         </button>
       </div>
     </div>

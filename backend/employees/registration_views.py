@@ -15,7 +15,13 @@ from rest_framework.views import APIView
 
 from accounts.permissions import CanWriteRecords
 from core.audit import log_audit
+from core.calculations import (
+    calculate_calendar_duration,
+    detect_overlapping_periods,
+    duration_from_intervals,
+)
 from core.models import Department, DepartmentUnit, Designation, InstitutionSettings
+from declarations.services import render_declaration_from_draft_payload, render_declaration_pdf
 from core.validators import (
     compose_full_name,
     validate_aadhaar,
@@ -222,6 +228,13 @@ class EmployeeDraftFinalizeView(APIView):
             validate_person_name(personal.get("father_name", ""), "Father's name")
             validate_person_name(personal.get("mother_name", ""), "Mother's name")
             validate_person_name(personal.get("spouse_name", ""), "Spouse name")
+            guardian_name = validate_person_name(personal.get("guardian_name", ""), "Guardian name")
+            guardian_relationship = (personal.get("guardian_relationship") or "").strip()[:80]
+            if guardian_relationship == "Other" and personal.get("guardian_relationship_other"):
+                guardian_relationship = f"Other: {str(personal.get('guardian_relationship_other')).strip()[:60]}"
+            mother_tongue = (personal.get("mother_tongue") or "").strip()[:100]
+            languages_known = personal.get("languages_known") if isinstance(personal.get("languages_known"), list) else []
+            profession_label = (profession.get("profession") or "").strip()[:120]
             contact_number = validate_mobile_number(contact.get("contact_number", ""), "Primary mobile")
             email = validate_email_address(contact.get("email"))
             if address.get("present_pin"):
@@ -243,6 +256,11 @@ class EmployeeDraftFinalizeView(APIView):
             "first_name": first_name,
             "last_name": last_name,
             "full_name": full_name,
+            "guardian_name": guardian_name,
+            "guardian_relationship": guardian_relationship,
+            "mother_tongue": mother_tongue,
+            "languages_known": languages_known,
+            "profession": profession_label,
             "date_of_birth": personal.get("date_of_birth"),
             "gender": personal.get("gender") or "",
             "contact_number": contact_number,
@@ -315,6 +333,12 @@ class EmployeeDraftFinalizeView(APIView):
             emp.qualifications.all().delete()
             for q in payload["qualifications"]:
                 if q.get("degree_type") or q.get("subject"):
+                    reg_d = None
+                    if q.get("reg_date"):
+                        try:
+                            reg_d = date.fromisoformat(str(q["reg_date"])[:10])
+                        except ValueError:
+                            reg_d = None
                     EmployeeQualification.objects.create(
                         employee=emp,
                         degree_type=(q.get("degree_type") or "md_ms")[:20],
@@ -322,20 +346,43 @@ class EmployeeDraftFinalizeView(APIView):
                         year=int(q["passing_year"]) if str(q.get("passing_year") or "").isdigit() else None,
                         college=(q.get("college_name") or q.get("college") or "")[:255],
                         university=(q.get("university_name") or q.get("university") or "")[:255],
+                        reg_no=(q.get("reg_no") or "")[:100],
+                        reg_date=reg_d,
+                        council=(q.get("council") or "")[:200],
                     )
 
         if isinstance(payload.get("experiences"), list):
             emp.experience_periods.all().delete()
+            can_verify = bool(request.user.role == "admin" or getattr(request.user, "can_verify_nmc_teq", False))
             for ex in payload["experiences"]:
                 if ex.get("from_date") and ex.get("institution"):
+                    is_ongoing = bool(ex.get("is_ongoing"))
+                    to_d = None
+                    if ex.get("to_date") and not is_ongoing:
+                        to_d = date.fromisoformat(str(ex["to_date"])[:10])
+                    ver_status = (ex.get("verification_status") or "Pending")[:30]
+                    is_ver_elig = ex.get("is_verified_eligible")
+                    if not can_verify:
+                        ver_status = "Pending"
+                        is_ver_elig = None
                     EmployeeExperiencePeriod.objects.create(
                         employee=emp,
-                        role_key=(ex.get("role_key") or "other")[:40],
+                        role_key=(ex.get("role_key") or "other")[:30],
+                        designation_title=(ex.get("designation_title") or "")[:150],
                         department=(ex.get("department") or "")[:150],
-                        institution=(ex.get("institution") or "")[:200],
-                        from_date=date.fromisoformat(ex["from_date"][:10]),
-                        to_date=date.fromisoformat(ex["to_date"][:10]) if ex.get("to_date") and not ex.get("is_ongoing") else None,
-                        is_ongoing=bool(ex.get("is_ongoing")),
+                        institution=(ex.get("institution") or "")[:255],
+                        institution_code=(ex.get("institution_code") or "")[:64],
+                        institution_location=(ex.get("institution_location") or "")[:255],
+                        from_date=date.fromisoformat(str(ex["from_date"])[:10]),
+                        to_date=to_d,
+                        is_ongoing=is_ongoing,
+                        appointment_type=(ex.get("appointment_type") or "")[:40],
+                        is_teaching=bool(ex.get("is_teaching", True)),
+                        pg_residency_type=(ex.get("pg_residency_type") or "")[:60],
+                        verification_status=ver_status,
+                        is_verified_eligible=is_ver_elig,
+                        certificate_document_id=ex.get("certificate_document_id") or None,
+                        remarks=str(ex.get("remarks") or ""),
                     )
 
         # Link draft documents to official employee
@@ -461,18 +508,95 @@ class EmployeeDocumentVerifyView(APIView):
         return Response(EmployeeDocumentSerializer(doc).data)
 
 
+class EmployeeExperienceSummaryView(APIView):
+    """Authoritative backend calculation for unsaved or saved experience rows."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        data = request.data or {}
+        as_of_str = str(data.get("as_of") or "")[:10]
+        try:
+            ref_date = date.fromisoformat(as_of_str) if len(as_of_str) == 10 else date.today()
+        except ValueError:
+            ref_date = date.today()
+
+        experiences = data.get("experiences") or []
+        rows = []
+        all_iv = []
+        teach_iv = []
+        verified_iv = []
+        role_iv: dict[str, list[tuple[date, date]]] = {}
+        raw_overlap = []
+
+        for idx, ex in enumerate(experiences):
+            f_str = str(ex.get("from_date") or "")[:10]
+            t_str = str(ex.get("to_date") or "")[:10]
+            is_ongoing = bool(ex.get("is_ongoing"))
+            f_d = date.fromisoformat(f_str) if len(f_str) == 10 else None
+            t_d = ref_date if is_ongoing else (date.fromisoformat(t_str) if len(t_str) == 10 else None)
+            if t_d and is_ongoing and t_d > ref_date:
+                t_d = ref_date
+            dur = calculate_calendar_duration(f_d, t_d, inclusive_end=True) if (f_d and t_d and t_d >= f_d) else {"years": 0, "months": 0, "days": 0, "display": ""}
+            rk = (ex.get("role_key") or "other").lower()
+            norm_rk = "jr" if rk in ("jr1", "jr2", "jr3") else rk
+            if f_d and t_d and t_d >= f_d:
+                all_iv.append((f_d, t_d))
+                if ex.get("is_teaching", True) and norm_rk in ("jr", "sr", "tutor", "demonstrator", "asst_prof", "assoc_prof", "professor"):
+                    teach_iv.append((f_d, t_d))
+                    role_iv.setdefault(norm_rk, []).append((f_d, t_d))
+                    if ex.get("is_verified_eligible") is True:
+                        verified_iv.append((f_d, t_d))
+                raw_overlap.append({
+                    "role_key": rk,
+                    "designation_title": ex.get("designation_title") or rk,
+                    "institution": ex.get("institution") or "",
+                    "appointment_type": ex.get("appointment_type") or "",
+                    "from_date": f_d,
+                    "eff_to_date": t_d,
+                })
+            rows.append({
+                "index": idx,
+                "years": dur["years"],
+                "months": dur["months"],
+                "days": dur["days"],
+                "display": dur["display"],
+            })
+
+        desig_wise = {
+            rk: duration_from_intervals(role_iv.get(rk, []), inclusive_end=True)
+            for rk in ("jr", "sr", "tutor", "demonstrator", "asst_prof", "assoc_prof", "professor")
+        }
+        return Response({
+            "as_of": ref_date.isoformat(),
+            "rows": rows,
+            "designation_wise": desig_wise,
+            "total_professional_experience": duration_from_intervals(all_iv, inclusive_end=True),
+            "total_recorded_teaching_experience": duration_from_intervals(teach_iv, inclusive_end=True),
+            "total_verified_eligible_teaching_experience": duration_from_intervals(verified_iv, inclusive_end=True),
+            "overlap_warnings": detect_overlapping_periods(raw_overlap),
+        })
+
+
 class EmployeeRegistrationPDFView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
         data = request.data or {}
-        mode = (data.get("mode") or "draft").lower()
-        if mode not in ("draft", "final", "checklist", "combined"):
+        mode = (data.get("mode") or "declaration").lower()
+        if mode not in ("declaration", "draft", "final", "checklist", "combined"):
             return Response({"detail": "Invalid PDF mode."}, status=status.HTTP_400_BAD_REQUEST)
 
         payload = dict(data.get("payload") or {})
         draft_id = data.get("draft_id")
         employee_id = data.get("employee_id")
+        form_id = (data.get("form_id") or "faculty_sr_tutor").strip()
+        as_of_str = str(data.get("as_of_date") or "")[:10]
+        try:
+            as_of_date = date.fromisoformat(as_of_str) if len(as_of_str) == 10 else date.today()
+        except ValueError:
+            as_of_date = date.today()
+        academic_year = str(data.get("academic_year") or "2025-2026")
+        financial_year = str(data.get("financial_year") or "2025-26")
 
         emp_obj = Employee.objects.filter(pk=employee_id).first() if employee_id else None
         draft_obj = EmployeeRegistrationDraft.objects.filter(pk=draft_id).first() if draft_id else None
@@ -500,9 +624,7 @@ class EmployeeRegistrationPDFView(APIView):
             docs_qs = EmployeeDocument.objects.filter(employee=emp_obj)
         elif draft_obj:
             docs_qs = EmployeeDocument.objects.filter(draft=draft_obj)
-        docs_data = EmployeeDocumentSerializer(docs_qs, many=True).data
 
-        # Photo lookup: uploaded profile_photo document first, then declaration profile photo
         photo_bytes = None
         photo_mime = "image/jpeg"
         photo_doc = docs_qs.filter(category="profile_photo").first()
@@ -514,55 +636,56 @@ class EmployeeRegistrationPDFView(APIView):
             except Exception:
                 photo_bytes = None
 
-        promotions = []
-        if emp_obj:
-            promotions = [
-                {
-                    "previous_designation_title": p.previous_designation.title if p.previous_designation else "—",
-                    "new_designation_title": p.new_designation.title if p.new_designation else "—",
-                    "new_department_name": p.new_department.name if p.new_department else "—",
-                    "effective_date": p.effective_date.isoformat(),
-                    "order_number": p.order_number,
-                }
-                for p in emp_obj.promotion_history.select_related("previous_designation", "new_designation", "new_department")
-            ]
-
-        inst = InstitutionSettings.get_solo()
         include_sensitive = bool(
             request.user.role == "admin" or getattr(request.user, "can_view_sensitive_declarations", False)
         )
-        base_mode = "final" if mode == "combined" and emp_obj else mode
+
+        # Page 5 default: Original Faculty/SR/Tutor Declaration PDF (never generic registration summary or appended sheets)
+        if mode in ("declaration", "draft", "final"):
+            if emp_obj and not data.get("use_draft_payload"):
+                pdf_bytes = render_declaration_pdf(
+                    employee=emp_obj,
+                    form_id=form_id,
+                    academic_year=academic_year,
+                    financial_year=financial_year,
+                    as_of_date=as_of_date,
+                    draft_mode=True,
+                )
+            else:
+                pdf_bytes = render_declaration_from_draft_payload(
+                    payload=payload,
+                    form_id=form_id,
+                    academic_year=academic_year,
+                    financial_year=financial_year,
+                    as_of_date=as_of_date,
+                    photo_bytes=photo_bytes,
+                    photo_mime=photo_mime,
+                    include_sensitive=include_sensitive,
+                    draft_mode=True,
+                )
+            emp_code = emp_obj.employee_id if emp_obj else (employment.get("employee_id") or "DRAFT")
+            fname = f"{emp_code}_Faculty_SR_Tutor_Declaration.pdf"
+            resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+            resp["Content-Disposition"] = f'inline; filename="{fname}"'
+            resp["Cache-Control"] = "no-store, private"
+            return resp
+
+        # Legacy explicit checklist / combined mode if requested outside Page 5
+        docs_data = EmployeeDocumentSerializer(docs_qs, many=True).data
+        inst = InstitutionSettings.get_solo()
         pdf_bytes = build_employee_registration_pdf(
             payload=payload,
-            mode=base_mode,
+            mode="final" if mode == "combined" and emp_obj else mode,
             draft_ref=draft_obj.draft_ref if draft_obj else "",
             employee_id=emp_obj.employee_id if emp_obj else "",
             photo_bytes=photo_bytes,
             photo_mime=photo_mime,
             documents=docs_data,
-            promotions=promotions,
+            promotions=[],
             include_sensitive=include_sensitive,
             institution_name=inst.institution_name,
         )
-
-        if mode == "combined":
-            attach_tuples = []
-            for d_obj in docs_qs:
-                if d_obj.verification_status in ("Verified", "Uploaded") and d_obj.file:
-                    try:
-                        with d_obj.file.open("rb") as af:
-                            attach_tuples.append((af.read(), d_obj.content_type or ""))
-                    except Exception:
-                        continue
-            pdf_bytes = merge_registration_with_attachments(pdf_bytes, attach_tuples)
-
-        fname_map = {
-            "draft": "Employee_Registration_Draft.pdf",
-            "final": "Employee_Registration_Final.pdf",
-            "checklist": "Employee_Document_Checklist.pdf",
-            "combined": "Employee_Registration_With_Attachments.pdf",
-        }
         resp = HttpResponse(pdf_bytes, content_type="application/pdf")
-        resp["Content-Disposition"] = f'inline; filename="{fname_map[mode]}"'
+        resp["Content-Disposition"] = 'inline; filename="Employee_Document_Checklist.pdf"'
         resp["Cache-Control"] = "no-store, private"
         return resp

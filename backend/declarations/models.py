@@ -235,6 +235,7 @@ class EmployeeExperiencePeriod(models.Model):
         ("jr3", "Junior Resident 3"),
         ("sr", "Senior Resident"),
         ("tutor", "Tutor"),
+        ("demonstrator", "Demonstrator"),
         ("asst_prof", "Asst. Professor"),
         ("assoc_prof", "Assoc. Professor"),
         ("professor", "Professor"),
@@ -245,11 +246,21 @@ class EmployeeExperiencePeriod(models.Model):
     ]
     employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="experience_periods")
     role_key = models.CharField(max_length=30, choices=ROLE_CHOICES)
+    designation_title = models.CharField(max_length=150, blank=True, default="")
     department = models.CharField(max_length=150, blank=True, default="")
     institution = models.CharField(max_length=255, blank=True, default="")
+    institution_code = models.CharField(max_length=64, blank=True, default="")
+    institution_location = models.CharField(max_length=255, blank=True, default="")
     from_date = models.DateField(null=True, blank=True)
     to_date = models.DateField(null=True, blank=True)
     is_ongoing = models.BooleanField(default=False)
+    appointment_type = models.CharField(max_length=40, blank=True, default="")
+    is_teaching = models.BooleanField(default=True)
+    pg_residency_type = models.CharField(max_length=60, blank=True, default="")
+    verification_status = models.CharField(max_length=30, blank=True, default="Pending")
+    is_verified_eligible = models.BooleanField(null=True, blank=True)
+    certificate_document_id = models.PositiveBigIntegerField(null=True, blank=True)
+    remarks = models.TextField(blank=True, default="")
 
     class Meta:
         ordering = ["from_date", "id"]

@@ -1,5 +1,5 @@
 import calendar
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 
@@ -157,4 +157,231 @@ def calculate_student_progression(
         "review_required": review_required,
         "status_note": status_note,
         "display": display,
+    }
+
+
+def add_calendar_years_months(d: date, years: int, months: int) -> date:
+    """Advance date by calendar years and months, clamping day to month length (handles Feb 29 / month-ends)."""
+    total_months = (d.year * 12 + (d.month - 1)) + (years * 12 + months)
+    y, m_zero = divmod(total_months, 12)
+    m = m_zero + 1
+    max_day = calendar.monthrange(y, m)[1]
+    return date(y, m, min(d.day, max_day))
+
+
+def calculate_calendar_duration(
+    start_date: date | None,
+    end_date: date | None,
+    inclusive_end: bool = True,
+) -> dict[str, Any]:
+    """
+    Exact calendar-aware years, months, and days between start_date and end_date.
+    With inclusive_end=True (default), 08.06.2020 to 07.06.2021 equals 1 year, 0 months, 0 days.
+    Never divides by 365 or 30.
+    """
+    if not start_date or not end_date or end_date < start_date:
+        return {"years": 0, "months": 0, "days": 0, "display": "0 years, 0 months, 0 days"}
+
+    eff_end = end_date + timedelta(days=1) if inclusive_end else end_date
+    if eff_end <= start_date:
+        return {"years": 0, "months": 0, "days": 0, "display": "0 years, 0 months, 0 days"}
+
+    years = eff_end.year - start_date.year
+    if add_calendar_years_months(start_date, years, 0) > eff_end:
+        years -= 1
+    after_years = add_calendar_years_months(start_date, years, 0)
+
+    months = (eff_end.year - after_years.year) * 12 + (eff_end.month - after_years.month)
+    if add_calendar_years_months(start_date, years, months) > eff_end:
+        months -= 1
+    after_months = add_calendar_years_months(start_date, years, months)
+
+    days = (eff_end - after_months).days
+    y_lbl = "year" if years == 1 else "years"
+    m_lbl = "month" if months == 1 else "months"
+    d_lbl = "day" if days == 1 else "days"
+    return {
+        "years": years,
+        "months": months,
+        "days": days,
+        "display": f"{years} {y_lbl}, {months} {m_lbl}, {days} {d_lbl}",
+    }
+
+
+def merge_date_intervals(intervals: list[tuple[date, date]]) -> list[tuple[date, date]]:
+    """Merge overlapping or contiguous (next-day) inclusive [start, end] date intervals."""
+    if not intervals:
+        return []
+    sorted_iv = sorted(intervals, key=lambda x: (x[0], x[1]))
+    merged = [sorted_iv[0]]
+    for s, e in sorted_iv[1:]:
+        prev_s, prev_e = merged[-1]
+        if s <= prev_e + timedelta(days=1):
+            merged[-1] = (prev_s, max(prev_e, e))
+        else:
+            merged.append((s, e))
+    return merged
+
+
+def duration_from_intervals(intervals: list[tuple[date, date]], inclusive_end: bool = True) -> dict[str, Any]:
+    """Compute total calendar years, months, days from the union of intervals without double-counting."""
+    merged = merge_date_intervals(intervals)
+    if not merged:
+        return {"years": 0, "months": 0, "days": 0, "display": "0 years, 0 months, 0 days"}
+
+    # Sum individual disjoint calendar durations carrying days/months accurately via anchor date
+    anchor = date(2000, 1, 1)
+    cursor = anchor
+    total_years = 0
+    total_months = 0
+    total_days = 0
+    for s, e in merged:
+        dur = calculate_calendar_duration(s, e, inclusive_end=inclusive_end)
+        total_years += dur["years"]
+        total_months += dur["months"]
+        total_days += dur["days"]
+        cursor = add_calendar_years_months(cursor, dur["years"], dur["months"]) + timedelta(days=dur["days"])
+
+    if len(merged) == 1:
+        return calculate_calendar_duration(merged[0][0], merged[0][1], inclusive_end=inclusive_end)
+
+    # Normalize carried days/months using calendar progression from anchor
+    return calculate_calendar_duration(anchor, cursor - timedelta(days=1), inclusive_end=True)
+
+
+def detect_overlapping_periods(periods: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return conflict warnings for overlapping full-time experience periods without deleting concurrent records."""
+    warnings: list[dict[str, Any]] = []
+    valid = [p for p in periods if p.get("from_date") and p.get("eff_to_date")]
+    for i in range(len(valid)):
+        for j in range(i + 1, len(valid)):
+            a, b = valid[i], valid[j]
+            if a["from_date"] <= b["eff_to_date"] and b["from_date"] <= a["eff_to_date"]:
+                # Only warn if both look full-time
+                if "part" not in (a.get("appointment_type") or "").lower() and "part" not in (b.get("appointment_type") or "").lower():
+                    warnings.append({
+                        "period_a": f"{a.get('designation_title') or a.get('role_key')} at {a.get('institution')}",
+                        "period_b": f"{b.get('designation_title') or b.get('role_key')} at {b.get('institution')}",
+                        "overlap_from": max(a["from_date"], b["from_date"]).isoformat(),
+                        "overlap_to": min(a["eff_to_date"], b["eff_to_date"]).isoformat(),
+                    })
+    return warnings
+
+
+TEACHING_ROLE_KEYS = {"jr", "jr1", "jr2", "jr3", "sr", "tutor", "demonstrator", "asst_prof", "assoc_prof", "professor"}
+
+
+def summarize_employee_experience(
+    employee: Any,
+    as_of: date | None = None,
+    current_institution_aliases: tuple[str, ...] = ("vmmch", "vinayaka"),
+) -> dict[str, Any]:
+    """
+    Authoritative experience summary across all EmployeeExperiencePeriod rows + current VMCH service.
+    """
+    ref_date = as_of or date.today()
+    periods = list(employee.experience_periods.all().order_by("from_date", "id"))
+    period_rows: list[dict[str, Any]] = []
+    all_intervals: list[tuple[date, date]] = []
+    teaching_intervals: list[tuple[date, date]] = []
+    verified_teaching_intervals: list[tuple[date, date]] = []
+    prev_inst_intervals: list[tuple[date, date]] = []
+    curr_inst_intervals: list[tuple[date, date]] = []
+    role_intervals: dict[str, list[tuple[date, date]]] = {}
+    raw_for_overlap: list[dict[str, Any]] = []
+
+    for p in periods:
+        if p.role_key in ("graded", "classified", "advisor"):
+            continue
+        eff_to = ref_date if p.is_ongoing else p.to_date
+        if eff_to and eff_to > ref_date and p.is_ongoing:
+            eff_to = ref_date
+        dur = calculate_calendar_duration(p.from_date, eff_to, inclusive_end=True) if (p.from_date and eff_to) else {"years": 0, "months": 0, "days": 0, "display": ""}
+
+        if p.from_date and eff_to and eff_to >= p.from_date:
+            iv = (p.from_date, eff_to)
+            all_intervals.append(iv)
+            inst_l = (p.institution or "").lower()
+            if any(alias in inst_l for alias in current_institution_aliases):
+                curr_inst_intervals.append(iv)
+            else:
+                prev_inst_intervals.append(iv)
+
+            norm_role = "jr" if p.role_key in ("jr1", "jr2", "jr3") else p.role_key
+            if p.is_teaching and norm_role in TEACHING_ROLE_KEYS:
+                teaching_intervals.append(iv)
+                role_intervals.setdefault(norm_role, []).append(iv)
+                if p.is_verified_eligible is True:
+                    verified_teaching_intervals.append(iv)
+
+            raw_for_overlap.append({
+                "role_key": p.role_key,
+                "designation_title": p.designation_title or p.get_role_key_display(),
+                "institution": p.institution,
+                "appointment_type": p.appointment_type,
+                "from_date": p.from_date,
+                "eff_to_date": eff_to,
+            })
+
+        period_rows.append({
+            "id": p.id,
+            "role_key": p.role_key,
+            "designation_title": p.designation_title or p.get_role_key_display(),
+            "department": p.department,
+            "institution": p.institution,
+            "institution_code": p.institution_code,
+            "institution_location": p.institution_location,
+            "from_date": p.from_date.isoformat() if p.from_date else "",
+            "to_date": p.to_date.isoformat() if p.to_date else "",
+            "eff_to_date": eff_to.isoformat() if eff_to else "",
+            "is_ongoing": p.is_ongoing,
+            "appointment_type": p.appointment_type,
+            "is_teaching": p.is_teaching,
+            "pg_residency_type": p.pg_residency_type,
+            "verification_status": p.verification_status,
+            "is_verified_eligible": p.is_verified_eligible,
+            "certificate_document_id": p.certificate_document_id,
+            "remarks": p.remarks,
+            "years": dur["years"],
+            "months": dur["months"],
+            "days": dur["days"],
+            "display": dur["display"],
+        })
+
+    # Include employee.date_of_joining in total professional & current institution service if no ongoing period covers it
+    if getattr(employee, "date_of_joining", None):
+        vmch_end = ref_date
+        if getattr(employee, "employment_status", "") in ("Inactive", "Resigned", "Retired", "Archived") and getattr(employee, "employment_end_date", None):
+            vmch_end = min(ref_date, employee.employment_end_date)
+        if vmch_end >= employee.date_of_joining and not curr_inst_intervals:
+            curr_inst_intervals.append((employee.date_of_joining, vmch_end))
+            all_intervals.append((employee.date_of_joining, vmch_end))
+
+    # Current designation experience: latest ongoing period or current_position_joining_date
+    ongoing = [r for r in period_rows if r["is_ongoing"]]
+    if ongoing:
+        latest = ongoing[-1]
+        cur_desig_dur = {"years": latest["years"], "months": latest["months"], "days": latest["days"], "display": latest["display"]}
+    elif getattr(employee, "current_position_joining_date", None):
+        cur_desig_dur = calculate_calendar_duration(employee.current_position_joining_date, ref_date, inclusive_end=True)
+    elif getattr(employee, "date_of_joining", None):
+        cur_desig_dur = calculate_calendar_duration(employee.date_of_joining, ref_date, inclusive_end=True)
+    else:
+        cur_desig_dur = {"years": 0, "months": 0, "days": 0, "display": "0 years, 0 months, 0 days"}
+
+    designation_wise = {}
+    for rk in ("jr", "sr", "tutor", "demonstrator", "asst_prof", "assoc_prof", "professor"):
+        designation_wise[rk] = duration_from_intervals(role_intervals.get(rk, []), inclusive_end=True)
+
+    return {
+        "as_of": ref_date.isoformat(),
+        "periods": period_rows,
+        "designation_wise": designation_wise,
+        "total_professional_experience": duration_from_intervals(all_intervals, inclusive_end=True),
+        "total_recorded_teaching_experience": duration_from_intervals(teaching_intervals, inclusive_end=True),
+        "total_verified_eligible_teaching_experience": duration_from_intervals(verified_teaching_intervals, inclusive_end=True),
+        "current_institution_service": duration_from_intervals(curr_inst_intervals, inclusive_end=True),
+        "previous_institution_experience": duration_from_intervals(prev_inst_intervals, inclusive_end=True),
+        "current_designation_experience": cur_desig_dur,
+        "overlap_warnings": detect_overlapping_periods(raw_for_overlap),
     }

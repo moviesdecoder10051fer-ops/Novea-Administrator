@@ -250,6 +250,9 @@ class MasterItem(models.Model):
         RECRUITMENT_JOB_CATEGORY = "recruitment_job_category", "Recruitment Job Category"
         INTERVIEW_TYPE = "interview_type", "Interview Type"
         INTERVIEW_PANEL = "interview_panel", "Interview Panel"
+        LANGUAGE = "language", "Language"
+        PROFESSION = "profession", "Profession"
+        RELATIONSHIP = "relationship", "Relationship"
 
     category = models.CharField(max_length=50, choices=Category.choices, db_index=True)
     code = models.CharField(max_length=40)
@@ -468,3 +471,97 @@ class AutoTriggerConfig(models.Model):
             ]
             obj.save()
         return obj
+
+
+class CountryMaster(models.Model):
+    code = models.CharField(max_length=8, unique=True, db_index=True)  # ISO-3166 alpha-2 e.g. IN
+    iso3 = models.CharField(max_length=8, blank=True, default="")
+    geoname_id = models.PositiveBigIntegerField(unique=True, null=True, blank=True)
+    name = models.CharField(max_length=150, db_index=True)
+    local_name = models.CharField(max_length=150, blank=True, default="")
+    has_districts = models.BooleanField(default=True)
+    source = models.CharField(max_length=40, default="geonames")
+    source_version = models.CharField(max_length=40, blank=True, default="")
+    is_active = models.BooleanField(default=True, db_index=True)
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.code})"
+
+
+class StateMaster(models.Model):
+    country = models.ForeignKey(CountryMaster, on_delete=models.CASCADE, related_name="states")
+    code = models.CharField(max_length=32, db_index=True)
+    full_code = models.CharField(max_length=64, unique=True, db_index=True)  # e.g. IN.22
+    geoname_id = models.PositiveBigIntegerField(null=True, blank=True, db_index=True)
+    name = models.CharField(max_length=180, db_index=True)
+    local_name = models.CharField(max_length=180, blank=True, default="")
+    location_type = models.CharField(max_length=40, default="State")
+    source = models.CharField(max_length=40, default="geonames")
+    source_version = models.CharField(max_length=40, blank=True, default="")
+    is_active = models.BooleanField(default=True, db_index=True)
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["name"]
+        indexes = [
+            models.Index(fields=["country", "is_active", "name"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.country.code})"
+
+
+class DistrictMaster(models.Model):
+    country = models.ForeignKey(CountryMaster, on_delete=models.CASCADE, related_name="districts")
+    state = models.ForeignKey(StateMaster, on_delete=models.CASCADE, null=True, blank=True, related_name="districts")
+    code = models.CharField(max_length=40, db_index=True)
+    full_code = models.CharField(max_length=96, unique=True, db_index=True)  # e.g. IN.22.637
+    geoname_id = models.PositiveBigIntegerField(null=True, blank=True, db_index=True)
+    name = models.CharField(max_length=180, db_index=True)
+    local_name = models.CharField(max_length=180, blank=True, default="")
+    location_type = models.CharField(max_length=40, default="District")
+    source = models.CharField(max_length=40, default="geonames")
+    source_version = models.CharField(max_length=40, blank=True, default="")
+    is_active = models.BooleanField(default=True, db_index=True)
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["name"]
+        indexes = [
+            models.Index(fields=["state", "is_active", "name"]),
+            models.Index(fields=["country", "is_active", "name"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.full_code})"
+
+
+class LocationMaster(models.Model):
+    country = models.ForeignKey(CountryMaster, on_delete=models.CASCADE, related_name="locations")
+    state = models.ForeignKey(StateMaster, on_delete=models.CASCADE, null=True, blank=True, related_name="locations")
+    district = models.ForeignKey(DistrictMaster, on_delete=models.CASCADE, null=True, blank=True, related_name="locations")
+    settlement_code = models.CharField(max_length=64, unique=True, db_index=True)
+    geoname_id = models.PositiveBigIntegerField(unique=True, null=True, blank=True)
+    name = models.CharField(max_length=200, db_index=True)
+    local_name = models.CharField(max_length=200, blank=True, default="")
+    location_type = models.CharField(max_length=40, default="City")  # City / Town / Village / Locality
+    population = models.BigIntegerField(default=0)
+    source = models.CharField(max_length=40, default="geonames")
+    source_version = models.CharField(max_length=40, blank=True, default="")
+    is_active = models.BooleanField(default=True, db_index=True)
+    last_synced_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["name"]
+        indexes = [
+            models.Index(fields=["district", "is_active", "name"]),
+            models.Index(fields=["state", "is_active", "name"]),
+            models.Index(fields=["country", "is_active", "name"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.settlement_code})"

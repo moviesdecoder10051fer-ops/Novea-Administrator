@@ -52,7 +52,7 @@ test.describe("Phase 1.8 / 1.8.1 Five-Step Employee Registration, Inline Layout 
 
     // Page 2 — Profession, Qualifications & Experience
     await page.getByTestId("wizard-next-btn").click();
-    await expect(page.getByText("Section A — Professional Details")).toBeVisible();
+    await expect(page.getByText("Section A — Professional Information")).toBeVisible();
     await page.getByRole("button", { name: "Add Qualification" }).click();
     await page.screenshot({ path: path.join(SHOT_DIR, "03-profession-qualification.png") });
 
@@ -79,7 +79,7 @@ test.describe("Phase 1.8 / 1.8.1 Five-Step Employee Registration, Inline Layout 
     // Page 5 — Summary & Draft PDF
     await page.getByTestId("wizard-next-btn").click();
     await expect(page.getByText("Verification Summary")).toBeVisible();
-    await expect(page.locator('iframe[title="Employee Registration A4 PDF Preview"]')).toBeVisible({
+    await expect(page.locator('iframe[title="Faculty SR Tutor Declaration A4 PDF Preview"]')).toBeVisible({
       timeout: 15000,
     });
     await page.screenshot({ path: path.join(SHOT_DIR, "09-summary-draft-pdf.png") });

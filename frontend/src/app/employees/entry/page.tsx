@@ -2,7 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -22,6 +22,13 @@ import { DynamicFormGrid, GridField } from "@/components/forms/DynamicFormGrid";
 import { EmployeeSummaryPreview } from "@/components/forms/EmployeeSummaryPreview";
 import { PromotionTimeline, type PromotionRecord } from "@/components/forms/PromotionTimeline";
 import { FacultyDeclarationSection } from "@/components/declarations/FacultyDeclarationSection";
+import {
+  CascadingLocationSelector,
+  LanguagesMultiSelect,
+  SearchableCombobox,
+  type LanguageSelection,
+  type LocationValue,
+} from "@/components/forms/MasterSelectors";
 import {
   AddressInput,
   AlphabetInput,
@@ -58,16 +65,45 @@ interface QualificationRow {
   passing_year: string;
   college_name: string;
   university_name: string;
+  reg_no?: string;
+  reg_date?: string;
+  council?: string;
 }
 
 interface ExperienceRow {
   institution: string;
+  institution_code?: string;
+  institution_location?: string;
   department: string;
   designation: string;
   role_key: string;
   from_date: string;
   to_date: string;
   is_ongoing: boolean;
+  appointment_type?: string;
+  is_teaching?: boolean;
+  pg_residency_type?: string;
+  verification_status?: string;
+  is_verified_eligible?: boolean | null;
+  certificate_document_id?: number | null;
+  remarks?: string;
+}
+
+interface MasterItemDto {
+  id?: number;
+  code: string;
+  name: string;
+  metadata?: { qualifications?: string[] };
+}
+
+interface ExpSummaryDto {
+  as_of: string;
+  rows: { index: number; years: number; months: number; days: number; display: string }[];
+  designation_wise: Record<string, { years: number; months: number; days: number; display: string }>;
+  total_professional_experience: { years: number; months: number; days: number; display: string };
+  total_recorded_teaching_experience: { years: number; months: number; days: string | number; display: string };
+  total_verified_eligible_teaching_experience: { years: number; months: number; days: number; display: string };
+  overlap_warnings: { period_a: string; period_b: string; overlap_from: string; overlap_to: string }[];
 }
 
 interface RegistrationPayload {
@@ -79,6 +115,9 @@ interface RegistrationPayload {
     father_name: string;
     mother_name: string;
     spouse_name: string;
+    guardian_name: string;
+    guardian_relationship: string;
+    guardian_relationship_other: string;
     date_of_birth: string;
     gender: string;
     blood_group: string;
@@ -87,7 +126,9 @@ interface RegistrationPayload {
     religion: string;
     mother_tongue: string;
     place_of_birth: string;
+    birth_location: LocationValue;
     languages_known: string;
+    languages_known_list: LanguageSelection[];
   };
   contact: {
     contact_number: string;
@@ -104,6 +145,7 @@ interface RegistrationPayload {
     present_state: string;
     present_pin: string;
     present_country: string;
+    present_location: LocationValue;
     same_as_present: boolean;
     permanent_address: string;
     permanent_city: string;
@@ -111,6 +153,7 @@ interface RegistrationPayload {
     permanent_state: string;
     permanent_pin: string;
     permanent_country: string;
+    permanent_location: LocationValue;
   };
   profession: {
     profession: string;
@@ -192,6 +235,9 @@ const EMPTY_PAYLOAD = (): RegistrationPayload => ({
     father_name: "",
     mother_name: "",
     spouse_name: "",
+    guardian_name: "",
+    guardian_relationship: "",
+    guardian_relationship_other: "",
     date_of_birth: "",
     gender: "",
     blood_group: "",
@@ -200,7 +246,9 @@ const EMPTY_PAYLOAD = (): RegistrationPayload => ({
     religion: "",
     mother_tongue: "",
     place_of_birth: "",
+    birth_location: { country_name: "India" },
     languages_known: "",
+    languages_known_list: [],
   },
   contact: {
     contact_number: "",
@@ -217,6 +265,7 @@ const EMPTY_PAYLOAD = (): RegistrationPayload => ({
     present_state: "Puducherry",
     present_pin: "",
     present_country: "India",
+    present_location: { country_name: "India" },
     same_as_present: false,
     permanent_address: "",
     permanent_city: "",
@@ -224,6 +273,7 @@ const EMPTY_PAYLOAD = (): RegistrationPayload => ({
     permanent_state: "Puducherry",
     permanent_pin: "",
     permanent_country: "India",
+    permanent_location: { country_name: "India" },
   },
   profession: {
     profession: "Medical Faculty",
@@ -280,7 +330,6 @@ const EMPTY_PAYLOAD = (): RegistrationPayload => ({
 
 function EmployeeEntryWizard() {
   const searchParams = useSearchParams();
-  const router = useRouter();
   const { user } = useAuth();
   const { toast } = useToast();
 
@@ -297,6 +346,11 @@ function EmployeeEntryWizard() {
   const [designations, setDesignations] = useState<Designation[]>([]);
   const [titleOptions, setTitleOptions] = useState<string[]>(DEFAULT_TITLES);
   const [extraRequired, setExtraRequired] = useState<string[]>([]);
+  const [masterItems, setMasterItems] = useState<Record<string, MasterItemDto[]>>({});
+  const [indiaStates, setIndiaStates] = useState<{ id: number; name: string }[]>([]);
+  const [expSummary, setExpSummary] = useState<ExpSummaryDto | null>(null);
+  const [savedEmployeeId, setSavedEmployeeId] = useState<number | null>(editEmpId);
+  const [editingExpIdx, setEditingExpIdx] = useState<number | null>(null);
 
   const [draftId, setDraftId] = useState<number | null>(null);
   const [draftRef, setDraftRef] = useState<string>("");
@@ -370,10 +424,11 @@ function EmployeeEntryWizard() {
       .catch(() => {});
     apiFetch<{
       configs?: { form_field_config?: { employee_required_fields?: string[] } };
-      masters?: Record<string, { name: string }[]>;
+      masters?: Record<string, MasterItemDto[]>;
     }>("/masters/options/")
       .then((res) => {
         setExtraRequired(res.configs?.form_field_config?.employee_required_fields || []);
+        setMasterItems(res.masters || {});
         const salOpts = (res.masters?.salutation || res.masters?.title || []).map((m) => m.name);
         if (salOpts.length > 0) {
           const merged = Array.from(new Set(["None", ...salOpts, ...DEFAULT_TITLES.slice(1)]));
@@ -381,8 +436,26 @@ function EmployeeEntryWizard() {
         }
       })
       .catch(() => {});
+    apiFetch<{ id: number; name: string }[]>("/locations/states/?country_code=IN")
+      .then(setIndiaStates)
+      .catch(() => {});
     refreshDraftsList();
   }, [refreshDraftsList]);
+
+  useEffect(() => {
+    if (payload.experiences.length === 0) return;
+    const timer = setTimeout(() => {
+      apiFetch<ExpSummaryDto>("/employees/experience-summary/", {
+        method: "POST",
+        body: JSON.stringify({ experiences: payload.experiences }),
+      })
+        .then(setExpSummary)
+        .catch(() => {});
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [payload.experiences]);
+
+  const activeExpSummary = payload.experiences.length > 0 ? expSummary : null;
 
   useEffect(() => {
     if (!editEmpId) return;
@@ -399,6 +472,12 @@ function EmployeeEntryWizard() {
             first_name: fName,
             last_name: lName,
             full_name: emp.full_name || composeFullName(sal, fName, lName),
+            guardian_name: (emp as unknown as { guardian_name?: string }).guardian_name || "",
+            guardian_relationship: (emp as unknown as { guardian_relationship?: string }).guardian_relationship || "",
+            mother_tongue: (emp as unknown as { mother_tongue?: string }).mother_tongue || "",
+            languages_known_list: Array.isArray((emp as unknown as { languages_known?: LanguageSelection[] }).languages_known)
+              ? ((emp as unknown as { languages_known?: LanguageSelection[] }).languages_known || [])
+              : [],
             date_of_birth: emp.date_of_birth || "",
             gender: emp.gender || "",
           },
@@ -516,6 +595,7 @@ function EmployeeEntryWizard() {
             permanent_state: prev.address.present_state,
             permanent_pin: prev.address.present_pin,
             permanent_country: prev.address.present_country,
+            permanent_location: { ...(prev.address.present_location || {}) },
           },
         };
       }
@@ -718,13 +798,13 @@ function EmployeeEntryWizard() {
         method: "POST",
         body: JSON.stringify({ payload }),
       });
+      setSavedEmployeeId(saved.id);
       setDirty(false);
       toast({
         title: isEditMode ? "Employee updated" : "Employee registered",
-        description: `${saved.employee_id} · ${saved.full_name}`,
+        description: `${saved.employee_id} · ${saved.full_name} — Declaration preview refreshed.`,
         type: "success",
       });
-      router.push("/employees");
     } catch (err) {
       toast({
         title: "Registration failed",
@@ -888,34 +968,96 @@ function EmployeeEntryWizard() {
                   />
                 </GridField>
                 <GridField width="quarter">
-                  <SmartTextInput
-                    label="Mother Tongue"
-                    value={payload.personal.mother_tongue}
-                    onChange={(v) => updateSection("personal", { mother_tongue: v })}
-                  />
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 w-full">
+                    <label htmlFor="mother-tongue-select" className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0">
+                      Mother Tongue -
+                    </label>
+                    <SearchableCombobox
+                      inputId="mother-tongue-select"
+                      ariaLabel="Mother Tongue"
+                      value={payload.personal.mother_tongue}
+                      onChange={(v) => updateSection("personal", { mother_tongue: v })}
+                      options={(masterItems.language || []).map((m) => ({ value: m.name, label: m.name }))}
+                      placeholder="Select language..."
+                    />
+                  </div>
                 </GridField>
                 <GridField width="quarter">
-                  <SmartTextInput
-                    label="Place of Birth"
-                    value={payload.personal.place_of_birth}
-                    onChange={(v) => updateSection("personal", { place_of_birth: v })}
-                  />
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 w-full">
+                    <label htmlFor="guardian-name-input" className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0">
+                      Guardian Name -
+                    </label>
+                    <input
+                      id="guardian-name-input"
+                      type="text"
+                      value={payload.personal.guardian_name}
+                      onChange={(e) => updateSection("personal", { guardian_name: e.target.value })}
+                      placeholder="Guardian full name"
+                      className="w-full h-[35px] px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] text-[14px]"
+                    />
+                  </div>
+                </GridField>
+                <GridField width="quarter">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 w-full">
+                    <label htmlFor="guardian-rel-select" className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0">
+                      Relationship -
+                    </label>
+                    <SearchableCombobox
+                      inputId="guardian-rel-select"
+                      ariaLabel="Guardian Relationship"
+                      value={payload.personal.guardian_relationship}
+                      onChange={(v) => updateSection("personal", { guardian_relationship: v })}
+                      options={(masterItems.relationship || []).map((m) => ({ value: m.name, label: m.name }))}
+                      placeholder="Select..."
+                    />
+                  </div>
+                </GridField>
+                {payload.personal.guardian_relationship === "Other" && (
+                  <GridField width="quarter">
+                    <SmartTextInput
+                      label="Specify Relationship"
+                      value={payload.personal.guardian_relationship_other}
+                      onChange={(v) => updateSection("personal", { guardian_relationship_other: v })}
+                    />
+                  </GridField>
+                )}
+
+                <GridField width="full">
+                  <div className="flex flex-col sm:flex-row sm:items-start gap-1.5 w-full">
+                    <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 sm:pt-1.5">
+                      Place of Birth -
+                    </span>
+                    <CascadingLocationSelector
+                      prefix="pob"
+                      value={payload.personal.birth_location}
+                      onChange={(loc) =>
+                        updateSection("personal", {
+                          birth_location: loc,
+                          place_of_birth: [loc.city_name, loc.district_name, loc.state_name, loc.country_name]
+                            .filter(Boolean)
+                            .join(", "),
+                        })
+                      }
+                    />
+                  </div>
                 </GridField>
 
-                <GridField width="half">
-                  <AlphabetInput
-                    label="Spouse Name"
-                    value={payload.personal.spouse_name}
-                    onChange={(v) => updateSection("personal", { spouse_name: v })}
-                  />
-                </GridField>
-                <GridField width="half">
-                  <SmartTextInput
-                    label="Languages Known"
-                    value={payload.personal.languages_known}
-                    onChange={(v) => updateSection("personal", { languages_known: v })}
-                    placeholder="English, Tamil"
-                  />
+                <GridField width="full">
+                  <div className="flex flex-col sm:flex-row sm:items-start gap-1.5 w-full">
+                    <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 sm:pt-1.5">
+                      Languages Known -
+                    </span>
+                    <LanguagesMultiSelect
+                      value={payload.personal.languages_known_list}
+                      onChange={(list) =>
+                        updateSection("personal", {
+                          languages_known_list: list,
+                          languages_known: list.map((l) => l.name).join(", "),
+                        })
+                      }
+                      options={(masterItems.language || []).map((m) => ({ code: m.code, name: m.name }))}
+                    />
+                  </div>
                 </GridField>
               </DynamicFormGrid>
             </section>
@@ -956,11 +1098,19 @@ function EmployeeEntryWizard() {
                   />
                 </GridField>
                 <GridField width="third">
-                  <SmartTextInput
-                    label="Relationship"
-                    value={payload.contact.emergency_relationship}
-                    onChange={(v) => updateSection("contact", { emergency_relationship: v })}
-                  />
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 w-full">
+                    <label htmlFor="emergency-rel-select" className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0">
+                      Relationship -
+                    </label>
+                    <SearchableCombobox
+                      inputId="emergency-rel-select"
+                      ariaLabel="Emergency Relationship"
+                      value={payload.contact.emergency_relationship}
+                      onChange={(v) => updateSection("contact", { emergency_relationship: v })}
+                      options={(masterItems.relationship || []).map((m) => ({ value: m.name, label: m.name }))}
+                      placeholder="Select..."
+                    />
+                  </div>
                 </GridField>
                 <GridField width="third">
                   <PhoneInput
@@ -1001,30 +1151,31 @@ function EmployeeEntryWizard() {
                   />
                 </GridField>
 
-                <GridField width="quarter">
-                  <SmartTextInput
-                    label="City"
-                    value={payload.address.present_city}
-                    onChange={(v) => updateSection("address", { present_city: v })}
-                  />
-                </GridField>
-                <GridField width="quarter">
-                  <SmartTextInput
-                    label="District"
-                    value={payload.address.present_district}
-                    onChange={(v) => updateSection("address", { present_district: v })}
-                  />
-                </GridField>
-                <GridField width="quarter">
-                  <SmartTextInput
-                    label="State"
-                    value={payload.address.present_state}
-                    onChange={(v) => updateSection("address", { present_state: v })}
-                  />
+                <GridField width="full">
+                  <div className="flex flex-col sm:flex-row sm:items-start gap-1.5 w-full">
+                    <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 sm:pt-1.5">
+                      Present Location -
+                    </span>
+                    <div className="flex-1 space-y-1.5">
+                      <CascadingLocationSelector
+                        prefix="present"
+                        value={payload.address.present_location}
+                        onChange={(loc) =>
+                          updateSection("address", {
+                            present_location: loc,
+                            present_country: loc.country_name || "India",
+                            present_state: loc.state_name || "",
+                            present_district: loc.district_name || "",
+                            present_city: loc.city_name || "",
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
                 </GridField>
                 <GridField width="small">
                   <NumericInput
-                    label="PIN"
+                    label="Present PIN"
                     maxLength={6}
                     value={payload.address.present_pin}
                     error={validatePinCode(payload.address.present_pin, payload.address.present_country)}
@@ -1032,30 +1183,32 @@ function EmployeeEntryWizard() {
                   />
                 </GridField>
 
-                <GridField width="quarter">
-                  <SmartTextInput
-                    label="Permanent City"
-                    value={payload.address.permanent_city}
-                    onChange={(v) => updateSection("address", { permanent_city: v })}
-                  />
-                </GridField>
-                <GridField width="quarter">
-                  <SmartTextInput
-                    label="District"
-                    value={payload.address.permanent_district}
-                    onChange={(v) => updateSection("address", { permanent_district: v })}
-                  />
-                </GridField>
-                <GridField width="quarter">
-                  <SmartTextInput
-                    label="State"
-                    value={payload.address.permanent_state}
-                    onChange={(v) => updateSection("address", { permanent_state: v })}
-                  />
+                <GridField width="full">
+                  <div className="flex flex-col sm:flex-row sm:items-start gap-1.5 w-full">
+                    <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0 sm:pt-1.5">
+                      Permanent Location -
+                    </span>
+                    <div className="flex-1 space-y-1.5">
+                      <CascadingLocationSelector
+                        prefix="permanent"
+                        disabled={payload.address.same_as_present}
+                        value={payload.address.permanent_location}
+                        onChange={(loc) =>
+                          updateSection("address", {
+                            permanent_location: loc,
+                            permanent_country: loc.country_name || "India",
+                            permanent_state: loc.state_name || "",
+                            permanent_district: loc.district_name || "",
+                            permanent_city: loc.city_name || "",
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
                 </GridField>
                 <GridField width="small">
                   <NumericInput
-                    label="PIN"
+                    label="Permanent PIN"
                     maxLength={6}
                     value={payload.address.permanent_pin}
                     error={validatePinCode(payload.address.permanent_pin, payload.address.permanent_country)}
@@ -1072,36 +1225,75 @@ function EmployeeEntryWizard() {
           <div className="space-y-2">
             <section className="rounded-[6px] border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 sm:p-3 space-y-2">
               <h2 className="text-[14.5px] font-bold border-b border-slate-200 dark:border-slate-800 pb-1">
-                Section A — Professional Details
+                Section A — Professional Information
               </h2>
               <DynamicFormGrid>
                 <GridField width="third">
-                  <SmartTextInput
-                    label="Profession"
-                    value={payload.profession.profession}
-                    onChange={(v) => updateSection("profession", { profession: v })}
-                  />
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 w-full">
+                    <label htmlFor="prof-select" className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0">
+                      Profession -
+                    </label>
+                    <SearchableCombobox
+                      inputId="prof-select"
+                      ariaLabel="Profession"
+                      value={payload.profession.profession}
+                      onChange={(v) => updateSection("profession", { profession: v })}
+                      options={(masterItems.profession || []).map((m) => ({ value: m.name, label: m.name }))}
+                      placeholder="Select profession..."
+                    />
+                  </div>
                 </GridField>
                 <GridField width="third">
-                  <SmartTextInput
-                    label="Qualification"
-                    value={payload.profession.highest_qualification}
-                    onChange={(v) => updateSection("profession", { highest_qualification: v })}
-                  />
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 w-full">
+                    <label htmlFor="qual-select" className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0">
+                      Qualification -
+                    </label>
+                    <SearchableCombobox
+                      inputId="qual-select"
+                      ariaLabel="Qualification"
+                      value={payload.profession.highest_qualification}
+                      onChange={(v) => updateSection("profession", { highest_qualification: v })}
+                      options={(masterItems.qualification || []).map((m) => ({ value: m.name, label: m.name }))}
+                      placeholder="Select qualification..."
+                    />
+                  </div>
                 </GridField>
                 <GridField width="third">
-                  <SmartTextInput
-                    label="Specialisation"
-                    value={payload.profession.specialisation}
-                    onChange={(v) => updateSection("profession", { specialisation: v })}
-                  />
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 w-full">
+                    <label htmlFor="spec-select" className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0">
+                      Specialisation -
+                    </label>
+                    <SearchableCombobox
+                      inputId="spec-select"
+                      ariaLabel="Specialisation"
+                      value={payload.profession.specialisation}
+                      onChange={(v) => updateSection("profession", { specialisation: v })}
+                      options={(masterItems.specialization || [])
+                        .filter((m) => {
+                          const q = payload.profession.highest_qualification;
+                          const allowed = m.metadata?.qualifications;
+                          if (!q || !allowed || allowed.length === 0) return true;
+                          return allowed.some((a) => a.toLowerCase() === q.toLowerCase());
+                        })
+                        .map((m) => ({ value: m.name, label: m.name }))}
+                      placeholder="Select specialisation..."
+                    />
+                  </div>
                 </GridField>
                 <GridField width="third">
-                  <SmartTextInput
-                    label="Medical Council"
-                    value={payload.profession.medical_council_name}
-                    onChange={(v) => updateSection("profession", { medical_council_name: v })}
-                  />
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 w-full">
+                    <label htmlFor="council-select" className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0">
+                      Medical Council -
+                    </label>
+                    <SearchableCombobox
+                      inputId="council-select"
+                      ariaLabel="Medical Council"
+                      value={payload.profession.medical_council_name}
+                      onChange={(v) => updateSection("profession", { medical_council_name: v })}
+                      options={(masterItems.medical_council || []).map((m) => ({ value: m.name, label: m.name }))}
+                      placeholder="Select medical council..."
+                    />
+                  </div>
                 </GridField>
                 <GridField width="third">
                   <SmartTextInput
@@ -1111,11 +1303,19 @@ function EmployeeEntryWizard() {
                   />
                 </GridField>
                 <GridField width="third">
-                  <SmartTextInput
-                    label="Reg. State"
-                    value={payload.profession.registration_state}
-                    onChange={(v) => updateSection("profession", { registration_state: v })}
-                  />
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 w-full">
+                    <label htmlFor="reg-state-select" className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0">
+                      Reg. State -
+                    </label>
+                    <SearchableCombobox
+                      inputId="reg-state-select"
+                      ariaLabel="Registration State"
+                      value={payload.profession.registration_state}
+                      onChange={(v) => updateSection("profession", { registration_state: v })}
+                      options={indiaStates.map((s) => ({ value: s.name, label: s.name }))}
+                      placeholder="Select state..."
+                    />
+                  </div>
                 </GridField>
                 <GridField width="dob">
                   <SegmentedDateInput
@@ -1156,7 +1356,16 @@ function EmployeeEntryWizard() {
                       ...p,
                       qualifications: [
                         ...p.qualifications,
-                        { degree_type: "mbbs", subject: "", passing_year: "", college_name: "", university_name: "" },
+                        {
+                          degree_type: "mbbs",
+                          subject: "",
+                          passing_year: "",
+                          college_name: "",
+                          university_name: "",
+                          reg_no: "",
+                          reg_date: "",
+                          council: "",
+                        },
                       ],
                     }))
                   }
@@ -1206,17 +1415,25 @@ function EmployeeEntryWizard() {
                         />
                       </GridField>
                       <GridField width="third">
-                        <SmartTextInput
-                          label="Specialisation"
-                          value={q.subject}
-                          onChange={(v) =>
-                            setPayload((p) => {
-                              const next = [...p.qualifications];
-                              next[idx] = { ...next[idx], subject: v };
-                              return { ...p, qualifications: next };
-                            })
-                          }
-                        />
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 w-full">
+                          <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0">
+                            Specialisation -
+                          </span>
+                          <SearchableCombobox
+                            ariaLabel={`Qualification ${idx + 1} Specialisation`}
+                            value={q.subject}
+                            onChange={(v) =>
+                              setPayload((p) => {
+                                const next = [...p.qualifications];
+                                next[idx] = { ...next[idx], subject: v };
+                                return { ...p, qualifications: next };
+                              })
+                            }
+                            options={(masterItems.specialization || []).map((m) => ({ value: m.name, label: m.name }))}
+                            placeholder="Select..."
+                            allowCustomFallback
+                          />
+                        </div>
                       </GridField>
                       <GridField width="small">
                         <NumericInput
@@ -1258,157 +1475,446 @@ function EmployeeEntryWizard() {
                           }
                         />
                       </GridField>
+                      <GridField width="third">
+                        <SmartTextInput
+                          label="Reg. No."
+                          value={q.reg_no || ""}
+                          onChange={(v) =>
+                            setPayload((p) => {
+                              const next = [...p.qualifications];
+                              next[idx] = { ...next[idx], reg_no: v };
+                              return { ...p, qualifications: next };
+                            })
+                          }
+                        />
+                      </GridField>
+                      <GridField width="dob">
+                        <SegmentedDateInput
+                          label="Reg. Date"
+                          value={q.reg_date || ""}
+                          onChange={(v) =>
+                            setPayload((p) => {
+                              const next = [...p.qualifications];
+                              next[idx] = { ...next[idx], reg_date: v };
+                              return { ...p, qualifications: next };
+                            })
+                          }
+                        />
+                      </GridField>
+                      <GridField width="third">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 w-full">
+                          <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0">
+                            Council -
+                          </span>
+                          <SearchableCombobox
+                            ariaLabel={`Qualification ${idx + 1} Medical Council`}
+                            value={q.council || ""}
+                            onChange={(v) =>
+                              setPayload((p) => {
+                                const next = [...p.qualifications];
+                                next[idx] = { ...next[idx], council: v };
+                                return { ...p, qualifications: next };
+                              })
+                            }
+                            options={(masterItems.medical_council || []).map((m) => ({ value: m.name, label: m.name }))}
+                            placeholder="Select council..."
+                          />
+                        </div>
+                      </GridField>
                     </DynamicFormGrid>
                   </div>
                 ))
               )}
             </section>
 
+            {/* Section C — Teaching Experience History */}
             <section className="rounded-[6px] border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 sm:p-3 space-y-2">
               <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-1">
-                <h2 className="text-[14.5px] font-bold">Section C — Previous Employment</h2>
+                <h2 className="text-[14.5px] font-bold">Section C — Teaching Experience History</h2>
                 <button
                   type="button"
-                  onClick={() =>
+                  data-testid="add-teaching-exp-btn"
+                  onClick={() => {
+                    const newIdx = payload.experiences.length;
                     setPayload((p) => ({
                       ...p,
                       experiences: [
                         ...p.experiences,
                         {
-                          institution: "",
-                          department: "",
-                          designation: "",
+                          institution: "VMMCH",
+                          institution_code: "INST_VMMCH",
+                          institution_location: "Karaikal, Puducherry",
+                          department: departments.find((d) => String(d.id) === p.employment.department)?.name || "",
+                          designation: "Assistant Professor",
                           role_key: "asst_prof",
                           from_date: "",
                           to_date: "",
                           is_ongoing: false,
+                          appointment_type: "Regular",
+                          is_teaching: true,
+                          pg_residency_type: "",
+                          verification_status: "Pending",
+                          is_verified_eligible: null,
+                          remarks: "",
                         },
                       ],
-                    }))
-                  }
+                    }));
+                    setEditingExpIdx(newIdx);
+                    setDirty(true);
+                  }}
                   className="inline-flex items-center gap-1 rounded-[6px] bg-[#153e75] px-2.5 py-1 text-xs font-semibold text-white"
                 >
-                  <Plus className="h-3.5 w-3.5" /> Add Experience
+                  <Plus className="h-3.5 w-3.5" /> Add Teaching Experience
                 </button>
               </div>
+
               {payload.experiences.length === 0 ? (
-                <p className="text-xs text-slate-500">No previous employment records added.</p>
+                <p className="text-xs text-slate-500">No teaching experience periods added yet.</p>
               ) : (
-                payload.experiences.map((ex, idx) => (
-                  <div key={idx} className="rounded-[6px] border border-slate-300 dark:border-slate-700 p-2.5 space-y-2">
-                    <div className="flex justify-between items-center text-xs">
-                      <strong>Experience #{idx + 1}</strong>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPayload((p) => ({
-                            ...p,
-                            experiences: p.experiences.filter((_, i) => i !== idx),
-                          }))
-                        }
-                        className="text-red-600 inline-flex items-center gap-1"
-                      >
-                        <Trash2 className="h-3 w-3" /> Remove
-                      </button>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs border-collapse border border-slate-200 dark:border-slate-700">
+                    <thead>
+                      <tr className="bg-slate-100 dark:bg-slate-800 text-left">
+                        <th className="p-1.5 border border-slate-200 dark:border-slate-700">Sl.</th>
+                        <th className="p-1.5 border border-slate-200 dark:border-slate-700">Designation</th>
+                        <th className="p-1.5 border border-slate-200 dark:border-slate-700">Department</th>
+                        <th className="p-1.5 border border-slate-200 dark:border-slate-700">Institution</th>
+                        <th className="p-1.5 border border-slate-200 dark:border-slate-700">From</th>
+                        <th className="p-1.5 border border-slate-200 dark:border-slate-700">To</th>
+                        <th className="p-1.5 border border-slate-200 dark:border-slate-700 text-center">Y</th>
+                        <th className="p-1.5 border border-slate-200 dark:border-slate-700 text-center">M</th>
+                        <th className="p-1.5 border border-slate-200 dark:border-slate-700 text-center">D</th>
+                        <th className="p-1.5 border border-slate-200 dark:border-slate-700">Verification</th>
+                        <th className="p-1.5 border border-slate-200 dark:border-slate-700">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {payload.experiences.map((ex, idx) => {
+                        const rowCalc = activeExpSummary?.rows?.[idx];
+                        const fmtD = (iso: string) =>
+                          iso && /^\d{4}-\d{2}-\d{2}$/.test(iso)
+                            ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`
+                            : "—";
+                        return (
+                          <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                            <td className="p-1.5 border border-slate-200 dark:border-slate-700">{idx + 1}</td>
+                            <td className="p-1.5 border border-slate-200 dark:border-slate-700 font-medium">
+                              {ex.designation || ex.role_key}
+                              {ex.is_teaching === false && (
+                                <span className="ml-1 text-[10px] px-1 rounded bg-slate-200 dark:bg-slate-700">Non-Teach</span>
+                              )}
+                            </td>
+                            <td className="p-1.5 border border-slate-200 dark:border-slate-700">{ex.department || "—"}</td>
+                            <td className="p-1.5 border border-slate-200 dark:border-slate-700">{ex.institution || "—"}</td>
+                            <td className="p-1.5 border border-slate-200 dark:border-slate-700">{fmtD(ex.from_date)}</td>
+                            <td className="p-1.5 border border-slate-200 dark:border-slate-700">
+                              {ex.is_ongoing ? "Currently Working" : fmtD(ex.to_date)}
+                            </td>
+                            <td className="p-1.5 border border-slate-200 dark:border-slate-700 text-center font-semibold">
+                              {rowCalc ? rowCalc.years : "—"}
+                            </td>
+                            <td className="p-1.5 border border-slate-200 dark:border-slate-700 text-center font-semibold">
+                              {rowCalc ? rowCalc.months : "—"}
+                            </td>
+                            <td className="p-1.5 border border-slate-200 dark:border-slate-700 text-center font-semibold">
+                              {rowCalc ? rowCalc.days : "—"}
+                            </td>
+                            <td className="p-1.5 border border-slate-200 dark:border-slate-700">
+                              <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                                {ex.verification_status || "Pending"}
+                              </span>
+                            </td>
+                            <td className="p-1.5 border border-slate-200 dark:border-slate-700 space-x-2 whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => setEditingExpIdx(editingExpIdx === idx ? null : idx)}
+                                className="text-[#153e75] dark:text-blue-400 font-semibold"
+                              >
+                                {editingExpIdx === idx ? "Done" : "Edit"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (window.confirm("Remove this experience entry?")) {
+                                    setPayload((p) => ({
+                                      ...p,
+                                      experiences: p.experiences.filter((_, i) => i !== idx),
+                                    }));
+                                    if (editingExpIdx === idx) setEditingExpIdx(null);
+                                  }
+                                }}
+                                className="text-red-600 font-semibold"
+                              >
+                                Remove
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {editingExpIdx !== null && payload.experiences[editingExpIdx] && (
+                (() => {
+                  const idx = editingExpIdx;
+                  const ex = payload.experiences[idx];
+                  return (
+                    <div className="rounded-[6px] border border-[#153e75]/40 bg-slate-50/70 dark:bg-slate-800/40 p-2.5 space-y-2">
+                      <div className="flex justify-between items-center text-xs">
+                        <strong>Editing Experience #{idx + 1}</strong>
+                        <button
+                          type="button"
+                          onClick={() => setEditingExpIdx(null)}
+                          className="text-xs font-semibold text-[#153e75] dark:text-blue-400"
+                        >
+                          Close Editor
+                        </button>
+                      </div>
+                      <DynamicFormGrid>
+                        <GridField width="third">
+                          <MasterDropdown
+                            label="Designation"
+                            value={ex.role_key}
+                            onChange={(v) => {
+                              const labelMap: Record<string, string> = {
+                                jr: "Junior Resident",
+                                sr: "Senior Resident",
+                                tutor: "Tutor",
+                                demonstrator: "Demonstrator",
+                                asst_prof: "Assistant Professor",
+                                assoc_prof: "Associate Professor",
+                                professor: "Professor",
+                                other: "Other",
+                              };
+                              setPayload((p) => {
+                                const next = [...p.experiences];
+                                next[idx] = { ...next[idx], role_key: v, designation: labelMap[v] || v };
+                                return { ...p, experiences: next };
+                              });
+                            }}
+                            options={[
+                              { value: "jr", label: "Junior Resident" },
+                              { value: "sr", label: "Senior Resident" },
+                              { value: "tutor", label: "Tutor" },
+                              { value: "demonstrator", label: "Demonstrator" },
+                              { value: "asst_prof", label: "Assistant Professor" },
+                              { value: "assoc_prof", label: "Associate Professor" },
+                              { value: "professor", label: "Professor" },
+                            ]}
+                          />
+                        </GridField>
+                        <GridField width="third">
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 w-full">
+                            <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0">
+                              Department -
+                            </span>
+                            <SearchableCombobox
+                              ariaLabel={`Experience ${idx + 1} Department`}
+                              value={ex.department}
+                              onChange={(v) =>
+                                setPayload((p) => {
+                                  const next = [...p.experiences];
+                                  next[idx] = { ...next[idx], department: v };
+                                  return { ...p, experiences: next };
+                                })
+                              }
+                              options={departments.map((d) => ({ value: d.name, label: d.name }))}
+                              placeholder="Select department..."
+                              allowCustomFallback
+                            />
+                          </div>
+                        </GridField>
+                        <GridField width="third">
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 w-full">
+                            <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0">
+                              Institution -
+                            </span>
+                            <SearchableCombobox
+                              ariaLabel={`Experience ${idx + 1} Institution`}
+                              value={ex.institution}
+                              onChange={(v) =>
+                                setPayload((p) => {
+                                  const next = [...p.experiences];
+                                  next[idx] = { ...next[idx], institution: v };
+                                  return { ...p, experiences: next };
+                                })
+                              }
+                              options={(masterItems.institution || []).map((m) => ({ value: m.name, label: m.name }))}
+                              placeholder="Select or type institution..."
+                              allowCustomFallback
+                              customFallbackLabel="Use external institution"
+                            />
+                          </div>
+                        </GridField>
+                        <GridField width="dob">
+                          <SegmentedDateInput
+                            label="From"
+                            value={ex.from_date}
+                            onChange={(v) =>
+                              setPayload((p) => {
+                                const next = [...p.experiences];
+                                next[idx] = { ...next[idx], from_date: v };
+                                return { ...p, experiences: next };
+                              })
+                            }
+                          />
+                        </GridField>
+                        <GridField width="dob">
+                          <SegmentedDateInput
+                            label="To"
+                            disabled={ex.is_ongoing}
+                            value={ex.is_ongoing ? "" : ex.to_date}
+                            onChange={(v) =>
+                              setPayload((p) => {
+                                const next = [...p.experiences];
+                                next[idx] = { ...next[idx], to_date: v };
+                                return { ...p, experiences: next };
+                              })
+                            }
+                          />
+                        </GridField>
+                        <GridField width="quarter">
+                          <label className="inline-flex items-center gap-1.5 text-xs font-semibold h-[35px] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={ex.is_ongoing}
+                              onChange={(e) =>
+                                setPayload((p) => {
+                                  const next = [...p.experiences];
+                                  next[idx] = {
+                                    ...next[idx],
+                                    is_ongoing: e.target.checked,
+                                    to_date: e.target.checked ? "" : next[idx].to_date,
+                                  };
+                                  return { ...p, experiences: next };
+                                })
+                              }
+                              className="h-3.5 w-3.5 rounded border-slate-400"
+                            />
+                            Currently Working
+                          </label>
+                        </GridField>
+                        <GridField width="quarter">
+                          <MasterDropdown
+                            label="Type"
+                            value={ex.appointment_type || "Regular"}
+                            onChange={(v) =>
+                              setPayload((p) => {
+                                const next = [...p.experiences];
+                                next[idx] = { ...next[idx], appointment_type: v };
+                                return { ...p, experiences: next };
+                              })
+                            }
+                            options={["Regular", "Contractual", "Ad-hoc", "Visiting"].map((t) => ({ value: t, label: t }))}
+                          />
+                        </GridField>
+                        <GridField width="quarter">
+                          <MasterDropdown
+                            label="Teaching"
+                            value={ex.is_teaching === false ? "Non-Teaching" : "Teaching"}
+                            onChange={(v) =>
+                              setPayload((p) => {
+                                const next = [...p.experiences];
+                                next[idx] = { ...next[idx], is_teaching: v === "Teaching" };
+                                return { ...p, experiences: next };
+                              })
+                            }
+                            options={[
+                              { value: "Teaching", label: "Teaching" },
+                              { value: "Non-Teaching", label: "Non-Teaching" },
+                            ]}
+                          />
+                        </GridField>
+                        <GridField width="quarter">
+                          <MasterDropdown
+                            label="PG Residency"
+                            value={ex.pg_residency_type || ""}
+                            onChange={(v) =>
+                              setPayload((p) => {
+                                const next = [...p.experiences];
+                                next[idx] = { ...next[idx], pg_residency_type: v };
+                                return { ...p, experiences: next };
+                              })
+                            }
+                            options={[
+                              { value: "", label: "Not Applicable" },
+                              { value: "PG Residency (MD/MS)", label: "PG Residency (MD/MS)" },
+                              { value: "PG Residency (DNB)", label: "PG Residency (DNB)" },
+                              { value: "Non-PG JR", label: "Non-PG Junior Resident" },
+                            ]}
+                          />
+                        </GridField>
+                        <GridField width="half">
+                          <SmartTextInput
+                            label="Remarks"
+                            value={ex.remarks || ""}
+                            onChange={(v) =>
+                              setPayload((p) => {
+                                const next = [...p.experiences];
+                                next[idx] = { ...next[idx], remarks: v };
+                                return { ...p, experiences: next };
+                              })
+                            }
+                          />
+                        </GridField>
+                      </DynamicFormGrid>
                     </div>
-                    <DynamicFormGrid>
-                      <GridField width="half">
-                        <SmartTextInput
-                          label="Institution"
-                          value={ex.institution}
-                          onChange={(v) =>
-                            setPayload((p) => {
-                              const next = [...p.experiences];
-                              next[idx] = { ...next[idx], institution: v };
-                              return { ...p, experiences: next };
-                            })
-                          }
-                        />
-                      </GridField>
-                      <GridField width="quarter">
-                        <SmartTextInput
-                          label="Department"
-                          value={ex.department}
-                          onChange={(v) =>
-                            setPayload((p) => {
-                              const next = [...p.experiences];
-                              next[idx] = { ...next[idx], department: v };
-                              return { ...p, experiences: next };
-                            })
-                          }
-                        />
-                      </GridField>
-                      <GridField width="quarter">
-                        <MasterDropdown
-                          label="Role"
-                          value={ex.role_key}
-                          onChange={(v) =>
-                            setPayload((p) => {
-                              const next = [...p.experiences];
-                              next[idx] = { ...next[idx], role_key: v, designation: v };
-                              return { ...p, experiences: next };
-                            })
-                          }
-                          options={[
-                            { value: "jr", label: "Junior Resident" },
-                            { value: "sr", label: "Senior Resident" },
-                            { value: "tutor", label: "Tutor" },
-                            { value: "asst_prof", label: "Assistant Professor" },
-                            { value: "assoc_prof", label: "Associate Professor" },
-                            { value: "professor", label: "Professor" },
-                          ]}
-                        />
-                      </GridField>
-                      <GridField width="dob">
-                        <SegmentedDateInput
-                          label="From"
-                          value={ex.from_date}
-                          onChange={(v) =>
-                            setPayload((p) => {
-                              const next = [...p.experiences];
-                              next[idx] = { ...next[idx], from_date: v };
-                              return { ...p, experiences: next };
-                            })
-                          }
-                        />
-                      </GridField>
-                      <GridField width="dob">
-                        <SegmentedDateInput
-                          label="To"
-                          value={ex.to_date}
-                          onChange={(v) =>
-                            setPayload((p) => {
-                              const next = [...p.experiences];
-                              next[idx] = { ...next[idx], to_date: v };
-                              return { ...p, experiences: next };
-                            })
-                          }
-                        />
-                      </GridField>
-                      <GridField width="quarter">
-                        <CalculatedExperienceField label="Duration" fromDate={ex.from_date} toDate={ex.to_date} />
-                      </GridField>
-                    </DynamicFormGrid>
-                  </div>
-                ))
+                  );
+                })()
               )}
             </section>
 
-            <section className="rounded-[6px] border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 sm:p-3">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                <div className="rounded-[6px] border border-slate-300 dark:border-slate-700 p-2">
-                  <span className="text-slate-500">Current VMCH Service:</span>{" "}
+            {/* Section D & E — Automatically Calculated Experience Summary */}
+            <section className="rounded-[6px] border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 sm:p-3 space-y-2">
+              <h2 className="text-[14.5px] font-bold border-b border-slate-200 dark:border-slate-800 pb-1">
+                Section D &amp; E — Automatically Calculated Experience Summary
+              </h2>
+              {activeExpSummary?.overlap_warnings && activeExpSummary.overlap_warnings.length > 0 && (
+                <div className="rounded-[6px] border border-amber-300 bg-amber-50 dark:bg-amber-950/40 p-2 text-xs text-amber-800 dark:text-amber-300">
+                  <strong>Overlap Warning:</strong>{" "}
+                  {activeExpSummary.overlap_warnings
+                    .map((w) => `${w.period_a} overlaps ${w.period_b} (${w.overlap_from} to ${w.overlap_to})`)
+                    .join("; ")}
+                </div>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+                <div className="rounded-[6px] border border-slate-200 dark:border-slate-700 p-2">
+                  <span className="text-slate-500 block">Current VMCH Service</span>
                   <strong>{vmchDuration.display}</strong>
                 </div>
-                <div className="rounded-[6px] border border-slate-300 dark:border-slate-700 p-2">
-                  <span className="text-slate-500">Previous Experience:</span>{" "}
-                  <strong>{payload.experiences.length} Period(s)</strong>
+                <div className="rounded-[6px] border border-slate-200 dark:border-slate-700 p-2">
+                  <span className="text-slate-500 block">Total Recorded Teaching Experience</span>
+                  <strong>{activeExpSummary?.total_recorded_teaching_experience?.display || "0 years, 0 months, 0 days"}</strong>
                 </div>
-                <div className="rounded-[6px] border border-slate-300 dark:border-slate-700 p-2">
-                  <span className="text-slate-500">Qualifications:</span>{" "}
-                  <strong>{payload.qualifications.length} Degree(s)</strong>
+                <div className="rounded-[6px] border border-slate-200 dark:border-slate-700 p-2">
+                  <span className="text-slate-500 block">Total Professional Experience</span>
+                  <strong>{activeExpSummary?.total_professional_experience?.display || "0 years, 0 months, 0 days"}</strong>
+                </div>
+                <div className="rounded-[6px] border border-slate-200 dark:border-slate-700 p-2">
+                  <span className="text-slate-500 block">Verified Eligible Teaching</span>
+                  <strong>{activeExpSummary?.total_verified_eligible_teaching_experience?.display || "Pending Verification"}</strong>
                 </div>
               </div>
+              {activeExpSummary && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 text-[11px]">
+                  {[
+                    ["jr", "Junior Resident"],
+                    ["sr", "Senior Resident"],
+                    ["tutor", "Tutor"],
+                    ["demonstrator", "Demonstrator"],
+                    ["asst_prof", "Asst. Prof"],
+                    ["assoc_prof", "Assoc. Prof"],
+                    ["professor", "Professor"],
+                  ].map(([k, lbl]) => (
+                    <div key={k} className="rounded border border-slate-200 dark:border-slate-700 px-2 py-1">
+                      <span className="text-slate-500 block">{lbl}</span>
+                      <strong>{activeExpSummary.designation_wise[k]?.display || "0y 0m 0d"}</strong>
+                    </div>
+                  ))}
+                </div>
+              )}
             </section>
           </div>
         )}
@@ -1536,6 +2042,93 @@ function EmployeeEntryWizard() {
                   />
                 </GridField>
               </DynamicFormGrid>
+            </section>
+
+            <section className="rounded-[6px] border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 sm:p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-1">
+                <h2 className="text-[14.5px] font-bold">Section B — Career Progression Timeline</h2>
+                <span className="text-xs text-slate-500">
+                  Current Active:{" "}
+                  <strong>
+                    {designations.find((d) => String(d.id) === payload.employment.designation)?.title ||
+                      payload.experiences.find((e) => e.is_ongoing)?.designation ||
+                      "—"}
+                  </strong>
+                </span>
+              </div>
+              {payload.experiences.length === 0 ? (
+                <p className="text-xs text-slate-500">Add teaching experience on Page 2 to view the career progression chart.</p>
+              ) : (
+                <div className="flex flex-wrap items-stretch gap-2">
+                  {[...payload.experiences]
+                    .sort((a, b) => (a.from_date || "").localeCompare(b.from_date || ""))
+                    .map((ex, idx, arr) => {
+                      const prev = idx > 0 ? arr[idx - 1] : null;
+                      const sameInst = prev && prev.institution.toLowerCase() === ex.institution.toLowerCase();
+                      const rejoinedVmmch =
+                        !sameInst &&
+                        ex.institution.toLowerCase().includes("vmmch") &&
+                        arr.slice(0, idx).some((p) => p.institution.toLowerCase().includes("vmmch"));
+                      const badge = ex.is_ongoing
+                        ? "Current Appointment"
+                        : rejoinedVmmch
+                        ? "Rejoining"
+                        : sameInst
+                        ? "Internal Promotion"
+                        : prev
+                        ? "New Institution"
+                        : "Initial Appointment";
+                      const origIdx = payload.experiences.indexOf(ex);
+                      const rowCalc = activeExpSummary?.rows?.[origIdx];
+                      const fmtD = (iso: string) =>
+                        iso && /^\d{4}-\d{2}-\d{2}$/.test(iso)
+                          ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`
+                          : "—";
+                      return (
+                        <div key={idx} className="flex items-center gap-1.5">
+                          <div
+                            className={`rounded-[6px] border p-2 text-xs min-w-[195px] ${
+                              ex.is_ongoing
+                                ? "border-[#153e75] bg-[#153e75]/5 dark:bg-blue-950/30"
+                                : "border-slate-300 dark:border-slate-700"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1 mb-1">
+                              <span
+                                className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                                  ex.is_ongoing
+                                    ? "bg-[#153e75] text-white"
+                                    : rejoinedVmmch
+                                    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+                                    : sameInst
+                                    ? "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300"
+                                    : "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+                                }`}
+                              >
+                                {badge}
+                              </span>
+                              <span className="text-[10px] text-slate-500">
+                                {ex.is_ongoing ? "Current" : "Previous"}
+                              </span>
+                            </div>
+                            <p className="font-bold text-slate-900 dark:text-slate-100">{ex.designation || ex.role_key}</p>
+                            <p className="text-[11px] text-slate-600 dark:text-slate-300">{ex.institution}</p>
+                            {ex.department && <p className="text-[10.5px] text-slate-500">{ex.department}</p>}
+                            <p className="text-[10.5px] text-slate-500 mt-1">
+                              {fmtD(ex.from_date)} → {ex.is_ongoing ? "Currently Working" : fmtD(ex.to_date)}
+                            </p>
+                            {rowCalc && (
+                              <p className="text-[10.5px] font-semibold text-[#153e75] dark:text-blue-400">
+                                {rowCalc.years}y {rowCalc.months}m {rowCalc.days}d
+                              </p>
+                            )}
+                          </div>
+                          {idx < arr.length - 1 && <ArrowRight className="h-4 w-4 text-slate-400 shrink-0" />}
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
             </section>
 
             <section className="rounded-[6px] border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 sm:p-3">
@@ -1716,7 +2309,7 @@ function EmployeeEntryWizard() {
           <EmployeeSummaryPreview
             payload={payload as unknown as Record<string, unknown>}
             draftId={draftId}
-            employeeId={editEmpId}
+            employeeId={savedEmployeeId || editEmpId}
             isEditMode={isEditMode}
             isHrConversion={Boolean(sourceAppId)}
             documents={documents}

@@ -353,6 +353,7 @@ export function SegmentedDateInput({
   onChange,
   required,
   allowFuture = false,
+  disabled = false,
   error: externalError,
   id,
 }: {
@@ -361,6 +362,7 @@ export function SegmentedDateInput({
   onChange: (iso: string) => void;
   required?: boolean;
   allowFuture?: boolean;
+  disabled?: boolean;
   error?: string | null;
   id?: string;
 }) {
@@ -442,6 +444,7 @@ export function SegmentedDateInput({
           placeholder="DD"
           aria-label={`${label} Day`}
           maxLength={2}
+          disabled={disabled}
           value={dd}
           onPaste={handlePaste}
           onChange={(e) => {
@@ -460,6 +463,7 @@ export function SegmentedDateInput({
           placeholder="MM"
           aria-label={`${label} Month`}
           maxLength={2}
+          disabled={disabled}
           value={mm}
           onPaste={handlePaste}
           onKeyDown={(e) => {
@@ -481,6 +485,7 @@ export function SegmentedDateInput({
           placeholder="YYYY"
           aria-label={`${label} Year`}
           maxLength={4}
+          disabled={disabled}
           value={yyyy}
           onPaste={handlePaste}
           onKeyDown={(e) => {

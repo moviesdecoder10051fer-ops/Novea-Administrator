@@ -58,13 +58,26 @@
         <td>{{ nz(x.department) }}</td>
         <td>{{ nz(x.institution) }}</td>
         <td>{{ dt(x.from) }}</td>
-        <td>{% if x.is_ongoing %}Ongoing{% else %}{{ dt(x.to) }}{% endif %}</td>
-        <td>{{ nz(x.years) }} (y) {{ nz(x.months) }} (m)</td>
+        <td>{{ dt(x.to) }}</td>
+        <td>{{ nz(x.years) }} (y) {{ nz(x.months) }} (m){% if x.days is defined and x.days != '' and x.days != 0 %} {{ x.days }} (d){% endif %}</td>
       </tr>
       {% endfor %}
+    {% elif e.has_teaching_history %}
+      <tr><td>{{ l }}</td><td>NA</td><td>NA</td><td>NA</td><td>NA</td><td>NA</td></tr>
     {% else %}
       <tr><td>{{ l }}</td><td></td><td></td><td>__/__/____</td><td>__/__/____</td><td> (y)  (m)</td></tr>
     {% endif %}
+  {% endfor %}
+  {% set demo_list = (e.experience_rows or {}).get('demonstrator', []) %}
+  {% for x in demo_list %}
+    <tr>
+      <td>Demonstrator{% if loop.index > 1 %} (Cont.){% endif %}</td>
+      <td>{{ nz(x.department) }}</td>
+      <td>{{ nz(x.institution) }}</td>
+      <td>{{ dt(x.from) }}</td>
+      <td>{{ dt(x.to) }}</td>
+      <td>{{ nz(x.years) }} (y) {{ nz(x.months) }} (m){% if x.days is defined and x.days != '' and x.days != 0 %} {{ x.days }} (d){% endif %}</td>
+    </tr>
   {% endfor %}
   </tbody>
 </table>

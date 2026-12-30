@@ -7,6 +7,8 @@ from .hr_ops_views import (
     EmployeeAttendanceListCreateView,
     EmployeeAttendanceTemplateView,
     EmployeeAttendanceVerifyView,
+    EmployeeExperienceImportTemplateView,
+    EmployeeExperienceImportView,
     EmployeeNMCVerifyView,
     EmployeePromotionView,
 )
@@ -18,6 +20,7 @@ from .registration_views import (
     EmployeeDraftDetailView,
     EmployeeDraftFinalizeView,
     EmployeeDraftListCreateView,
+    EmployeeExperienceSummaryView,
     EmployeeRegistrationPDFView,
 )
 from .views import EmployeeViewSet
@@ -42,5 +45,8 @@ urlpatterns = [
     path("documents/<int:pk>/", EmployeeDocumentDetailView.as_view()),
     path("documents/<int:pk>/download/", EmployeeDocumentDownloadView.as_view()),
     path("documents/<int:pk>/verify/", EmployeeDocumentVerifyView.as_view()),
+    path("experience-summary/", EmployeeExperienceSummaryView.as_view()),
+    path("experience-import/template/", EmployeeExperienceImportTemplateView.as_view()),
+    path("experience-import/", EmployeeExperienceImportView.as_view()),
     path("registration-pdf/", EmployeeRegistrationPDFView.as_view()),
 ] + router.urls

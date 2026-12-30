@@ -1,6 +1,6 @@
 import csv
 import io
-from datetime import date
+from datetime import date, timedelta
 
 from django.db import transaction
 from django.http import HttpResponse
@@ -17,6 +17,7 @@ from rest_framework.views import APIView
 
 from core.audit import log_audit
 from core.models import Department, DepartmentUnit, Designation
+from declarations.models import EmployeeExperiencePeriod
 from reports.exporters import sanitize_csv_cell
 from reports.importers import parse_uploaded_file
 from .models import Employee, EmployeeAttendance, EmployeePromotionHistory
@@ -81,6 +82,50 @@ class EmployeePromotionView(APIView):
         emp.current_position_joining_date = eff_date
         emp.updated_by = request.user
         emp.save(update_fields=["designation", "department", "unit", "current_position_joining_date", "updated_by", "updated_at"])
+
+        # Sync Page 2 experience periods without duplicating
+        def _desig_to_role_key(title: str) -> str:
+            t = title.lower()
+            if "junior resident" in t:
+                return "jr"
+            if "senior resident" in t:
+                return "sr"
+            if "tutor" in t:
+                return "tutor"
+            if "demonstrator" in t:
+                return "demonstrator"
+            if "assistant professor" in t or "asst" in t:
+                return "asst_prof"
+            if "associate professor" in t or "assoc" in t:
+                return "assoc_prof"
+            if "professor" in t:
+                return "professor"
+            return "other"
+
+        prev_day = eff_date - timedelta(days=1)
+        for open_exp in emp.experience_periods.filter(is_ongoing=True):
+            open_exp.is_ongoing = False
+            if open_exp.from_date and prev_day >= open_exp.from_date:
+                open_exp.to_date = prev_day
+            else:
+                open_exp.to_date = eff_date
+            open_exp.save(update_fields=["is_ongoing", "to_date"])
+
+        rk = _desig_to_role_key(new_desig.title)
+        if not emp.experience_periods.filter(from_date=eff_date, designation_title__iexact=new_desig.title).exists():
+            EmployeeExperiencePeriod.objects.create(
+                employee=emp,
+                role_key=rk,
+                designation_title=new_desig.title,
+                department=new_dept.name,
+                institution="VMMCH",
+                institution_code="INST_VMMCH",
+                from_date=eff_date,
+                is_ongoing=True,
+                appointment_type=emp.nature_of_employment or emp.employment_type or "Regular",
+                is_teaching=bool(emp.is_teaching),
+                verification_status="Pending",
+            )
 
         log_audit(
             request,
@@ -310,3 +355,181 @@ class EmployeeAttendanceExportView(APIView):
         resp = HttpResponse(out.getvalue(), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
         resp["Content-Disposition"] = 'attachment; filename="VMCH_Employee_Attendance.xlsx"'
         return resp
+
+
+class EmployeeExperienceImportTemplateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Experience History"
+        headers = [
+            "Employee ID",
+            "Designation",
+            "Department",
+            "Institution",
+            "Country",
+            "State",
+            "District",
+            "City",
+            "From Date",
+            "To Date",
+            "Currently Working",
+            "Teaching Classification",
+            "PG Residency",
+            "Certificate Reference",
+        ]
+        ws.append(headers)
+        ws.append([
+            "EMP0001",
+            "Senior Resident",
+            "Obstetrics and Gynaecology",
+            "VMMCH",
+            "India",
+            "Puducherry",
+            "Karaikal",
+            "Karaikal",
+            "2021-06-08",
+            "2023-08-05",
+            "No",
+            "Teaching",
+            "",
+            "CERT-SR-01",
+        ])
+        fill = PatternFill("solid", fgColor="153E75")
+        font = Font(color="FFFFFF", bold=True)
+        for i in range(1, len(headers) + 1):
+            c = ws.cell(1, i)
+            c.fill = fill
+            c.font = font
+            ws.column_dimensions[get_column_letter(i)].width = 22
+        ws.cell(2, 1).number_format = "@"
+        out = io.BytesIO()
+        wb.save(out)
+        resp = HttpResponse(out.getvalue(), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        resp["Content-Disposition"] = 'attachment; filename="Employee_Experience_History_Template.xlsx"'
+        return resp
+
+
+class EmployeeExperienceImportView(APIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    @transaction.atomic
+    def post(self, request):
+        if not request.user.can_write_records:
+            return Response({"detail": "Write permission required."}, status=status.HTTP_403_FORBIDDEN)
+        uploaded = request.FILES.get("file")
+        if not uploaded:
+            return Response({"detail": "No file uploaded."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            _, raw_rows = parse_uploaded_file(uploaded)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        emp_map = {e.employee_id: e for e in Employee.objects.all()}
+        valid_depts = {d.name.lower(): d.name for d in Department.objects.all()}
+        imported = 0
+        skipped_duplicates = 0
+        errors = []
+
+        def _role_key_for(desig: str) -> str:
+            t = desig.lower()
+            if "junior resident" in t:
+                return "jr"
+            if "senior resident" in t:
+                return "sr"
+            if "tutor" in t:
+                return "tutor"
+            if "demonstrator" in t:
+                return "demonstrator"
+            if "assistant professor" in t or "asst" in t:
+                return "asst_prof"
+            if "associate professor" in t or "assoc" in t:
+                return "assoc_prof"
+            if "professor" in t:
+                return "professor"
+            return "other"
+
+        for idx, raw in enumerate(raw_rows, start=2):
+            norm = {str(k).strip().lower().replace(" ", "_"): str(v).strip() if v is not None else "" for k, v in raw.items()}
+            emp_id = norm.get("employee_id", "")
+            emp = emp_map.get(emp_id)
+            if not emp:
+                errors.append({"row": idx, "error": f"Unknown Employee ID: {emp_id}"})
+                continue
+            desig = norm.get("designation", "")
+            inst = norm.get("institution", "")
+            f_str = norm.get("from_date", "")[:10]
+            if not desig or not inst or not f_str:
+                errors.append({"row": idx, "error": "Designation, Institution, and From Date are required."})
+                continue
+            try:
+                from_d = date.fromisoformat(f_str)
+            except ValueError:
+                errors.append({"row": idx, "error": f"Invalid From Date: {f_str}"})
+                continue
+
+            is_ongoing = norm.get("currently_working", "").lower() in ("yes", "true", "1")
+            t_str = norm.get("to_date", "")[:10]
+            to_d = None
+            if not is_ongoing and t_str:
+                try:
+                    to_d = date.fromisoformat(t_str)
+                except ValueError:
+                    errors.append({"row": idx, "error": f"Invalid To Date: {t_str}"})
+                    continue
+
+            dept_raw = norm.get("department", "")
+            dept_name = valid_depts.get(dept_raw.lower(), dept_raw)
+            loc_str = ", ".join([p for p in [norm.get("city"), norm.get("district"), norm.get("state"), norm.get("country")] if p])
+            rk = _role_key_for(desig)
+            is_teach = norm.get("teaching_classification", "teaching").lower() != "non-teaching"
+            pg_res = norm.get("pg_residency", "")
+            cert_ref = norm.get("certificate_reference", "")
+
+            existing = EmployeeExperiencePeriod.objects.filter(
+                employee=emp,
+                role_key=rk,
+                institution__iexact=inst,
+                from_date=from_d,
+                to_date=to_d,
+                is_ongoing=is_ongoing,
+            ).exists()
+            if existing:
+                skipped_duplicates += 1
+                continue
+
+            EmployeeExperiencePeriod.objects.create(
+                employee=emp,
+                role_key=rk,
+                designation_title=desig,
+                department=dept_name,
+                institution=inst,
+                institution_location=loc_str,
+                from_date=from_d,
+                to_date=to_d,
+                is_ongoing=is_ongoing,
+                is_teaching=is_teach,
+                pg_residency_type=pg_res,
+                verification_status="Pending",
+                is_verified_eligible=None,  # Never auto-approve imported experience
+                remarks=f"Cert Ref: {cert_ref}" if cert_ref else "",
+            )
+            imported += 1
+
+        log_audit(
+            request,
+            "EXPERIENCE_IMPORTED",
+            "EmployeeExperiencePeriod",
+            "",
+            "success",
+            {"imported": imported, "skipped_duplicates": skipped_duplicates, "errors": len(errors)},
+        )
+        return Response({
+            "imported": imported,
+            "skipped_duplicates": skipped_duplicates,
+            "error_count": len(errors),
+            "errors": errors,
+        })

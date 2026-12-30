@@ -1,5 +1,12 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
+from .location_views import (
+    CountryListView,
+    DistrictListView,
+    LocationCityListView,
+    LocationStatsView,
+    StateListView,
+)
 from .master_views import DeveloperConfigViewSet, MasterItemViewSet, MasterOptionsView
 from .views import (
     AcademicYearViewSet,
@@ -30,6 +37,11 @@ router.register("backups", BackupViewSet, basename="backups")
 urlpatterns = [
     path("", include(router.urls)),
     path("masters/options/", MasterOptionsView.as_view(), name="master-options"),
+    path("locations/stats/", LocationStatsView.as_view(), name="location-stats"),
+    path("locations/countries/", CountryListView.as_view(), name="location-countries"),
+    path("locations/states/", StateListView.as_view(), name="location-states"),
+    path("locations/districts/", DistrictListView.as_view(), name="location-districts"),
+    path("locations/cities/", LocationCityListView.as_view(), name="location-cities"),
     path("branding/", PublicBrandingView.as_view(), name="public-branding"),
     path("dashboard/", DashboardView.as_view(), name="dashboard"),
     path("settings/", SettingsView.as_view(), name="settings"),
