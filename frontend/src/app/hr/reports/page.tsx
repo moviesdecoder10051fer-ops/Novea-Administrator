@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
+import { TableStatusBadge } from "@/components/table/TableStatusBadge";
+import { formatDisplayDate } from "@/components/table/tableColumnUtils";
 import { ExportFormat, ExportScope } from "@/components/reports/ReportExportMenu";
 import { SimpleReportColumn, SimpleReportTable } from "@/components/reports/SimpleReportTable";
 import { apiFetch, downloadExportFile } from "@/lib/api";
@@ -139,26 +141,22 @@ export default function HRReportPage() {
         label: "Status",
         align: "center",
         accessor: (r) => r.status,
-        render: (r) => (
-          <span className="inline-flex rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-            {r.status}
-          </span>
-        ),
+        render: (r) => <TableStatusBadge status={r.status} />,
       },
-      { key: "contact_number", label: "Contact Number", accessor: (r) => r.applicant_contact || "" },
+      { key: "contact_number", label: "Mobile No.", accessor: (r) => r.applicant_contact || "" },
       { key: "email", label: "Email", defaultVisible: false, accessor: (r) => r.applicant_email || "" },
       {
         key: "publications_count",
         label: "Publications",
-        align: "center",
+        align: "right",
         defaultVisible: false,
         accessor: (r) => r.publications_count ?? "",
       },
       {
         key: "submitted_at",
-        label: "Submitted At",
+        label: "Submitted Date",
         align: "center",
-        accessor: (r) => (r.submitted_at ? r.submitted_at.slice(0, 10) : ""),
+        accessor: (r) => formatDisplayDate(r.submitted_at ? r.submitted_at.slice(0, 10) : ""),
       },
       {
         key: "converted_employee_id",

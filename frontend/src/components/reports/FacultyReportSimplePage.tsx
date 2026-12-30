@@ -3,8 +3,43 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { apiFetch, downloadExportFile } from "@/lib/api";
 import { Department, DepartmentUnit, Designation, User } from "@/types";
+import { TableStatusBadge } from "@/components/table/TableStatusBadge";
+import { formatDisplayDate } from "@/components/table/tableColumnUtils";
 import { ExportFormat, ExportScope } from "./ReportExportMenu";
 import { SimpleReportColumn, SimpleReportTable } from "./SimpleReportTable";
+
+const SCREEN_HEADER_LABELS: Record<string, string> = {
+  sr_no: "Sl. No.",
+  sl_no: "Sl. No.",
+  faculty_name: "Faculty Name",
+  name: "Name",
+  aebas_id: "AEBAS ID",
+  reg_no: "Medical Council Reg. No.",
+  qualification: "Qualification",
+  department: "Department",
+  designation: "Designation",
+  nature_of_employment: "Employment Nature",
+  teaching_experience: "Teaching Experience",
+  joining_date: "Joining Date",
+  relieved_retired_working: "Employment Status",
+  relieving_retirement_date: "Relieving / Retirement Date",
+  attendance: "Attendance",
+  phone_no: "Mobile No.",
+  email: "Email",
+  signature: "Signature",
+  current_pos_joining_date: "Joining Date — Current Position",
+  present_college_joining_date: "Joining Date — Present College",
+  nmc_teq_status: "NMC TEQ Eligibility",
+};
+
+const DATE_COLUMN_KEYS = new Set([
+  "joining_date",
+  "relieving_retirement_date",
+  "current_pos_joining_date",
+  "present_college_joining_date",
+]);
+
+const STATUS_COLUMN_KEYS = new Set(["relieved_retired_working", "nmc_teq_status"]);
 
 type FacultyReportKey = "unit_wise" | "nmc_faculty" | "annexure_a";
 
@@ -157,17 +192,27 @@ export function FacultyReportSimplePage({
 
   const columns = useMemo<SimpleReportColumn<FacultyReportRow>[]>(() => {
     const schemaCols = sheet?.all_columns || [];
-    return schemaCols.map((col, idx) => ({
-      key: col.key,
-      label: col.label,
-      defaultVisible: col.default_visible !== false,
-      align:
-        col.key === "sr_no" || col.key === "sl_no" || col.key === "teaching_experience"
-          ? "center"
-          : "left",
-      accessor: (row) => row.cells[idx] ?? "",
-    }));
-  }, [sheet]);
+    return schemaCols.map((col, idx) => {
+      const screenLabel =
+        reportKey === "unit_wise" && col.key === "name"
+          ? "Faculty Name"
+          : SCREEN_HEADER_LABELS[col.key] || col.label;
+      return {
+        key: col.key,
+        label: screenLabel,
+        fullLabel: col.label,
+        defaultVisible: col.default_visible !== false,
+        allowBlank: col.key === "signature",
+        accessor: (row) => {
+          const val = row.cells[idx] ?? "";
+          return DATE_COLUMN_KEYS.has(col.key) ? formatDisplayDate(val) : val;
+        },
+        render: STATUS_COLUMN_KEYS.has(col.key)
+          ? (row) => <TableStatusBadge status={String(row.cells[idx] ?? "")} />
+          : undefined,
+      };
+    });
+  }, [sheet, reportKey]);
 
   const activeFilterCount = useMemo(() => {
     let count = 0;

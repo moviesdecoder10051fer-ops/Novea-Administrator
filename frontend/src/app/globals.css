@@ -25,6 +25,20 @@
   --accent-hover: #162d4a;
   --accent-soft: #e0e7ff;
   --accent-text: #1e3a5f;
+  --table-header-background: color-mix(in srgb, var(--vm-primary, #153e75) 8%, #ffffff);
+  --table-header-foreground: var(--text-primary);
+  --table-header-border: color-mix(in srgb, var(--vm-primary, #153e75) 30%, #cbd5e1);
+  --table-row-background: var(--bg-surface);
+  --table-row-alternate: color-mix(in srgb, var(--vm-primary, #153e75) 2.5%, #ffffff);
+  --table-row-hover: color-mix(in srgb, var(--vm-primary, #153e75) 7%, #ffffff);
+  --table-row-selected: color-mix(in srgb, var(--vm-primary, #153e75) 14%, #ffffff);
+  --table-border: #e2e8f0;
+  --table-border-strong: #cbd5e1;
+  --table-text: var(--text-primary);
+  --table-muted-text: var(--text-muted);
+  --table-row-height: 44px;
+  --table-header-height: 52px;
+  --table-cell-padding: 6px 12px;
 }
 
 .dark {
@@ -51,6 +65,17 @@
   --accent-hover: #2563eb;
   --accent-soft: #1e3a8a;
   --accent-text: #93c5fd;
+  --table-header-background: color-mix(in srgb, var(--vm-primary, #3b82f6) 18%, #0f172a);
+  --table-header-foreground: #f8fafc;
+  --table-header-border: color-mix(in srgb, var(--vm-accent, #60a5fa) 38%, #334155);
+  --table-row-background: #0f172a;
+  --table-row-alternate: #131d31;
+  --table-row-hover: color-mix(in srgb, var(--vm-primary, #3b82f6) 18%, #1e293b);
+  --table-row-selected: color-mix(in srgb, var(--vm-primary, #3b82f6) 28%, #1e293b);
+  --table-border: #1e293b;
+  --table-border-strong: #334155;
+  --table-text: #f1f5f9;
+  --table-muted-text: #94a3b8;
 }
 
 body {
@@ -76,6 +101,51 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Shared Professional Administrative Table Utility */
+.vmch-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  color: var(--table-text);
+}
+.vmch-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  height: var(--table-header-height, 52px);
+  background-color: var(--table-header-background);
+  color: var(--table-header-foreground);
+  border-bottom: 2px solid var(--table-header-border);
+  border-right: 1px solid var(--table-border);
+  padding: 6px 12px;
+  font-weight: 600;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.vmch-table thead th:last-child,
+.vmch-table tbody td:last-child {
+  border-right: 0;
+}
+.vmch-table tbody tr {
+  height: var(--table-row-height, 44px);
+  background-color: var(--table-row-background);
+  border-bottom: 1px solid var(--table-border);
+  transition: background-color 150ms ease;
+}
+.vmch-table tbody tr:nth-child(even) {
+  background-color: var(--table-row-alternate);
+}
+.vmch-table tbody tr:hover {
+  background-color: var(--table-row-hover);
+}
+.vmch-table tbody td {
+  height: var(--table-row-height, 44px);
+  box-sizing: border-box;
+  border-right: 1px solid var(--table-border);
+  padding: 6px 12px;
+  vertical-align: middle;
 }
 
 /* 60-unit Dynamic Form Grid */

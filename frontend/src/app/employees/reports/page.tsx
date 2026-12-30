@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
+import { TableStatusBadge } from "@/components/table/TableStatusBadge";
+import { formatDisplayDate } from "@/components/table/tableColumnUtils";
 import { ExportFormat, ExportScope } from "@/components/reports/ReportExportMenu";
 import { SimpleReportColumn, SimpleReportTable } from "@/components/reports/SimpleReportTable";
 import { apiFetch, downloadExportFile } from "@/lib/api";
@@ -104,29 +106,29 @@ export default function EmployeeReportPage() {
         label: "Status",
         align: "center",
         accessor: (r) => r.employment_status,
-        render: (r) => (
-          <span
-            className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-              r.employment_status === "Active"
-                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-            }`}
-          >
-            {r.employment_status}
-          </span>
-        ),
+        render: (r) => <TableStatusBadge status={r.employment_status} />,
       },
-      { key: "date_of_joining", label: "Date of Joining", align: "center", accessor: (r) => r.date_of_joining || "" },
+      {
+        key: "date_of_joining",
+        label: "Joining Date",
+        align: "center",
+        accessor: (r) => formatDisplayDate(r.date_of_joining),
+      },
       {
         key: "calculated_experience",
         label: "Experience",
         accessor: (r) => r.calculated_experience?.display || "",
       },
-      { key: "contact_number", label: "Contact Number", accessor: (r) => r.contact_number || "" },
+      { key: "contact_number", label: "Mobile No.", accessor: (r) => r.contact_number || "" },
       { key: "email", label: "Email", defaultVisible: false, accessor: (r) => r.email || "" },
       { key: "qualification", label: "Qualification", defaultVisible: false, accessor: (r) => r.qualification || "" },
       { key: "gender", label: "Gender", defaultVisible: false, accessor: (r) => r.gender || "" },
-      { key: "date_of_birth", label: "Date of Birth", defaultVisible: false, accessor: (r) => r.date_of_birth || "" },
+      {
+        key: "date_of_birth",
+        label: "Date of Birth",
+        defaultVisible: false,
+        accessor: (r) => formatDisplayDate(r.date_of_birth),
+      },
       { key: "remarks", label: "Remarks", defaultVisible: false, accessor: (r) => r.remarks || "" },
     ],
     []

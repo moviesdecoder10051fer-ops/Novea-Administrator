@@ -592,19 +592,19 @@ export default function SettingsPage() {
                   </div>
                 </form>
 
-                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
+                <div className="rounded-[10px] border border-[var(--table-border-strong)] bg-[var(--table-row-background)] overflow-auto max-h-[520px]">
+                  <table className="vmch-table text-left">
+                    <thead>
                       <tr>
-                        <th className="px-4 py-2.5">Username</th>
-                        <th className="px-4 py-2.5">Full Name</th>
-                        <th className="px-4 py-2.5">Role</th>
-                        <th className="px-4 py-2.5">Declarations</th>
-                        <th className="px-4 py-2.5">Status</th>
-                        <th className="px-4 py-2.5">Actions</th>
+                        <th>Username</th>
+                        <th>Full Name</th>
+                        <th>Role</th>
+                        <th>Declarations</th>
+                        <th>Status</th>
+                        <th>Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    <tbody>
                       {users.map((u) => (
                         <tr key={u.id}>
                           <td className="px-4 py-2.5 font-mono">{u.username}</td>
@@ -1049,18 +1049,18 @@ export default function SettingsPage() {
                   {backups.length === 0 ? (
                     <p className="text-xs text-slate-400 py-4 text-center">No backups created yet.</p>
                   ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs">
-                        <thead className="bg-slate-100 dark:bg-slate-800">
+                    <div className="overflow-auto rounded-[10px] border border-[var(--table-border-strong)] max-h-72">
+                      <table className="vmch-table text-left">
+                        <thead>
                           <tr>
-                            <th className="px-3 py-2">Filename</th>
-                            <th className="px-3 py-2">Size</th>
-                            <th className="px-3 py-2">Checksum (SHA-256)</th>
-                            <th className="px-3 py-2">Created</th>
-                            <th className="px-3 py-2">Action</th>
+                            <th>Filename</th>
+                            <th>Size</th>
+                            <th>Checksum (SHA-256)</th>
+                            <th>Created</th>
+                            <th>Action</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        <tbody>
                           {backups.map((b) => (
                             <tr key={b.id}>
                               <td className="px-3 py-2 font-mono">{b.filename}</td>
@@ -1088,18 +1088,18 @@ export default function SettingsPage() {
                 {/* Recent Audit Logs */}
                 <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
                   <h3 className="text-sm font-semibold">Recent Security Audit Trail</h3>
-                  <div className="overflow-x-auto max-h-72">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-100 dark:bg-slate-800 sticky top-0">
+                  <div className="overflow-auto rounded-[10px] border border-[var(--table-border-strong)] max-h-72">
+                    <table className="vmch-table text-left">
+                      <thead>
                         <tr>
-                          <th className="px-3 py-2">Actor</th>
-                          <th className="px-3 py-2">Action</th>
-                          <th className="px-3 py-2">Resource</th>
-                          <th className="px-3 py-2">Outcome</th>
-                          <th className="px-3 py-2">Timestamp</th>
+                          <th>Actor</th>
+                          <th>Action</th>
+                          <th>Resource</th>
+                          <th>Outcome</th>
+                          <th>Timestamp</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      <tbody>
                         {auditLogs.map((log) => (
                           <tr key={log.id}>
                             <td className="px-3 py-2 font-mono">{log.actor_username}</td>

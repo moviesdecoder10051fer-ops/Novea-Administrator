@@ -741,24 +741,24 @@ export default function PGStudentListingPage() {
         </AnimatePresence>
 
         {/* Table */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-          <div className="overflow-x-auto max-h-[600px]">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700">
+        <div className="rounded-[10px] border border-[var(--table-border-strong)] bg-[var(--table-row-background)] overflow-hidden shadow-xs">
+          <div className="overflow-auto max-h-[calc(100vh-270px)] min-h-[280px]">
+            <table className="w-full border-collapse text-left text-[13px] text-[var(--table-text)]">
+              <thead className="sticky top-0 z-20 bg-[var(--table-header-background)] text-[var(--table-header-foreground)]">
                 {table.getHeaderGroups().map((hg) => (
-                  <tr key={hg.id}>
+                  <tr key={hg.id} className="h-[52px]">
                     {hg.headers.map((header) => (
                       <th
                         key={header.id}
                         style={{ width: header.getSize() }}
-                        className="relative px-3 py-3 font-semibold whitespace-nowrap select-none"
+                        className="relative h-[52px] box-border px-3 py-1.5 font-semibold text-[13px] border-b-2 border-b-[var(--table-header-border)] border-r border-r-[var(--table-border)] last:border-r-0 align-middle whitespace-nowrap select-none"
                       >
                         {flexRender(header.column.columnDef.header, header.getContext())}
                         {header.column.getCanResize() && (
                           <div
                             onMouseDown={header.getResizeHandler()}
                             onTouchStart={header.getResizeHandler()}
-                            className="absolute right-0 top-0 h-full w-1 cursor-col-resize hover:bg-blue-500"
+                            className="absolute right-0 top-1 bottom-1 w-1.5 cursor-col-resize hover:bg-[var(--vm-primary,#153e75)] rounded"
                           />
                         )}
                       </th>
@@ -766,12 +766,12 @@ export default function PGStudentListingPage() {
                   </tr>
                 ))}
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-[var(--table-border)]">
                 {loading ? (
                   Array.from({ length: 6 }).map((_, i) => (
-                    <tr key={i} className="animate-pulse">
-                      <td colSpan={table.getVisibleLeafColumns().length} className="px-3 py-3.5">
-                        <div className="h-4 rounded bg-slate-200 dark:bg-slate-800" />
+                    <tr key={i} className="h-[44px] animate-pulse bg-[var(--table-row-background)]">
+                      <td colSpan={table.getVisibleLeafColumns().length} className="h-[44px] px-3">
+                        <div className="h-3.5 rounded bg-slate-200 dark:bg-slate-800" />
                       </td>
                     </tr>
                   ))
@@ -779,27 +779,34 @@ export default function PGStudentListingPage() {
                   <tr>
                     <td
                       colSpan={table.getVisibleLeafColumns().length}
-                      className="px-4 py-12 text-center text-sm text-slate-500 dark:text-slate-400"
+                      className="px-4 py-12 text-center text-sm text-[var(--table-muted-text)]"
                     >
                       No PG student records match your current search or filters.
                     </td>
                   </tr>
                 ) : (
-                  table.getRowModel().rows.map((row) => {
+                  table.getRowModel().rows.map((row, rIdx) => {
                     const isSelected = row.getIsSelected();
                     const isExpanded = expandedId === row.original.id;
                     return (
                       <React.Fragment key={row.id}>
                         <tr
-                          className={`group transition-colors duration-150 ${
+                          className={`group h-[44px] transition-colors duration-150 ${
                             isSelected
-                              ? "bg-blue-50/70 dark:bg-blue-950/30"
-                              : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                              ? "bg-[var(--table-row-selected)]"
+                              : rIdx % 2 === 1
+                              ? "bg-[var(--table-row-alternate)] hover:bg-[var(--table-row-hover)]"
+                              : "bg-[var(--table-row-background)] hover:bg-[var(--table-row-hover)]"
                           }`}
                         >
                           {row.getVisibleCells().map((cell) => (
-                            <td key={cell.id} className="px-3 py-2.5 whitespace-nowrap">
-                              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                            <td
+                              key={cell.id}
+                              className="h-[44px] box-border px-3 py-1.5 border-r border-[var(--table-border)] last:border-r-0 align-middle whitespace-nowrap"
+                            >
+                              <div className="flex items-center h-[30px] truncate">
+                                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                              </div>
                             </td>
                           ))}
                         </tr>

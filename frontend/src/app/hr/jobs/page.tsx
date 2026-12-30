@@ -209,20 +209,20 @@ export default function HRJobsPage() {
           </div>
         </form>
 
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+        <div className="rounded-[10px] border border-[var(--table-border-strong)] bg-[var(--table-row-background)] overflow-auto max-h-[calc(100vh-280px)]">
+          <table className="vmch-table text-left">
+            <thead>
               <tr>
-                <th className="px-4 py-2.5">Code</th>
-                <th className="px-4 py-2.5">Title</th>
-                <th className="px-4 py-2.5">Department</th>
-                <th className="px-4 py-2.5">Designation</th>
-                <th className="px-4 py-2.5">Applications</th>
-                <th className="px-4 py-2.5">Published</th>
-                <th className="px-4 py-2.5">Link &amp; QR</th>
+                <th>Code</th>
+                <th>Title</th>
+                <th>Department</th>
+                <th>Designation</th>
+                <th className="text-right">Applications</th>
+                <th className="text-center">Published</th>
+                <th className="text-center">Link &amp; QR</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody>
               {jobs.map((j) => {
                 const jobUrl = `${productionBaseUrl}?job=${encodeURIComponent(j.code)}`;
                 return (

@@ -3,15 +3,16 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ColumnDef,
+  ColumnSizingState,
   SortingState,
-  flexRender,
   getCoreRowModel,
   getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { VMCHDataTable } from "@/components/table/VMCHDataTable";
+import { formatEmptyCell, getColumnWidthConfig } from "@/components/table/tableColumnUtils";
 import { ExportFormat, ExportScope } from "./ReportExportMenu";
 import { ReportPaginationFooter } from "./ReportPaginationFooter";
 import { UnifiedReportToolbar } from "./UnifiedReportToolbar";
@@ -19,9 +20,16 @@ import { UnifiedReportToolbar } from "./UnifiedReportToolbar";
 export interface SimpleReportColumn<T> {
   key: string;
   label: string;
+  fullLabel?: string;
   defaultVisible?: boolean;
   align?: "left" | "center" | "right";
   sortable?: boolean;
+  width?: number;
+  minWidth?: number;
+  maxWidth?: number;
+  tabularNums?: boolean;
+  stickyLeft?: boolean;
+  allowBlank?: boolean;
   accessor: (row: T, index: number) => string | number | null | undefined;
   render?: (row: T, index: number) => React.ReactNode;
 }
@@ -89,7 +97,6 @@ export function SimpleReportTable<T>({
   loading = false,
   search,
   onSearchChange,
-  searchPlaceholder = "Search records...",
   dateFrom = "",
   onDateFromChange,
   dateTo = "",
@@ -119,8 +126,10 @@ export function SimpleReportTable<T>({
   );
   const [localPageSize, setLocalPageSize] = useState<number>(serverPagination?.pageSize || 30);
   const [sorting, setSorting] = useState<SortingState>([]);
+  const [columnSizing, setColumnSizing] = useState<ColumnSizingState>({});
   const prefsLoadedKeyRef = useRef<string | null>(null);
   const userModifiedRef = useRef(false);
+  const widthSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pageSizeCallbackRef = useRef(serverPagination?.onPageSizeChange);
   pageSizeCallbackRef.current = serverPagination?.onPageSizeChange;
 
@@ -138,6 +147,9 @@ export function SimpleReportTable<T>({
           setVisibleKeys(saved);
         } else {
           setVisibleKeys(defaultVisibleKeys.length > 0 ? defaultVisibleKeys : allColumnKeys);
+        }
+        if (pref.column_widths && typeof pref.column_widths === "object") {
+          setColumnSizing(pref.column_widths);
         }
         if (pref.page_size && VALID_PAGE_SIZES.includes(pref.page_size)) {
           setLocalPageSize(pref.page_size);
@@ -163,6 +175,16 @@ export function SimpleReportTable<T>({
         page_size: nextPageSize,
       }),
     }).catch(() => {});
+  };
+
+  const persistColumnWidths = (nextWidths: ColumnSizingState) => {
+    if (widthSaveTimerRef.current) clearTimeout(widthSaveTimerRef.current);
+    widthSaveTimerRef.current = setTimeout(() => {
+      apiFetch(`/preferences/${tableKey}/`, {
+        method: "PUT",
+        body: JSON.stringify({ column_widths: nextWidths }),
+      }).catch(() => {});
+    }, 350);
   };
 
   const handleVisibleChange = (nextKeys: string[]) => {
@@ -195,22 +217,45 @@ export function SimpleReportTable<T>({
 
   const tableColumns = useMemo<ColumnDef<T>[]>(() => {
     const activeCols = columns.filter((c) => visibleSet.has(c.key));
-    return activeCols.map((col) => ({
-      id: col.key,
-      header: col.label,
-      enableSorting: col.sortable !== false,
-      accessorFn: (row, idx) => col.accessor(row, idx) ?? "",
-      cell: (ctx) =>
-        col.render ? col.render(ctx.row.original, ctx.row.index) : String(ctx.getValue() ?? ""),
-      meta: { align: col.align || "left" },
-    }));
+    return activeCols.map((col) => {
+      const cfg = getColumnWidthConfig(col.key);
+      return {
+        id: col.key,
+        header: col.label,
+        size: col.width ?? cfg.width,
+        minSize: col.minWidth ?? cfg.minWidth,
+        maxSize: col.maxWidth ?? cfg.maxWidth,
+        enableSorting: col.sortable !== undefined ? col.sortable : cfg.sortable !== false,
+        enableResizing: true,
+        accessorFn: (row, idx) => col.accessor(row, idx) ?? "",
+        cell: (ctx) => {
+          if (col.render) return col.render(ctx.row.original, ctx.row.index);
+          return formatEmptyCell(ctx.getValue() as string | number | null | undefined, {
+            allowBlank: col.allowBlank || col.key === "signature",
+          });
+        },
+        meta: {
+          align: col.align || cfg.align,
+          tabularNums: col.tabularNums ?? cfg.tabularNums,
+          fullHeaderTooltip: col.fullLabel || col.label,
+          stickyLeft: col.stickyLeft ?? cfg.sticky,
+          allowBlank: col.allowBlank,
+        },
+      };
+    });
   }, [columns, visibleSet]);
 
   const table = useReactTable({
     data: rows,
     columns: tableColumns,
-    state: { sorting },
+    state: { sorting, columnSizing },
     onSortingChange: setSorting,
+    onColumnSizingChange: (updater) => {
+      const next = typeof updater === "function" ? updater(columnSizing) : updater;
+      setColumnSizing(next);
+      persistColumnWidths(next);
+    },
+    columnResizeMode: "onChange",
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     ...(serverPagination
@@ -256,6 +301,26 @@ export function SimpleReportTable<T>({
     const next = new Set(selectedIds);
     pageRowIds.forEach((id) => next.add(id));
     onSelectedIdsChange(Array.from(next));
+  };
+
+  const handleAutoFitColumn = (columnId: string) => {
+    const colDef = columns.find((c) => c.key === columnId);
+    if (!colDef) return;
+    const cfg = getColumnWidthConfig(columnId);
+    let maxLen = (colDef.label || "").length;
+    rows.slice(0, 100).forEach((r, idx) => {
+      const v = String(colDef.accessor(r, idx) ?? "");
+      if (v.length > maxLen) maxLen = v.length;
+    });
+    const fitted = Math.min(cfg.maxWidth, Math.max(cfg.minWidth, Math.round(maxLen * 8.2 + 28)));
+    const next = { ...columnSizing, [columnId]: fitted };
+    setColumnSizing(next);
+    persistColumnWidths(next);
+  };
+
+  const handleResetWidths = () => {
+    setColumnSizing({});
+    persistColumnWidths({});
   };
 
   const handleExportAction = async (fmt: ExportFormat, scope: ExportScope) => {
@@ -336,121 +401,21 @@ export function SimpleReportTable<T>({
           </div>
         )}
 
-        <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
-          <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-xs">
-            <thead className="bg-slate-100 dark:bg-slate-800/90 sticky top-0 z-10">
-              <tr>
-                <th className="w-10 px-3 py-2.5 text-center">
-                  <input
-                    type="checkbox"
-                    checked={allPageSelected}
-                    onChange={toggleAllOnPage}
-                    aria-label="Select all rows on current page"
-                    className="h-3.5 w-3.5 rounded border-slate-300 dark:border-slate-600 text-[#153e75] focus:ring-blue-500"
-                  />
-                </th>
-                {table.getHeaderGroups().map((hg) =>
-                  hg.headers.map((header) => {
-                    const sorted = header.column.getIsSorted();
-                    const align = (header.column.columnDef.meta as { align?: string } | undefined)?.align || "left";
-                    const alignCls =
-                      align === "center" ? "text-center justify-center" : align === "right" ? "text-right justify-end" : "text-left justify-start";
-                    return (
-                      <th
-                        key={header.id}
-                        className="px-3 py-2.5 font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap select-none"
-                      >
-                        {header.column.getCanSort() ? (
-                          <button
-                            type="button"
-                            onClick={header.column.getToggleSortingHandler()}
-                            className={`inline-flex items-center gap-1 w-full ${alignCls} hover:text-[#153e75] dark:hover:text-blue-300`}
-                          >
-                            <span>{flexRender(header.column.columnDef.header, header.getContext())}</span>
-                            {sorted === "asc" ? (
-                              <ArrowUp className="h-3 w-3 shrink-0" />
-                            ) : sorted === "desc" ? (
-                              <ArrowDown className="h-3 w-3 shrink-0" />
-                            ) : (
-                              <ArrowUpDown className="h-3 w-3 shrink-0 opacity-40" />
-                            )}
-                          </button>
-                        ) : (
-                          <div className={`flex items-center ${alignCls}`}>
-                            {flexRender(header.column.columnDef.header, header.getContext())}
-                          </div>
-                        )}
-                      </th>
-                    );
-                  })
-                )}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-              {loading ? (
-                Array.from({ length: 5 }).map((_, i) => (
-                  <tr key={`skel-${i}`} className="animate-pulse">
-                    <td className="px-3 py-3">
-                      <div className="h-3.5 w-3.5 rounded bg-slate-200 dark:bg-slate-700 mx-auto" />
-                    </td>
-                    {tableColumns.map((_, cIdx) => (
-                      <td key={`skel-${i}-${cIdx}`} className="px-3 py-3">
-                        <div className="h-3.5 rounded bg-slate-200 dark:bg-slate-700 w-24" />
-                      </td>
-                    ))}
-                  </tr>
-                ))
-              ) : pageRows.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={tableColumns.length + 1}
-                    className="px-4 py-10 text-center text-xs text-slate-500 dark:text-slate-400"
-                  >
-                    {emptyMessage}
-                  </td>
-                </tr>
-              ) : (
-                pageRows.map((row) => {
-                  const id = getRowId(row.original);
-                  const isSelected = selectedSet.has(id);
-                  return (
-                    <tr
-                      key={String(id)}
-                      className={`transition-colors duration-150 ${
-                        isSelected
-                          ? "bg-blue-50/90 dark:bg-blue-950/40"
-                          : "odd:bg-white even:bg-slate-50/60 dark:odd:bg-slate-900 dark:even:bg-slate-800/35 hover:bg-blue-50/50 dark:hover:bg-slate-800/70"
-                      }`}
-                    >
-                      <td className="px-3 py-2 text-center">
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => toggleRow(id)}
-                          aria-label={`Select row ${String(id)}`}
-                          className="h-3.5 w-3.5 rounded border-slate-300 dark:border-slate-600 text-[#153e75] focus:ring-blue-500"
-                        />
-                      </td>
-                      {row.getVisibleCells().map((cell) => {
-                        const align = (cell.column.columnDef.meta as { align?: string } | undefined)?.align || "left";
-                        const alignCls =
-                          align === "center" ? "text-center" : align === "right" ? "text-right" : "text-left";
-                        return (
-                          <td
-                            key={cell.id}
-                            className={`px-3 py-2 text-slate-700 dark:text-slate-200 ${alignCls}`}
-                          >
-                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+        <VMCHDataTable
+          table={table}
+          getRowId={getRowId}
+          loading={loading}
+          emptyMessage={emptyMessage}
+          enableSelection
+          selectedSet={selectedSet}
+          allPageSelected={allPageSelected}
+          onToggleAllOnPage={toggleAllOnPage}
+          onToggleRow={toggleRow}
+          enableResizing
+          onAutoFitColumn={handleAutoFitColumn}
+          onResetWidths={handleResetWidths}
+          hasCustomWidths={Object.keys(columnSizing).length > 0}
+        />
 
         <ReportPaginationFooter
           page={currentPage}

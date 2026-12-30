@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
+import { TableStatusBadge } from "@/components/table/TableStatusBadge";
+import { formatDisplayDate } from "@/components/table/tableColumnUtils";
 import { ExportFormat, ExportScope } from "@/components/reports/ReportExportMenu";
 import { SimpleReportColumn, SimpleReportTable } from "@/components/reports/SimpleReportTable";
 import { apiFetch, downloadExportFile } from "@/lib/api";
@@ -103,23 +105,18 @@ export default function StudentReportPage() {
       { key: "course_name", label: "Course", accessor: (r) => r.course_name || "" },
       { key: "department_name", label: "Department", accessor: (r) => r.department_name || "" },
       { key: "specialization", label: "Specialization", defaultVisible: false, accessor: (r) => r.specialization || "" },
-      { key: "date_of_joining", label: "Date of Joining", align: "center", accessor: (r) => r.date_of_joining || "" },
+      {
+        key: "date_of_joining",
+        label: "Joining Date",
+        align: "center",
+        accessor: (r) => formatDisplayDate(r.date_of_joining),
+      },
       {
         key: "student_status",
         label: "Student Status",
         align: "center",
         accessor: (r) => r.student_status,
-        render: (r) => (
-          <span
-            className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-              r.student_status === "Active"
-                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-            }`}
-          >
-            {r.student_status}
-          </span>
-        ),
+        render: (r) => <TableStatusBadge status={r.student_status} />,
       },
       { key: "admission_status", label: "Admission Status", defaultVisible: false, accessor: (r) => r.admission_status || "" },
       { key: "contact_number", label: "Contact Number", defaultVisible: false, accessor: (r) => r.contact_number || "" },
