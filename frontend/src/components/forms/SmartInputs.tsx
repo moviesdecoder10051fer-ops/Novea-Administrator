@@ -394,6 +394,15 @@ export function SegmentedDateInput({
       }, 0);
       return () => clearTimeout(t);
     }
+    if (!value) {
+      const t = setTimeout(() => {
+        setDd("");
+        setMm("");
+        setYyyy("");
+        setLocalError(null);
+      }, 0);
+      return () => clearTimeout(t);
+    }
     return undefined;
   }, [value]);
 
@@ -615,6 +624,7 @@ export function MasterDropdown({
   onChange,
   options,
   required,
+  disabled = false,
   error,
   placeholder = "Select...",
   id,
@@ -624,6 +634,7 @@ export function MasterDropdown({
   onChange: (val: string) => void;
   options: { value: string; label: string }[];
   required?: boolean;
+  disabled?: boolean;
   error?: string | null;
   placeholder?: string;
   id?: string;
@@ -632,6 +643,7 @@ export function MasterDropdown({
     <SmartFieldWrapper label={label} required={required} error={error} htmlFor={id}>
       <select
         id={id}
+        disabled={disabled}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={Boolean(error)}

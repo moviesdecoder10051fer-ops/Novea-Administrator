@@ -22,6 +22,7 @@ import { DynamicFormGrid, GridField } from "@/components/forms/DynamicFormGrid";
 import { EmployeeSummaryPreview } from "@/components/forms/EmployeeSummaryPreview";
 import { PromotionTimeline, type PromotionRecord } from "@/components/forms/PromotionTimeline";
 import { FacultyDeclarationSection } from "@/components/declarations/FacultyDeclarationSection";
+import { ExperienceEditor } from "@/components/forms/ExperienceEditor";
 import {
   CascadingLocationSelector,
   LanguagesMultiSelect,
@@ -94,6 +95,15 @@ interface MasterItemDto {
   code: string;
   name: string;
   metadata?: { qualifications?: string[] };
+}
+
+interface InstitutionDirDto {
+  id: number;
+  institution_id: string;
+  official_name: string;
+  institution_type: string;
+  affiliated_university: string;
+  location_label: string;
 }
 
 interface ExpSummaryDto {
@@ -348,9 +358,9 @@ function EmployeeEntryWizard() {
   const [extraRequired, setExtraRequired] = useState<string[]>([]);
   const [masterItems, setMasterItems] = useState<Record<string, MasterItemDto[]>>({});
   const [indiaStates, setIndiaStates] = useState<{ id: number; name: string }[]>([]);
+  const [institutionsDir, setInstitutionsDir] = useState<InstitutionDirDto[]>([]);
   const [expSummary, setExpSummary] = useState<ExpSummaryDto | null>(null);
   const [savedEmployeeId, setSavedEmployeeId] = useState<number | null>(editEmpId);
-  const [editingExpIdx, setEditingExpIdx] = useState<number | null>(null);
 
   const [draftId, setDraftId] = useState<number | null>(null);
   const [draftRef, setDraftRef] = useState<string>("");
@@ -438,6 +448,9 @@ function EmployeeEntryWizard() {
       .catch(() => {});
     apiFetch<{ id: number; name: string }[]>("/locations/states/?country_code=IN")
       .then(setIndiaStates)
+      .catch(() => {});
+    apiFetch<InstitutionDirDto[]>("/institutions/")
+      .then(setInstitutionsDir)
       .catch(() => {});
     refreshDraftsList();
   }, [refreshDraftsList]);
@@ -540,20 +553,102 @@ function EmployeeEntryWizard() {
       applicant_contact?: string;
       preferred_department?: number;
       preferred_designation?: number;
+      highest_qualification?: string;
+      specialisation?: string;
+      medical_council_name?: string;
+      medical_council_reg_no?: string;
+      registration_state?: string;
+      applicant?: {
+        salutation?: string;
+        first_name?: string;
+        last_name?: string;
+        full_name?: string;
+        date_of_birth?: string;
+        gender?: string;
+        alternate_mobile?: string;
+        father_name?: string;
+        mother_name?: string;
+        guardian_name?: string;
+        guardian_relationship?: string;
+        mother_tongue?: string;
+        languages_known?: LanguageSelection[];
+        present_address?: string;
+        permanent_address?: string;
+        present_location?: LocationValue;
+        permanent_location?: LocationValue;
+        birth_location?: LocationValue;
+      };
+      qualifications?: { degree_type: string; subject: string; year?: number; college?: string; university?: string; reg_no?: string; reg_date?: string }[];
+      experiences?: { role_key: string; department?: string; institution: string; from_date: string; to_date?: string; is_ongoing?: boolean }[];
     }>(`/recruitment/applications/${sourceAppId}/`)
       .then((app) => {
+        const a = app.applicant || {};
+        const sal = a.salutation || "";
+        const fName = a.first_name || stripDuplicateTitle(sal, a.full_name || app.applicant_name || "");
+        const lName = a.last_name || "";
         setPayload((prev) => ({
           ...prev,
           personal: {
             ...prev.personal,
-            first_name: app.applicant_name || "",
-            full_name: app.applicant_name || "",
+            salutation: sal,
+            first_name: fName,
+            last_name: lName,
+            full_name: composeFullName(sal, fName, lName),
+            date_of_birth: a.date_of_birth || prev.personal.date_of_birth,
+            gender: a.gender || prev.personal.gender,
+            father_name: a.father_name || prev.personal.father_name,
+            mother_name: a.mother_name || prev.personal.mother_name,
+            guardian_name: a.guardian_name || prev.personal.guardian_name,
+            guardian_relationship: a.guardian_relationship || prev.personal.guardian_relationship,
+            mother_tongue: a.mother_tongue || prev.personal.mother_tongue,
+            languages_known_list: Array.isArray(a.languages_known) ? a.languages_known : prev.personal.languages_known_list,
+            birth_location: a.birth_location && Object.keys(a.birth_location).length ? a.birth_location : prev.personal.birth_location,
           },
           contact: {
             ...prev.contact,
-            contact_number: app.applicant_contact || "",
-            email: app.applicant_email || "",
+            contact_number: app.applicant_contact || prev.contact.contact_number,
+            alternate_mobile: a.alternate_mobile || prev.contact.alternate_mobile,
+            email: app.applicant_email || prev.contact.email,
           },
+          address: {
+            ...prev.address,
+            present_address: a.present_address || prev.address.present_address,
+            permanent_address: a.permanent_address || prev.address.permanent_address,
+            present_location: a.present_location && Object.keys(a.present_location).length ? a.present_location : prev.address.present_location,
+            permanent_location: a.permanent_location && Object.keys(a.permanent_location).length ? a.permanent_location : prev.address.permanent_location,
+          },
+          profession: {
+            ...prev.profession,
+            highest_qualification: app.highest_qualification || prev.profession.highest_qualification,
+            specialisation: app.specialisation || prev.profession.specialisation,
+            medical_council_name: app.medical_council_name || prev.profession.medical_council_name,
+            medical_council_reg_no: app.medical_council_reg_no || prev.profession.medical_council_reg_no,
+            registration_state: app.registration_state || prev.profession.registration_state,
+          },
+          qualifications: Array.isArray(app.qualifications) && app.qualifications.length > 0
+            ? app.qualifications.map((q) => ({
+                degree_type: q.degree_type || "md_ms",
+                subject: q.subject || "",
+                passing_year: q.year ? String(q.year) : "",
+                college_name: q.college || "",
+                university_name: q.university || "",
+                reg_no: q.reg_no || "",
+                reg_date: q.reg_date || "",
+              }))
+            : prev.qualifications,
+          experiences: Array.isArray(app.experiences) && app.experiences.length > 0
+            ? app.experiences.map((ex) => ({
+                role_key: ex.role_key || "other",
+                designation: ex.role_key || "",
+                department: ex.department || "",
+                institution: ex.institution || "",
+                from_date: ex.from_date || "",
+                to_date: ex.to_date || "",
+                is_ongoing: Boolean(ex.is_ongoing),
+                is_teaching: true,
+                verification_status: "Pending",
+              }))
+            : prev.experiences,
           employment: {
             ...prev.employment,
             department: app.preferred_department ? String(app.preferred_department) : "",
@@ -1450,30 +1545,57 @@ function EmployeeEntryWizard() {
                         />
                       </GridField>
                       <GridField width="half">
-                        <SmartTextInput
-                          label="College"
-                          value={q.college_name}
-                          onChange={(v) =>
-                            setPayload((p) => {
-                              const next = [...p.qualifications];
-                              next[idx] = { ...next[idx], college_name: v };
-                              return { ...p, qualifications: next };
-                            })
-                          }
-                        />
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 w-full">
+                          <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0">
+                            College -
+                          </span>
+                          <SearchableCombobox
+                            ariaLabel={`Qualification ${idx + 1} College`}
+                            value={q.college_name}
+                            onChange={(v, opt) => {
+                              const matched = institutionsDir.find((inst) => inst.official_name === (opt?.label || v));
+                              setPayload((p) => {
+                                const next = [...p.qualifications];
+                                next[idx] = {
+                                  ...next[idx],
+                                  college_name: opt?.label || v,
+                                  university_name: matched?.affiliated_university || next[idx].university_name,
+                                };
+                                return { ...p, qualifications: next };
+                              });
+                            }}
+                            options={institutionsDir
+                              .filter((i) => i.institution_type !== "University")
+                              .map((i) => ({ value: i.official_name, label: i.official_name, sublabel: i.location_label }))}
+                            placeholder="Search college..."
+                            allowCustomFallback
+                            customFallbackLabel="Other / College Not Listed"
+                          />
+                        </div>
                       </GridField>
                       <GridField width="half">
-                        <SmartTextInput
-                          label="University"
-                          value={q.university_name}
-                          onChange={(v) =>
-                            setPayload((p) => {
-                              const next = [...p.qualifications];
-                              next[idx] = { ...next[idx], university_name: v };
-                              return { ...p, qualifications: next };
-                            })
-                          }
-                        />
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 w-full">
+                          <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0">
+                            University -
+                          </span>
+                          <SearchableCombobox
+                            ariaLabel={`Qualification ${idx + 1} University`}
+                            value={q.university_name}
+                            onChange={(v, opt) =>
+                              setPayload((p) => {
+                                const next = [...p.qualifications];
+                                next[idx] = { ...next[idx], university_name: opt?.label || v };
+                                return { ...p, qualifications: next };
+                              })
+                            }
+                            options={institutionsDir
+                              .filter((i) => i.institution_type === "University")
+                              .map((i) => ({ value: i.official_name, label: i.official_name, sublabel: i.location_label }))}
+                            placeholder="Search university..."
+                            allowCustomFallback
+                            customFallbackLabel="Other / University Not Listed"
+                          />
+                        </div>
                       </GridField>
                       <GridField width="third">
                         <SmartTextInput
@@ -1529,341 +1651,32 @@ function EmployeeEntryWizard() {
 
             {/* Section C — Teaching Experience History */}
             <section className="rounded-[6px] border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5 sm:p-3 space-y-2">
-              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-1">
-                <h2 className="text-[14.5px] font-bold">Section C — Teaching Experience History</h2>
-                <button
-                  type="button"
-                  data-testid="add-teaching-exp-btn"
-                  onClick={() => {
-                    const newIdx = payload.experiences.length;
-                    setPayload((p) => ({
-                      ...p,
-                      experiences: [
-                        ...p.experiences,
-                        {
-                          institution: "VMMCH",
-                          institution_code: "INST_VMMCH",
-                          institution_location: "Karaikal, Puducherry",
-                          department: departments.find((d) => String(d.id) === p.employment.department)?.name || "",
-                          designation: "Assistant Professor",
-                          role_key: "asst_prof",
-                          from_date: "",
-                          to_date: "",
-                          is_ongoing: false,
-                          appointment_type: "Regular",
-                          is_teaching: true,
-                          pg_residency_type: "",
-                          verification_status: "Pending",
-                          is_verified_eligible: null,
-                          remarks: "",
-                        },
-                      ],
-                    }));
-                    setEditingExpIdx(newIdx);
-                    setDirty(true);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-[6px] bg-[#153e75] px-2.5 py-1 text-xs font-semibold text-white"
-                >
-                  <Plus className="h-3.5 w-3.5" /> Add Teaching Experience
-                </button>
-              </div>
-
-              {payload.experiences.length === 0 ? (
-                <p className="text-xs text-slate-500">No teaching experience periods added yet.</p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs border-collapse border border-slate-200 dark:border-slate-700">
-                    <thead>
-                      <tr className="bg-slate-100 dark:bg-slate-800 text-left">
-                        <th className="p-1.5 border border-slate-200 dark:border-slate-700">Sl.</th>
-                        <th className="p-1.5 border border-slate-200 dark:border-slate-700">Designation</th>
-                        <th className="p-1.5 border border-slate-200 dark:border-slate-700">Department</th>
-                        <th className="p-1.5 border border-slate-200 dark:border-slate-700">Institution</th>
-                        <th className="p-1.5 border border-slate-200 dark:border-slate-700">From</th>
-                        <th className="p-1.5 border border-slate-200 dark:border-slate-700">To</th>
-                        <th className="p-1.5 border border-slate-200 dark:border-slate-700 text-center">Y</th>
-                        <th className="p-1.5 border border-slate-200 dark:border-slate-700 text-center">M</th>
-                        <th className="p-1.5 border border-slate-200 dark:border-slate-700 text-center">D</th>
-                        <th className="p-1.5 border border-slate-200 dark:border-slate-700">Verification</th>
-                        <th className="p-1.5 border border-slate-200 dark:border-slate-700">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {payload.experiences.map((ex, idx) => {
-                        const rowCalc = activeExpSummary?.rows?.[idx];
-                        const fmtD = (iso: string) =>
-                          iso && /^\d{4}-\d{2}-\d{2}$/.test(iso)
-                            ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`
-                            : "—";
-                        return (
-                          <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                            <td className="p-1.5 border border-slate-200 dark:border-slate-700">{idx + 1}</td>
-                            <td className="p-1.5 border border-slate-200 dark:border-slate-700 font-medium">
-                              {ex.designation || ex.role_key}
-                              {ex.is_teaching === false && (
-                                <span className="ml-1 text-[10px] px-1 rounded bg-slate-200 dark:bg-slate-700">Non-Teach</span>
-                              )}
-                            </td>
-                            <td className="p-1.5 border border-slate-200 dark:border-slate-700">{ex.department || "—"}</td>
-                            <td className="p-1.5 border border-slate-200 dark:border-slate-700">{ex.institution || "—"}</td>
-                            <td className="p-1.5 border border-slate-200 dark:border-slate-700">{fmtD(ex.from_date)}</td>
-                            <td className="p-1.5 border border-slate-200 dark:border-slate-700">
-                              {ex.is_ongoing ? "Currently Working" : fmtD(ex.to_date)}
-                            </td>
-                            <td className="p-1.5 border border-slate-200 dark:border-slate-700 text-center font-semibold">
-                              {rowCalc ? rowCalc.years : "—"}
-                            </td>
-                            <td className="p-1.5 border border-slate-200 dark:border-slate-700 text-center font-semibold">
-                              {rowCalc ? rowCalc.months : "—"}
-                            </td>
-                            <td className="p-1.5 border border-slate-200 dark:border-slate-700 text-center font-semibold">
-                              {rowCalc ? rowCalc.days : "—"}
-                            </td>
-                            <td className="p-1.5 border border-slate-200 dark:border-slate-700">
-                              <span className="px-1.5 py-0.5 rounded text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
-                                {ex.verification_status || "Pending"}
-                              </span>
-                            </td>
-                            <td className="p-1.5 border border-slate-200 dark:border-slate-700 space-x-2 whitespace-nowrap">
-                              <button
-                                type="button"
-                                onClick={() => setEditingExpIdx(editingExpIdx === idx ? null : idx)}
-                                className="text-[#153e75] dark:text-blue-400 font-semibold"
-                              >
-                                {editingExpIdx === idx ? "Done" : "Edit"}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (window.confirm("Remove this experience entry?")) {
-                                    setPayload((p) => ({
-                                      ...p,
-                                      experiences: p.experiences.filter((_, i) => i !== idx),
-                                    }));
-                                    if (editingExpIdx === idx) setEditingExpIdx(null);
-                                  }
-                                }}
-                                className="text-red-600 font-semibold"
-                              >
-                                Remove
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-
-              {editingExpIdx !== null && payload.experiences[editingExpIdx] && (
-                (() => {
-                  const idx = editingExpIdx;
-                  const ex = payload.experiences[idx];
-                  return (
-                    <div className="rounded-[6px] border border-[#153e75]/40 bg-slate-50/70 dark:bg-slate-800/40 p-2.5 space-y-2">
-                      <div className="flex justify-between items-center text-xs">
-                        <strong>Editing Experience #{idx + 1}</strong>
-                        <button
-                          type="button"
-                          onClick={() => setEditingExpIdx(null)}
-                          className="text-xs font-semibold text-[#153e75] dark:text-blue-400"
-                        >
-                          Close Editor
-                        </button>
-                      </div>
-                      <DynamicFormGrid>
-                        <GridField width="third">
-                          <MasterDropdown
-                            label="Designation"
-                            value={ex.role_key}
-                            onChange={(v) => {
-                              const labelMap: Record<string, string> = {
-                                jr: "Junior Resident",
-                                sr: "Senior Resident",
-                                tutor: "Tutor",
-                                demonstrator: "Demonstrator",
-                                asst_prof: "Assistant Professor",
-                                assoc_prof: "Associate Professor",
-                                professor: "Professor",
-                                other: "Other",
-                              };
-                              setPayload((p) => {
-                                const next = [...p.experiences];
-                                next[idx] = { ...next[idx], role_key: v, designation: labelMap[v] || v };
-                                return { ...p, experiences: next };
-                              });
-                            }}
-                            options={[
-                              { value: "jr", label: "Junior Resident" },
-                              { value: "sr", label: "Senior Resident" },
-                              { value: "tutor", label: "Tutor" },
-                              { value: "demonstrator", label: "Demonstrator" },
-                              { value: "asst_prof", label: "Assistant Professor" },
-                              { value: "assoc_prof", label: "Associate Professor" },
-                              { value: "professor", label: "Professor" },
-                            ]}
-                          />
-                        </GridField>
-                        <GridField width="third">
-                          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 w-full">
-                            <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0">
-                              Department -
-                            </span>
-                            <SearchableCombobox
-                              ariaLabel={`Experience ${idx + 1} Department`}
-                              value={ex.department}
-                              onChange={(v) =>
-                                setPayload((p) => {
-                                  const next = [...p.experiences];
-                                  next[idx] = { ...next[idx], department: v };
-                                  return { ...p, experiences: next };
-                                })
-                              }
-                              options={departments.map((d) => ({ value: d.name, label: d.name }))}
-                              placeholder="Select department..."
-                              allowCustomFallback
-                            />
-                          </div>
-                        </GridField>
-                        <GridField width="third">
-                          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 w-full">
-                            <span className="text-[13px] font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap shrink-0">
-                              Institution -
-                            </span>
-                            <SearchableCombobox
-                              ariaLabel={`Experience ${idx + 1} Institution`}
-                              value={ex.institution}
-                              onChange={(v) =>
-                                setPayload((p) => {
-                                  const next = [...p.experiences];
-                                  next[idx] = { ...next[idx], institution: v };
-                                  return { ...p, experiences: next };
-                                })
-                              }
-                              options={(masterItems.institution || []).map((m) => ({ value: m.name, label: m.name }))}
-                              placeholder="Select or type institution..."
-                              allowCustomFallback
-                              customFallbackLabel="Use external institution"
-                            />
-                          </div>
-                        </GridField>
-                        <GridField width="dob">
-                          <SegmentedDateInput
-                            label="From"
-                            value={ex.from_date}
-                            onChange={(v) =>
-                              setPayload((p) => {
-                                const next = [...p.experiences];
-                                next[idx] = { ...next[idx], from_date: v };
-                                return { ...p, experiences: next };
-                              })
-                            }
-                          />
-                        </GridField>
-                        <GridField width="dob">
-                          <SegmentedDateInput
-                            label="To"
-                            disabled={ex.is_ongoing}
-                            value={ex.is_ongoing ? "" : ex.to_date}
-                            onChange={(v) =>
-                              setPayload((p) => {
-                                const next = [...p.experiences];
-                                next[idx] = { ...next[idx], to_date: v };
-                                return { ...p, experiences: next };
-                              })
-                            }
-                          />
-                        </GridField>
-                        <GridField width="quarter">
-                          <label className="inline-flex items-center gap-1.5 text-xs font-semibold h-[35px] cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={ex.is_ongoing}
-                              onChange={(e) =>
-                                setPayload((p) => {
-                                  const next = [...p.experiences];
-                                  next[idx] = {
-                                    ...next[idx],
-                                    is_ongoing: e.target.checked,
-                                    to_date: e.target.checked ? "" : next[idx].to_date,
-                                  };
-                                  return { ...p, experiences: next };
-                                })
-                              }
-                              className="h-3.5 w-3.5 rounded border-slate-400"
-                            />
-                            Currently Working
-                          </label>
-                        </GridField>
-                        <GridField width="quarter">
-                          <MasterDropdown
-                            label="Type"
-                            value={ex.appointment_type || "Regular"}
-                            onChange={(v) =>
-                              setPayload((p) => {
-                                const next = [...p.experiences];
-                                next[idx] = { ...next[idx], appointment_type: v };
-                                return { ...p, experiences: next };
-                              })
-                            }
-                            options={["Regular", "Contractual", "Ad-hoc", "Visiting"].map((t) => ({ value: t, label: t }))}
-                          />
-                        </GridField>
-                        <GridField width="quarter">
-                          <MasterDropdown
-                            label="Teaching"
-                            value={ex.is_teaching === false ? "Non-Teaching" : "Teaching"}
-                            onChange={(v) =>
-                              setPayload((p) => {
-                                const next = [...p.experiences];
-                                next[idx] = { ...next[idx], is_teaching: v === "Teaching" };
-                                return { ...p, experiences: next };
-                              })
-                            }
-                            options={[
-                              { value: "Teaching", label: "Teaching" },
-                              { value: "Non-Teaching", label: "Non-Teaching" },
-                            ]}
-                          />
-                        </GridField>
-                        <GridField width="quarter">
-                          <MasterDropdown
-                            label="PG Residency"
-                            value={ex.pg_residency_type || ""}
-                            onChange={(v) =>
-                              setPayload((p) => {
-                                const next = [...p.experiences];
-                                next[idx] = { ...next[idx], pg_residency_type: v };
-                                return { ...p, experiences: next };
-                              })
-                            }
-                            options={[
-                              { value: "", label: "Not Applicable" },
-                              { value: "PG Residency (MD/MS)", label: "PG Residency (MD/MS)" },
-                              { value: "PG Residency (DNB)", label: "PG Residency (DNB)" },
-                              { value: "Non-PG JR", label: "Non-PG Junior Resident" },
-                            ]}
-                          />
-                        </GridField>
-                        <GridField width="half">
-                          <SmartTextInput
-                            label="Remarks"
-                            value={ex.remarks || ""}
-                            onChange={(v) =>
-                              setPayload((p) => {
-                                const next = [...p.experiences];
-                                next[idx] = { ...next[idx], remarks: v };
-                                return { ...p, experiences: next };
-                              })
-                            }
-                          />
-                        </GridField>
-                      </DynamicFormGrid>
-                    </div>
-                  );
-                })()
-              )}
+              <ExperienceEditor
+                experiences={payload.experiences}
+                onChange={(next) => {
+                  setDirty(true);
+                  setPayload((p) => ({ ...p, experiences: next }));
+                }}
+                departments={departments}
+                institutionOptions={institutionsDir.map((i) => ({
+                  value: i.official_name,
+                  label: i.official_name,
+                  sublabel: i.location_label,
+                }))}
+                rowCalcs={activeExpSummary?.rows}
+                defaultDepartment={departments.find((d) => String(d.id) === payload.employment.department)?.name || ""}
+                onValidateServer={async (candidateList) => {
+                  try {
+                    await apiFetch("/employees/validate-experience/", {
+                      method: "POST",
+                      body: JSON.stringify({ experiences: candidateList }),
+                    });
+                    return null;
+                  } catch (err) {
+                    return err instanceof Error ? err.message : "Invalid experience dates.";
+                  }
+                }}
+              />
             </section>
 
             {/* Section D & E — Automatically Calculated Experience Summary */}

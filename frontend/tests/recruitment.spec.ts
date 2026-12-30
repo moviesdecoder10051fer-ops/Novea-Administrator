@@ -14,63 +14,53 @@ test.describe("HR Recruitment & Public /apply E2E", () => {
     const DEV_PW = requireEnvCredential("TEST_DEV_PW");
     await page.setViewportSize({ width: 1440, height: 900 });
 
-    // 1. Public /apply submission (unauthenticated)
+    // 1. Public /apply 5-step submission (unauthenticated)
     await page.goto("/apply");
     await expect(page.getByText(/Recruitment Portal/)).toBeVisible();
 
-    await page.fill('input[placeholder*="Dr. / Mr. / Ms."]', "Dr. Kavya Recruitment (TEST)");
-    const dateInputs = page.locator('input[type="date"]');
-    await dateInputs.first().fill("1987-04-12");
-    await expect(page.getByText(/Age:/)).toBeVisible();
+    await page.getByLabel("Title").selectOption("Dr.");
+    await page.getByLabel("First Name").fill("Kavya");
+    await page.getByPlaceholder("Surname / Initial").fill("Recruitment");
+    await page.getByLabel("DOB Day").fill("12");
+    await page.getByLabel("DOB Month").fill("04");
+    await page.getByLabel("DOB Year").fill("1987");
+    await page.getByPlaceholder("10-digit mobile").first().fill(`9${String(Date.now()).slice(-9)}`);
+    await page.getByPlaceholder("name@institution.edu").fill(`kavya.rec.${Date.now()}@example.invalid`);
 
-    await page.fill('input[type="email"]', `kavya.rec.${Date.now()}@example.invalid`);
-    // Contact number is the input after email
-    const step1Inputs = page.locator("main input");
-    await step1Inputs.nth(4).fill("9000000555");
-    const textareas = page.locator("main textarea");
-    await textareas.first().fill("15 Synthetic Medical Campus, Karaikal (TEST)");
-    await page.click('button:has-text("Copy Present Address")');
-
-    // Select department & designation (first real options)
-    const selects = page.locator("main select");
-    const deptSelect = selects.nth(2);
-    const desigSelect = selects.nth(3);
-    await expect(deptSelect.locator("option").nth(1)).toBeAttached({ timeout: 10000 });
-    await expect(desigSelect.locator("option").nth(1)).toBeAttached({ timeout: 10000 });
-    const deptVal = await deptSelect.locator("option").nth(1).getAttribute("value");
-    const desigVal = await desigSelect.locator("option").nth(1).getAttribute("value");
-    if (deptVal) await deptSelect.selectOption(deptVal);
-    if (desigVal) await desigSelect.selectOption(desigVal);
-    await expect(deptSelect).not.toHaveValue("");
-    await expect(desigSelect).not.toHaveValue("");
-
+    // Address
+    await page.locator("main textarea").first().fill("15 Synthetic Medical Campus, Karaikal");
+    await page.getByLabel("Same as Present Address").check();
     await page.screenshot({ path: "../docs/screenshots/hr-public-apply.png", fullPage: false });
 
-    // Step 2: Qualifications
-    await page.click('button:has-text("Next")');
-    await page.fill('input[placeholder="Subject / Discipline"]', "Anatomy");
-    await page.fill('input[placeholder="Passing Year"]', "2016");
-    await page.fill('input[placeholder="College"]', "Synthetic Medical College");
+    // Step 2: Qualification & Experience
+    await page.getByTestId("apply-next-btn").click();
+    await page.locator("#apply-qual-select").click();
+    await page.getByPlaceholder("Type to search...").fill("MD");
+    await page.getByRole("option", { name: "MD", exact: true }).click();
+    await page.getByRole("radio", { name: "Fresher" }).check();
 
-    // Step 3: Experience
-    await page.click('button:has-text("Next")');
-    await page.fill('input[placeholder="Institution"]', "Sample Teaching Hospital");
-    const expDates = page.locator('input[type="date"]');
-    await expDates.nth(0).fill("2018-01-01");
-    await expDates.nth(1).fill("2022-12-31");
+    // Step 3: Applying Position
+    await page.getByTestId("apply-next-btn").click();
+    await page.locator("main select").nth(1).selectOption({ index: 1 });
+    await page.locator("main select").nth(2).selectOption({ index: 1 });
 
-    // Step 4: Consent & Submit
-    await page.click('button:has-text("Next")');
-    await page.locator('input[type="checkbox"]').last().check();
-    await page.click('button:has-text("Submit Application")');
+    // Step 4: Documents
+    await page.getByTestId("apply-next-btn").click();
+
+    // Step 5: Consent & Submit
+    await page.getByTestId("apply-next-btn").click();
+    await page.getByLabel(/I confirm that the information/).check();
+    await page.getByLabel(/I consent to the institution/).check();
+    await page.getByTestId("apply-submit-btn").click();
 
     await expect(page.getByText("Application Submitted Successfully")).toBeVisible({ timeout: 15000 });
-    const refText = (await page.locator("p.font-mono.font-bold.text-sm").textContent()) || "";
-    expect(refText).toMatch(/^APP-/);
+    const refText = (await page.locator("span.font-mono").first().textContent()) || "";
+    expect(refText).toMatch(/^(APP-|VMCH-APP-)/);
 
     // Track application
-    await page.click('button:has-text("Track Application Status")');
-    await expect(page.getByText("Dr. Kavya Recruitment (TEST)")).toBeVisible();
+    await page.click('button:has-text("Track Application")');
+    await page.click('button:has-text("Check Status")');
+    await expect(page.getByText(refText)).toBeVisible();
 
     // Mobile responsive check on /apply
     await page.setViewportSize({ width: 390, height: 844 });
@@ -91,7 +81,7 @@ test.describe("HR Recruitment & Public /apply E2E", () => {
     // HR Applications -> Shortlist -> Selected -> Issue & Accept Offer
     await page.goto("/hr/applications");
     await page.fill('input[placeholder*="Search name, email"]', refText);
-    const appBtn = page.locator("button", { hasText: "Dr. Kavya Recruitment (TEST)" });
+    const appBtn = page.locator("button", { hasText: "Dr. Kavya Recruitment" }).first();
     await expect(appBtn).toBeVisible({ timeout: 10000 });
     await appBtn.click();
 

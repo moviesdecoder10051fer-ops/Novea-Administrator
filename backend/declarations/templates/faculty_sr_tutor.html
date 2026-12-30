@@ -6,14 +6,23 @@
 <p>Name of the College: <b>{{ nz(e.college_name) }}</b></p>
 <table><tr><td>Submission date</td><td>{{ dt(e.submission_date) }}</td><td style="width:45%"></td></tr></table>
 <p><small>Note: It is the responsibility of the Dean to ensure that the submitted Declaration form is ONLY of a Faculty member who is working as a full-time employee has not appeared for assessment in any other college for any discipline and in any capacity during the stated academic year.</small></p>
-{{ photo() }}
-<p>1. Name of Faculty: {{ f(e.full_name) }}<br>
-2. Age &amp; Date of birth: {{ f(e.age, 40) }} (Years) {{ dt(e.dob) }}<br>
-3. Present Designation: {{ f(e.designation) }}</p>
+<div class="identity">
+  <div class="details">
+    <div class="field-row"><span class="field-lbl">1. Name of Faculty:</span><span class="field-line">{{ nz(e.full_name) }}</span></div>
+    <div class="field-row">
+      <span class="field-lbl">2. Age &amp; Date of birth:</span>
+      <span class="field-short">{{ nz(e.age) }}</span>
+      <span class="field-lbl">(Years)</span>
+      <span class="field-line">{% if e.dob %}{{ dt(e.dob) }}{% endif %}</span>
+    </div>
+    <div class="field-row"><span class="field-lbl">3. Present Designation:</span><span class="field-line">{{ nz(e.designation) }}</span></div>
+  </div>
+  <div class="portrait">{{ photo() }}</div>
+</div>
 <div class="i">
 a. Appointment order: Certified copy of order at this institute attached: {{ yn(e.appointment_order_attached) }}<br>
-b. Department: {{ f(e.department) }}<br>
-c. College/Institute: {{ f(e.college_name, 300) }}<br>
+<div class="field-row"><span class="field-lbl">b. Department:</span><span class="field-line">{{ nz(e.department) }}</span></div>
+<div class="field-row"><span class="field-lbl">c. College/Institute:</span><span class="field-line">{{ nz(e.college_name) }}</span></div>
 d. City / District: {{ f(e.city) }}<br>
 e. Appointment:
 <div class="i">

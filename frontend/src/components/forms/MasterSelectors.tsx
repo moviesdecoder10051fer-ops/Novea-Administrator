@@ -412,6 +412,7 @@ interface CascadingLocationSelectorProps {
   prefix?: string;
   disabled?: boolean;
   showCity?: boolean;
+  apiBase?: string;
 }
 
 export function CascadingLocationSelector({
@@ -420,6 +421,7 @@ export function CascadingLocationSelector({
   prefix = "loc",
   disabled = false,
   showCity = true,
+  apiBase = "",
 }: CascadingLocationSelectorProps) {
   const [countries, setCountries] = useState<CountryDto[]>([]);
   const [states, setStates] = useState<StateDto[]>([]);
@@ -431,16 +433,16 @@ export function CascadingLocationSelector({
   const [cityQuery, setCityQuery] = useState("");
 
   useEffect(() => {
-    apiFetch<CountryDto[]>("/locations/countries/")
+    apiFetch<CountryDto[]>(`${apiBase}/locations/countries/`)
       .then((list) => setCountries(list))
       .catch(() => {});
-  }, []);
+  }, [apiBase]);
 
   // Load states when country_id changes
   useEffect(() => {
     if (!value.country_id) return;
     let cancelled = false;
-    apiFetch<StateDto[]>(`/locations/states/?country_id=${value.country_id}`)
+    apiFetch<StateDto[]>(`${apiBase}/locations/states/?country_id=${value.country_id}`)
       .then((list) => {
         if (!cancelled) setStates(list);
       })
@@ -453,13 +455,13 @@ export function CascadingLocationSelector({
     return () => {
       cancelled = true;
     };
-  }, [value.country_id]);
+  }, [apiBase, value.country_id]);
 
   // Load districts when state_id changes
   useEffect(() => {
     if (!value.state_id) return;
     let cancelled = false;
-    apiFetch<DistrictDto[]>(`/locations/districts/?state_id=${value.state_id}`)
+    apiFetch<DistrictDto[]>(`${apiBase}/locations/districts/?state_id=${value.state_id}`)
       .then((list) => {
         if (!cancelled) setDistricts(list);
       })
@@ -472,7 +474,7 @@ export function CascadingLocationSelector({
     return () => {
       cancelled = true;
     };
-  }, [value.state_id]);
+  }, [apiBase, value.state_id]);
 
   // Load paginated cities when district_id / state_id / search changes
   useEffect(() => {
@@ -485,7 +487,7 @@ export function CascadingLocationSelector({
     else if (value.country_id) params.set("country_id", String(value.country_id));
     if (cityQuery.trim()) params.set("search", cityQuery.trim());
 
-    apiFetch<{ results: CityDto[] }>(`/locations/cities/?${params.toString()}`)
+    apiFetch<{ results: CityDto[] }>(`${apiBase}/locations/cities/?${params.toString()}`)
       .then((res) => {
         if (!cancelled) setCities(res.results || []);
       })
@@ -498,7 +500,7 @@ export function CascadingLocationSelector({
     return () => {
       cancelled = true;
     };
-  }, [showCity, value.district_id, value.state_id, value.country_id, cityQuery]);
+  }, [apiBase, showCity, value.district_id, value.state_id, value.country_id, cityQuery]);
 
   const countryOptions = useMemo<ComboboxOption[]>(
     () => countries.map((c) => ({ value: String(c.id), label: c.name, sublabel: c.code })),
@@ -533,7 +535,7 @@ export function CascadingLocationSelector({
           options={countryOptions}
           placeholder="Country..."
           onSearchChange={(q) => {
-            apiFetch<CountryDto[]>(`/locations/countries/?search=${encodeURIComponent(q)}`)
+            apiFetch<CountryDto[]>(`${apiBase}/locations/countries/?search=${encodeURIComponent(q)}`)
               .then((list) => setCountries(list))
               .catch(() => {});
           }}

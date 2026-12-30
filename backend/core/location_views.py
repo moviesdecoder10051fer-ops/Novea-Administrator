@@ -1,9 +1,21 @@
 from django.db.models import Q
-from rest_framework.permissions import IsAuthenticated
+from rest_framework import status
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import CountryMaster, DistrictMaster, LocationMaster, StateMaster
+from .models import (
+    CountryMaster,
+    Department,
+    Designation,
+    DeveloperConfig,
+    DistrictMaster,
+    InstitutionMaster,
+    LocationMaster,
+    MasterItem,
+    ProposedInstitution,
+    StateMaster,
+)
 
 
 class LocationStatsView(APIView):
@@ -154,4 +166,93 @@ class LocationCityListView(APIView):
                 }
                 for loc in items
             ],
+        })
+
+
+class InstitutionListView(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        qs = InstitutionMaster.objects.filter(is_active=True)
+        search = (request.query_params.get("search") or "").strip()
+        itype = (request.query_params.get("type") or "").strip().lower()
+        if itype == "university":
+            qs = qs.filter(institution_type__iexact="University")
+        elif itype == "college":
+            qs = qs.exclude(institution_type__iexact="University")
+        elif itype:
+            qs = qs.filter(institution_type__icontains=itype)
+        if search:
+            qs = qs.filter(
+                Q(official_name__icontains=search)
+                | Q(alternate_names__icontains=search)
+                | Q(city__icontains=search)
+                | Q(state__icontains=search)
+            )
+        items = qs.order_by("official_name")[:60]
+        return Response([
+            {
+                "id": i.id,
+                "institution_id": i.institution_id,
+                "official_name": i.official_name,
+                "alternate_names": i.alternate_names,
+                "institution_type": i.institution_type,
+                "is_medical": i.is_medical,
+                "ownership_type": i.ownership_type,
+                "state": i.state,
+                "district": i.district,
+                "city": i.city,
+                "affiliated_university": i.affiliated_university,
+                "location_label": ", ".join(p for p in (i.city, i.state) if p),
+            }
+            for i in items
+        ])
+
+
+class ProposeInstitutionView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        name = str((request.data or {}).get("proposed_name") or "").strip()[:255]
+        if not name:
+            return Response({"detail": "Institution name is required."}, status=status.HTTP_400_BAD_REQUEST)
+        obj = ProposedInstitution.objects.create(
+            proposed_name=name,
+            institution_type=str((request.data or {}).get("institution_type") or "Other")[:64],
+            city=str((request.data or {}).get("city") or "")[:150],
+            state=str((request.data or {}).get("state") or "")[:150],
+            country=str((request.data or {}).get("country") or "India")[:120],
+            submitted_via=str((request.data or {}).get("submitted_via") or "public_apply")[:40],
+        )
+        return Response({"id": obj.id, "proposed_name": obj.proposed_name, "status": obj.status}, status=status.HTTP_201_CREATED)
+
+
+class PublicMasterOptionsView(APIView):
+    """Read-only allowlisted masters for the public /apply portal (no internal/employee data)."""
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        allowed_cats = ("language", "relationship", "profession", "qualification", "specialization", "medical_council")
+        items = MasterItem.objects.filter(is_active=True, category__in=allowed_cats).order_by("category", "display_order", "name")
+        grouped: dict[str, list[dict]] = {c: [] for c in allowed_cats}
+        for item in items:
+            grouped[item.category].append({
+                "id": item.id,
+                "code": item.code,
+                "name": item.name,
+                "metadata": item.metadata,
+            })
+        return Response({
+            "departments": [
+                {"id": d.id, "name": d.name, "code": d.code}
+                for d in Department.objects.filter(is_active=True).order_by("display_order", "name")
+            ],
+            "designations": [
+                {"id": dg.id, "title": dg.title, "code": dg.code}
+                for dg in Designation.objects.filter(is_active=True).order_by("display_order", "title")
+            ],
+            "masters": grouped,
+            "public_field_config": DeveloperConfig.get_config("public_apply_field_config") or {
+                "required_fields": ["first_name", "mobile", "present_state", "present_city", "highest_qualification", "experience_type"]
+            },
         })

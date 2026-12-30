@@ -27,6 +27,7 @@ from core.validators import (
     validate_aadhaar,
     validate_abha,
     validate_email_address,
+    validate_experience_periods,
     validate_identifier_string,
     validate_mobile_number,
     validate_pan,
@@ -351,7 +352,12 @@ class EmployeeDraftFinalizeView(APIView):
                         council=(q.get("council") or "")[:200],
                     )
 
-        if isinstance(payload.get("experiences"), list):
+        if isinstance(payload.get("experiences"), list) and payload["experiences"]:
+            try:
+                validate_experience_periods(payload["experiences"])
+            except Exception as exc:
+                msg = exc.messages[0] if hasattr(exc, "messages") else str(exc)
+                return Response({"detail": msg}, status=status.HTTP_400_BAD_REQUEST)
             emp.experience_periods.all().delete()
             can_verify = bool(request.user.role == "admin" or getattr(request.user, "can_verify_nmc_teq", False))
             for ex in payload["experiences"]:
@@ -506,6 +512,20 @@ class EmployeeDocumentVerifyView(APIView):
         doc.save(update_fields=["verification_status", "verification_remarks", "verified_by", "verified_at"])
         log_audit(request, "EMPLOYEE_DOCUMENT_VERIFIED", "EmployeeDocument", str(doc.id), "success", {"status": new_status})
         return Response(EmployeeDocumentSerializer(doc).data)
+
+
+class EmployeeValidateExperienceView(APIView):
+    """Validate candidate or employee experience periods against Phase 1.8.3 date/overlap rules."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        periods = (request.data or {}).get("experiences") or []
+        try:
+            validate_experience_periods(periods)
+        except Exception as exc:
+            msg = exc.messages[0] if hasattr(exc, "messages") else str(exc)
+            return Response({"valid": False, "detail": msg}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"valid": True})
 
 
 class EmployeeExperienceSummaryView(APIView):

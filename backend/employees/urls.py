@@ -22,6 +22,7 @@ from .registration_views import (
     EmployeeDraftListCreateView,
     EmployeeExperienceSummaryView,
     EmployeeRegistrationPDFView,
+    EmployeeValidateExperienceView,
 )
 from .views import EmployeeViewSet
 
@@ -46,6 +47,7 @@ urlpatterns = [
     path("documents/<int:pk>/download/", EmployeeDocumentDownloadView.as_view()),
     path("documents/<int:pk>/verify/", EmployeeDocumentVerifyView.as_view()),
     path("experience-summary/", EmployeeExperienceSummaryView.as_view()),
+    path("validate-experience/", EmployeeValidateExperienceView.as_view()),
     path("experience-import/template/", EmployeeExperienceImportTemplateView.as_view()),
     path("experience-import/", EmployeeExperienceImportView.as_view()),
     path("registration-pdf/", EmployeeRegistrationPDFView.as_view()),

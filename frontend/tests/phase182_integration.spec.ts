@@ -85,10 +85,10 @@ test.describe("Phase 1.8.2 Master Dropdowns, Locations, Teaching History & Origi
 
     await page.screenshot({ path: `${SCREENSHOT_DIR}/04-profession-masters.png` });
 
-    // Add 2 representative Teaching Experience periods via UI (+ Add Teaching Experience)
+    // Add Teaching Experience via ExperienceEditor
     await page.getByTestId("add-teaching-exp-btn").click();
-    await expect(page.getByText("Editing Experience #1")).toBeVisible();
-    await page.getByText("Close Editor").click();
+    await expect(page.getByText("New Experience Entry")).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
 
     await page.screenshot({ path: `${SCREENSHOT_DIR}/05-teaching-history.png` });
 

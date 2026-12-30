@@ -565,3 +565,45 @@ class LocationMaster(models.Model):
 
     def __str__(self) -> str:
         return f"{self.name} ({self.settlement_code})"
+
+
+class InstitutionMaster(models.Model):
+    institution_id = models.CharField(max_length=64, unique=True, db_index=True)
+    official_name = models.CharField(max_length=255, db_index=True)
+    alternate_names = models.CharField(max_length=255, blank=True, default="")
+    institution_type = models.CharField(max_length=64, db_index=True, default="Medical College")
+    is_medical = models.BooleanField(default=True, db_index=True)
+    ownership_type = models.CharField(max_length=40, blank=True, default="Private")
+    country = models.CharField(max_length=120, default="India")
+    state = models.CharField(max_length=150, blank=True, default="", db_index=True)
+    district = models.CharField(max_length=150, blank=True, default="")
+    city = models.CharField(max_length=150, blank=True, default="")
+    affiliated_university = models.CharField(max_length=255, blank=True, default="")
+    source_identifier = models.CharField(max_length=80, blank=True, default="NMC/UGC")
+    source_url = models.URLField(blank=True, default="")
+    last_updated_date = models.DateField(auto_now=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+
+    class Meta:
+        ordering = ["official_name"]
+        indexes = [
+            models.Index(fields=["institution_type", "is_active", "official_name"]),
+            models.Index(fields=["state", "is_active"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.official_name} ({self.institution_id})"
+
+
+class ProposedInstitution(models.Model):
+    proposed_name = models.CharField(max_length=255)
+    institution_type = models.CharField(max_length=64, blank=True, default="Other")
+    city = models.CharField(max_length=150, blank=True, default="")
+    state = models.CharField(max_length=150, blank=True, default="")
+    country = models.CharField(max_length=120, blank=True, default="India")
+    submitted_via = models.CharField(max_length=40, default="public_apply")
+    status = models.CharField(max_length=30, default="Pending Review")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]

@@ -6,6 +6,9 @@ urlpatterns = [
     path("public/meta/", views.PublicMetaView.as_view()),
     path("public/apply/", views.PublicApplyView.as_view()),
     path("public/track/", views.PublicTrackView.as_view()),
+    path("public/validate-experience/", views.PublicValidateExperienceView.as_view()),
+    path("public/drafts/", views.PublicDraftView.as_view()),
+    path("public/drafts/<str:token>/", views.PublicDraftView.as_view()),
 
     # Authenticated HR Management endpoints
     path("dashboard/", views.RecruitmentDashboardView.as_view()),

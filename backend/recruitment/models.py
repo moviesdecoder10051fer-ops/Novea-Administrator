@@ -56,6 +56,10 @@ class JobOpening(models.Model):
     description = models.TextField(blank=True, default="")
     is_published = models.BooleanField(default=True, db_index=True)
     closes_on = models.DateField(null=True, blank=True)
+    require_dob = models.BooleanField(default=False)
+    require_email = models.BooleanField(default=False)
+    require_resume = models.BooleanField(default=False)
+    required_documents = models.JSONField(default=list, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True
     )
@@ -70,13 +74,26 @@ class JobOpening(models.Model):
 
 
 class Applicant(models.Model):
+    salutation = models.CharField(max_length=20, blank=True, default="")
+    first_name = models.CharField(max_length=100, blank=True, default="")
+    last_name = models.CharField(max_length=100, blank=True, default="")
     full_name = models.CharField(max_length=150, db_index=True)
-    date_of_birth = models.DateField()
-    gender = models.CharField(max_length=16, default="Male")
-    email = models.EmailField(db_index=True)
+    date_of_birth = models.DateField(null=True, blank=True)
+    gender = models.CharField(max_length=16, blank=True, default="")
+    email = models.EmailField(blank=True, default="", db_index=True)
     contact_number = models.CharField(max_length=20)
-    present_address = models.TextField()
+    alternate_mobile = models.CharField(max_length=20, blank=True, default="")
+    father_name = models.CharField(max_length=150, blank=True, default="")
+    mother_name = models.CharField(max_length=150, blank=True, default="")
+    guardian_name = models.CharField(max_length=150, blank=True, default="")
+    guardian_relationship = models.CharField(max_length=80, blank=True, default="")
+    mother_tongue = models.CharField(max_length=100, blank=True, default="")
+    languages_known = models.JSONField(default=list, blank=True)
+    present_address = models.TextField(blank=True, default="")
     permanent_address = models.TextField(blank=True, default="")
+    present_location = models.JSONField(default=dict, blank=True)
+    permanent_location = models.JSONField(default=dict, blank=True)
+    birth_location = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -141,6 +158,14 @@ class Application(models.Model):
     status = models.CharField(
         max_length=32, choices=Status.choices, default=Status.SUBMITTED, db_index=True
     )
+    application_source = models.CharField(max_length=40, default="Website")
+    experience_type = models.CharField(max_length=20, default="Fresher")
+    highest_qualification = models.CharField(max_length=120, blank=True, default="")
+    specialisation = models.CharField(max_length=150, blank=True, default="")
+    medical_council_name = models.CharField(max_length=200, blank=True, default="")
+    medical_council_reg_no = models.CharField(max_length=100, blank=True, default="")
+    registration_state = models.CharField(max_length=120, blank=True, default="")
+    extra_payload = models.JSONField(default=dict, blank=True)
     academic_summary = models.TextField(blank=True, default="")
     publications_count = models.PositiveIntegerField(null=True, blank=True)
     consent_accepted = models.BooleanField(default=False)
@@ -177,6 +202,18 @@ class Application(models.Model):
 
     def __str__(self) -> str:
         return f"{self.reference_number} - {self.applicant.full_name} ({self.status})"
+
+
+class PublicApplicationDraft(models.Model):
+    draft_token = models.CharField(max_length=80, unique=True, db_index=True)
+    current_step = models.PositiveSmallIntegerField(default=1)
+    payload = models.JSONField(default=dict, blank=True)
+    expires_at = models.DateTimeField(db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
 
 
 class ApplicantQualification(models.Model):

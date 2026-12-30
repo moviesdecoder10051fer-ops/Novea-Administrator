@@ -17,6 +17,7 @@ from rest_framework.views import APIView
 
 from core.audit import log_audit
 from core.models import Department, DepartmentUnit, Designation
+from core.validators import validate_experience_periods
 from declarations.models import EmployeeExperiencePeriod
 from reports.exporters import sanitize_csv_cell
 from reports.importers import parse_uploaded_file
@@ -499,6 +500,32 @@ class EmployeeExperienceImportView(APIView):
             ).exists()
             if existing:
                 skipped_duplicates += 1
+                continue
+
+            # Validate against existing periods for this employee
+            combined_periods = [
+                {
+                    "designation_title": p.designation_title or p.get_role_key_display(),
+                    "institution": p.institution,
+                    "from_date": p.from_date.isoformat() if p.from_date else "",
+                    "to_date": p.to_date.isoformat() if p.to_date else "",
+                    "is_ongoing": p.is_ongoing,
+                }
+                for p in emp.experience_periods.all()
+            ] + [
+                {
+                    "designation_title": desig,
+                    "institution": inst,
+                    "from_date": from_d.isoformat(),
+                    "to_date": to_d.isoformat() if to_d else "",
+                    "is_ongoing": is_ongoing,
+                }
+            ]
+            try:
+                validate_experience_periods(combined_periods)
+            except Exception as exc:
+                msg = exc.messages[0] if hasattr(exc, "messages") else str(exc)
+                errors.append({"row": idx, "error": msg})
                 continue
 
             EmployeeExperiencePeriod.objects.create(

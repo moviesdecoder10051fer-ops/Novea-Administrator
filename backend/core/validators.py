@@ -1,7 +1,7 @@
 import calendar
 import re
 import unicodedata
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from django.core.exceptions import ValidationError
@@ -173,3 +173,105 @@ def calculate_calendar_duration(
         "days": days,
         "display": f"{years} Years {months} Months {days} Days",
     }
+
+
+def _fmt_dmy(d: date) -> str:
+    return d.strftime("%d/%m/%Y")
+
+
+def validate_experience_periods(
+    periods: list[dict[str, Any]],
+    as_of: date | None = None,
+) -> list[dict[str, Any]]:
+    """
+    Enforce all Phase 1.8.3 experience date rules:
+    - From Date required, not in future
+    - To Date required unless is_ongoing is True; cleared (None) when is_ongoing is True
+    - To Date >= From Date and not in future
+    - Reject duplicate periods, duplicate start dates, multiple Currently Working entries, and overlaps
+    """
+    today = as_of or date.today()
+    parsed: list[dict[str, Any]] = []
+    seen_starts: dict[date, dict[str, Any]] = {}
+    ongoing_entry: dict[str, Any] | None = None
+
+    for idx, raw in enumerate(periods):
+        desig = (raw.get("designation_title") or raw.get("designation") or raw.get("role_key") or "Appointment").strip()
+        inst = (raw.get("institution") or "Institution").strip()
+        if not inst:
+            raise ValidationError(f"Experience #{idx + 1}: Institution is required.")
+
+        f_str = str(raw.get("from_date") or "")[:10]
+        if len(f_str) != 10:
+            raise ValidationError(f"Experience #{idx + 1} ({desig}): From Date is required.")
+        try:
+            f_date = date.fromisoformat(f_str)
+        except ValueError:
+            raise ValidationError(f"Experience #{idx + 1} ({desig}): Invalid From Date.")
+        if f_date > today:
+            raise ValidationError(f"Experience #{idx + 1} ({desig}): From Date ({_fmt_dmy(f_date)}) cannot be in the future.")
+
+        is_ongoing = bool(raw.get("is_ongoing"))
+        t_date: date | None = None
+        if is_ongoing:
+            if ongoing_entry is not None:
+                raise ValidationError(
+                    f"Only one 'Currently Working' appointment is allowed. "
+                    f"An active {ongoing_entry['desig']} appointment at {ongoing_entry['inst']} "
+                    f"(from {_fmt_dmy(ongoing_entry['from_date'])}) already exists."
+                )
+            eff_to = today
+        else:
+            t_str = str(raw.get("to_date") or "")[:10]
+            if len(t_str) != 10:
+                raise ValidationError(f"Experience #{idx + 1} ({desig} at {inst}): To Date is required when 'Currently Working' is unchecked.")
+            try:
+                t_date = date.fromisoformat(t_str)
+            except ValueError:
+                raise ValidationError(f"Experience #{idx + 1} ({desig}): Invalid To Date.")
+            if t_date > today:
+                raise ValidationError(f"Experience #{idx + 1} ({desig}): To Date ({_fmt_dmy(t_date)}) cannot be in the future.")
+            if t_date < f_date:
+                raise ValidationError(f"Experience #{idx + 1} ({desig}): To Date ({_fmt_dmy(t_date)}) cannot be earlier than From Date ({_fmt_dmy(f_date)}).")
+            eff_to = t_date
+
+        if f_date in seen_starts:
+            prev = seen_starts[f_date]
+            if prev["to_date"] == t_date and prev["is_ongoing"] == is_ongoing:
+                raise ValidationError(
+                    f"Duplicate employment period: {prev['desig']} at {prev['inst']} already covers {_fmt_dmy(f_date)} to "
+                    f"{'Currently Working' if is_ongoing else _fmt_dmy(eff_to)}."
+                )
+            raise ValidationError(
+                f"Duplicate start date ({_fmt_dmy(f_date)}): conflicts with {prev['desig']} at {prev['inst']}."
+            )
+
+        for prev in parsed:
+            if f_date <= prev["eff_to"] and eff_to >= prev["from_date"]:
+                if prev["is_ongoing"]:
+                    raise ValidationError(
+                        f"This employment period overlaps an active {prev['desig']} appointment at {prev['inst']} "
+                        f"starting {_fmt_dmy(prev['from_date'])}. Close that appointment before adding overlapping dates."
+                    )
+                next_avail = prev["eff_to"] + timedelta(days=1)
+                raise ValidationError(
+                    f"This employment period overlaps an existing {prev['desig']} appointment at {prev['inst']} "
+                    f"from {_fmt_dmy(prev['from_date'])} to {_fmt_dmy(prev['eff_to'])}. "
+                    f"The next available date after this appointment is {_fmt_dmy(next_avail)}."
+                )
+
+        entry = {
+            "index": idx,
+            "desig": desig,
+            "inst": inst,
+            "from_date": f_date,
+            "to_date": t_date,
+            "eff_to": eff_to,
+            "is_ongoing": is_ongoing,
+        }
+        parsed.append(entry)
+        seen_starts[f_date] = entry
+        if is_ongoing:
+            ongoing_entry = entry
+
+    return parsed

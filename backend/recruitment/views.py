@@ -16,6 +16,13 @@ from rest_framework.views import APIView
 
 from core.audit import log_audit
 from core.models import AuditLog, Department, Designation, DeveloperConfig, MasterItem
+from core.validators import (
+    compose_full_name,
+    validate_email_address,
+    validate_experience_periods,
+    validate_mobile_number,
+    validate_person_name,
+)
 
 
 def get_client_ip(request) -> str:
@@ -41,6 +48,7 @@ from .models import (
     InterviewEvaluation,
     JobOpening,
     OnboardingRecord,
+    PublicApplicationDraft,
     RecruitmentSettings,
 )
 from .permissions import (
@@ -71,7 +79,13 @@ MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
 
 class PublicApplyThrottle(AnonRateThrottle):
-    rate = "20/hour"
+    scope = "public_apply"
+    rate = "30/minute"
+
+
+class PublicHelperThrottle(AnonRateThrottle):
+    scope = "public_helper"
+    rate = "180/minute"
 
 
 def _parse_json_field(raw, default):
@@ -124,7 +138,29 @@ class PublicMetaView(APIView):
 
     def get(self, request):
         cfg = RecruitmentSettings.get_solo()
-        jobs = JobOpening.objects.filter(is_published=True).select_related("department", "designation")
+        today = date.today()
+        jobs = (
+            JobOpening.objects.filter(is_published=True)
+            .filter(Q(closes_on__isnull=True) | Q(closes_on__gte=today))
+            .select_related("department", "designation")
+        )
+        requested_job = (request.query_params.get("job") or "").strip()
+        job_status = {"requested": requested_job, "found": False, "closed": False, "job": None}
+        if requested_job:
+            j_obj = (
+                JobOpening.objects.filter(Q(code__iexact=requested_job) | Q(pk=int(requested_job) if requested_job.isdigit() else -1))
+                .select_related("department", "designation")
+                .first()
+            )
+            if j_obj:
+                is_closed = (not j_obj.is_published) or (j_obj.closes_on is not None and j_obj.closes_on < today)
+                job_status = {
+                    "requested": requested_job,
+                    "found": True,
+                    "closed": is_closed,
+                    "job": JobOpeningSerializer(j_obj).data if not is_closed else {"title": j_obj.title, "code": j_obj.code},
+                }
+
         depts = Department.objects.filter(is_active=True).order_by("display_order", "name")
         desigs = Designation.objects.filter(is_active=True).order_by("display_order", "title")
         quals = MasterItem.objects.filter(category="qualification", is_active=True).order_by("display_order", "name")
@@ -133,10 +169,67 @@ class PublicMetaView(APIView):
             "application_base_url": cfg.application_base_url,
             "privacy_notice_text": cfg.privacy_notice_text,
             "job_openings": JobOpeningSerializer(jobs, many=True).data,
+            "requested_job_status": job_status,
             "departments": [{"id": d.id, "name": d.name, "code": d.code} for d in depts],
             "designations": [{"id": g.id, "title": g.title, "code": g.code} for g in desigs],
             "qualifications": [{"id": q.id, "code": q.code, "name": q.name} for q in quals],
         })
+
+
+class PublicValidateExperienceView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [PublicHelperThrottle]
+
+    def post(self, request):
+        periods = (request.data or {}).get("experiences") or []
+        try:
+            validate_experience_periods(periods)
+        except Exception as exc:
+            msg = exc.messages[0] if hasattr(exc, "messages") else str(exc)
+            return Response({"valid": False, "detail": msg}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"valid": True})
+
+
+class PublicDraftView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [PublicHelperThrottle]
+
+    def get(self, request, token: str = ""):
+        if not token:
+            return Response({"detail": "Draft token required."}, status=status.HTTP_400_BAD_REQUEST)
+        draft = PublicApplicationDraft.objects.filter(draft_token=token, expires_at__gte=timezone.now()).first()
+        if not draft:
+            return Response({"detail": "Draft not found or expired."}, status=status.HTTP_404_NOT_FOUND)
+        return Response({
+            "draft_token": draft.draft_token,
+            "current_step": draft.current_step,
+            "payload": draft.payload,
+            "expires_at": draft.expires_at,
+        })
+
+    def post(self, request, token: str = ""):
+        data = request.data or {}
+        tok = (token or data.get("draft_token") or "").strip()
+        payload = data.get("payload") or {}
+        step = max(1, min(5, int(data.get("current_step") or 1)))
+        expires_at = timezone.now() + timedelta(days=7)
+        if tok:
+            draft = PublicApplicationDraft.objects.filter(draft_token=tok, expires_at__gte=timezone.now()).first()
+            if draft:
+                draft.current_step = step
+                draft.payload = payload
+                draft.expires_at = expires_at
+                draft.save(update_fields=["current_step", "payload", "expires_at", "updated_at"])
+                return Response({"draft_token": draft.draft_token, "current_step": draft.current_step, "expires_at": draft.expires_at})
+
+        new_tok = secrets.token_urlsafe(32)
+        draft = PublicApplicationDraft.objects.create(
+            draft_token=new_tok,
+            current_step=step,
+            payload=payload,
+            expires_at=expires_at,
+        )
+        return Response({"draft_token": draft.draft_token, "current_step": draft.current_step, "expires_at": draft.expires_at}, status=status.HTTP_201_CREATED)
 
 
 class PublicApplyView(APIView):
@@ -164,40 +257,105 @@ class PublicApplyView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        salutation = (data.get("salutation") or "").strip()
+        if salutation.lower() == "none":
+            salutation = ""
+        first_name = (data.get("first_name") or "").strip()
+        last_name = (data.get("last_name") or "").strip()
         full_name = (data.get("full_name") or "").strip()
-        email = (data.get("email") or "").strip().lower()
-        contact_number = (data.get("contact_number") or "").strip()
+        try:
+            if first_name:
+                validate_person_name(first_name, "First name")
+                validate_person_name(last_name, "Last name")
+                full_name = compose_full_name(salutation, first_name, last_name)
+            elif full_name:
+                if "<" in full_name or ">" in full_name:
+                    return Response({"full_name": "Full name must not contain HTML markup."}, status=status.HTTP_400_BAD_REQUEST)
+            else:
+                return Response({"first_name": "First name is required."}, status=status.HTTP_400_BAD_REQUEST)
+            contact_number = validate_mobile_number(data.get("contact_number") or "", "Mobile number")
+            email = validate_email_address(data.get("email") or "") if (data.get("email") or "").strip() else ""
+        except Exception as exc:
+            msg = exc.messages[0] if hasattr(exc, "messages") else str(exc)
+            return Response({"detail": msg}, status=status.HTTP_400_BAD_REQUEST)
+
+        present_location = _parse_json_field(data.get("present_location"), {})
+        permanent_location = _parse_json_field(data.get("permanent_location"), {})
+        birth_location = _parse_json_field(data.get("birth_location"), {})
         present_address = (data.get("present_address") or "").strip()
+        if not present_address and isinstance(present_location, dict):
+            present_address = ", ".join(
+                p for p in [present_location.get("city_name"), present_location.get("district_name"), present_location.get("state_name"), present_location.get("country_name")] if p
+            )
         permanent_address = (data.get("permanent_address") or "").strip() or present_address
-        gender = (data.get("gender") or "Male").strip()
+        gender = (data.get("gender") or "").strip()
         dob_raw = (data.get("date_of_birth") or "").strip()
 
-        if not all([full_name, email, contact_number, present_address, dob_raw]):
-            return Response(
-                {"detail": "Full name, DOB, email, contact number, and present address are required."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        if not contact_number:
+            return Response({"contact_number": "Primary mobile number is required."}, status=status.HTTP_400_BAD_REQUEST)
+        if not present_address:
+            return Response({"present_address": "Present address or location (state/city) is required."}, status=status.HTTP_400_BAD_REQUEST)
 
-        try:
-            dob = date.fromisoformat(dob_raw)
-        except ValueError:
-            return Response({"date_of_birth": "Invalid date format (YYYY-MM-DD)."}, status=status.HTTP_400_BAD_REQUEST)
-        if dob >= date.today():
-            return Response({"date_of_birth": "Date of birth must be in the past."}, status=status.HTTP_400_BAD_REQUEST)
+        dob = None
+        if dob_raw:
+            try:
+                dob = date.fromisoformat(dob_raw)
+            except ValueError:
+                return Response({"date_of_birth": "Invalid date format (YYYY-MM-DD)."}, status=status.HTTP_400_BAD_REQUEST)
+            if dob >= date.today():
+                return Response({"date_of_birth": "Date of birth must be in the past."}, status=status.HTTP_400_BAD_REQUEST)
 
-        dept_raw = str(data.get("preferred_department") or "").strip()
-        desig_raw = str(data.get("preferred_designation") or "").strip()
-        if not dept_raw.isdigit() or not desig_raw.isdigit():
-            return Response(
-                {"detail": "Preferred department and designation are required."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        dept = get_object_or_404(Department, pk=int(dept_raw), is_active=True)
-        desig = get_object_or_404(Designation, pk=int(desig_raw), is_active=True)
         job = None
         job_raw = str(data.get("job_opening") or "").strip()
-        if job_raw.isdigit():
-            job = JobOpening.objects.filter(pk=int(job_raw), is_published=True).first()
+        if job_raw:
+            job = JobOpening.objects.filter(
+                Q(pk=int(job_raw) if job_raw.isdigit() else -1) | Q(code__iexact=job_raw)
+            ).select_related("department", "designation").first()
+            if not job or not job.is_published or (job.closes_on and job.closes_on < date.today()):
+                return Response({"detail": "This vacancy is closed or no longer accepting applications."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if job:
+            # Lock department & designation to the selected vacancy
+            dept = job.department
+            desig = job.designation
+            if job.require_dob and not dob:
+                return Response({"date_of_birth": "Date of birth is required for this vacancy."}, status=status.HTTP_400_BAD_REQUEST)
+            if job.require_email and not email:
+                return Response({"email": "Email address is required for this vacancy."}, status=status.HTTP_400_BAD_REQUEST)
+            if job.require_resume and not request.FILES.get("resume"):
+                return Response({"resume": "Resume / CV is required for this vacancy."}, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            dept_raw = str(data.get("preferred_department") or "").strip()
+            desig_raw = str(data.get("preferred_designation") or "").strip()
+            if not dept_raw.isdigit() or not desig_raw.isdigit():
+                return Response(
+                    {"detail": "Preferred department and designation are required."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            dept = get_object_or_404(Department, pk=int(dept_raw), is_active=True)
+            desig = get_object_or_404(Designation, pk=int(desig_raw), is_active=True)
+
+        # Duplicate submission guard (same contact_number + department/job within 2 minutes)
+        recent_dup = Application.objects.filter(
+            applicant__contact_number=contact_number,
+            preferred_department=dept,
+            preferred_designation=desig,
+            submitted_at__gte=timezone.now() - timedelta(minutes=2),
+        ).first()
+        if recent_dup:
+            return Response(
+                {"detail": f"Duplicate submission detected. Your application reference is {recent_dup.reference_number}."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        exps = _parse_json_field(data.get("experiences"), [])
+        exp_type = (data.get("experience_type") or ("Experienced" if exps else "Fresher")).strip()
+        if exp_type == "Experienced" and exps:
+            try:
+                validate_experience_periods(exps)
+            except Exception as exc:
+                msg = exc.messages[0] if hasattr(exc, "messages") else str(exc)
+                return Response({"experiences": msg}, status=status.HTTP_400_BAD_REQUEST)
 
         # Validate uploaded files before creating DB records
         file_specs = []
@@ -227,13 +385,26 @@ class PublicApplyView(APIView):
                 file_specs.append((doc_type, label, f, ctype))
 
         applicant = Applicant.objects.create(
+            salutation=salutation,
+            first_name=first_name,
+            last_name=last_name,
             full_name=full_name,
             date_of_birth=dob,
             gender=gender,
             email=email,
             contact_number=contact_number,
+            alternate_mobile=(data.get("alternate_mobile") or "").strip(),
+            father_name=(data.get("father_name") or "").strip(),
+            mother_name=(data.get("mother_name") or "").strip(),
+            guardian_name=(data.get("guardian_name") or "").strip(),
+            guardian_relationship=(data.get("guardian_relationship") or "").strip(),
+            mother_tongue=(data.get("mother_tongue") or "").strip(),
+            languages_known=_parse_json_field(data.get("languages_known"), []),
             present_address=present_address,
             permanent_address=permanent_address,
+            present_location=present_location if isinstance(present_location, dict) else {},
+            permanent_location=permanent_location if isinstance(permanent_location, dict) else {},
+            birth_location=birth_location if isinstance(birth_location, dict) else {},
         )
 
         ref = _generate_reference_number()
@@ -250,6 +421,14 @@ class PublicApplyView(APIView):
             preferred_department=dept,
             preferred_designation=desig,
             status=Application.Status.SUBMITTED,
+            application_source=(data.get("application_source") or "Website")[:40],
+            experience_type=exp_type[:20],
+            highest_qualification=(data.get("highest_qualification") or "")[:120],
+            specialisation=(data.get("specialisation") or "")[:150],
+            medical_council_name=(data.get("medical_council_name") or "")[:200],
+            medical_council_reg_no=(data.get("medical_council_reg_no") or "")[:100],
+            registration_state=(data.get("registration_state") or "")[:120],
+            extra_payload=_parse_json_field(data.get("extra_payload"), {}),
             academic_summary=(data.get("academic_summary") or "").strip(),
             publications_count=pubs_int,
             consent_accepted=True,
@@ -263,7 +442,6 @@ class PublicApplyView(APIView):
                 qs.is_valid(raise_exception=True)
                 qs.save(application=app)
 
-        exps = _parse_json_field(data.get("experiences"), [])
         for ex in exps:
             if isinstance(ex, dict) and (ex.get("institution") or ex.get("role_key")):
                 es = ApplicantExperienceSerializer(data=ex)
@@ -921,11 +1099,18 @@ class ApplicationConvertView(APIView):
 
         emp = Employee.objects.create(
             employee_id=emp_id,
+            salutation=applicant.salutation,
+            first_name=applicant.first_name,
+            last_name=applicant.last_name,
             full_name=applicant.full_name,
-            date_of_birth=applicant.date_of_birth,
+            guardian_name=applicant.guardian_name,
+            guardian_relationship=applicant.guardian_relationship,
+            mother_tongue=applicant.mother_tongue,
+            languages_known=applicant.languages_known or [],
+            date_of_birth=applicant.date_of_birth or date(1990, 1, 1),
             gender=applicant.gender,
             contact_number=applicant.contact_number,
-            email=applicant.email,
+            email=applicant.email or None,
             address=applicant.present_address,
             department=dept,
             designation=desig,
@@ -933,7 +1118,10 @@ class ApplicationConvertView(APIView):
             date_of_joining=joining_date,
             employment_type=offer.employment_type if offer else Employee.EmploymentType.PERMANENT,
             employment_status=Employee.EmploymentStatus.ACTIVE,
-            qualification=qual_summary,
+            qualification=app.highest_qualification or qual_summary,
+            specialization=app.specialisation,
+            medical_council_name=app.medical_council_name,
+            medical_council_reg_no=app.medical_council_reg_no,
             created_by=request.user,
             updated_by=request.user,
         )

@@ -54,6 +54,10 @@ class JobOpeningSerializer(serializers.ModelSerializer):
             "description",
             "is_published",
             "closes_on",
+            "require_dob",
+            "require_email",
+            "require_resume",
+            "required_documents",
             "applications_count",
             "created_at",
             "updated_at",
@@ -68,14 +72,27 @@ class ApplicantSerializer(serializers.ModelSerializer):
         model = Applicant
         fields = [
             "id",
+            "salutation",
+            "first_name",
+            "last_name",
             "full_name",
             "date_of_birth",
             "calculated_age",
             "gender",
             "email",
             "contact_number",
+            "alternate_mobile",
+            "father_name",
+            "mother_name",
+            "guardian_name",
+            "guardian_relationship",
+            "mother_tongue",
+            "languages_known",
             "present_address",
             "permanent_address",
+            "present_location",
+            "permanent_location",
+            "birth_location",
         ]
 
     def get_calculated_age(self, obj):
