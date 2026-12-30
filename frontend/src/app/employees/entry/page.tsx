@@ -256,7 +256,7 @@ const EMPTY_PAYLOAD = (): RegistrationPayload => ({
     religion: "",
     mother_tongue: "",
     place_of_birth: "",
-    birth_location: { country_name: "India" },
+    birth_location: {},
     languages_known: "",
     languages_known_list: [],
   },
@@ -275,7 +275,7 @@ const EMPTY_PAYLOAD = (): RegistrationPayload => ({
     present_state: "Puducherry",
     present_pin: "",
     present_country: "India",
-    present_location: { country_name: "India" },
+    present_location: {},
     same_as_present: false,
     permanent_address: "",
     permanent_city: "",
@@ -283,7 +283,7 @@ const EMPTY_PAYLOAD = (): RegistrationPayload => ({
     permanent_state: "Puducherry",
     permanent_pin: "",
     permanent_country: "India",
-    permanent_location: { country_name: "India" },
+    permanent_location: {},
   },
   profession: {
     profession: "Medical Faculty",
@@ -1124,6 +1124,7 @@ function EmployeeEntryWizard() {
                     </span>
                     <CascadingLocationSelector
                       prefix="pob"
+                      autoDefault={!isEditMode && !draftId && !sourceAppId}
                       value={payload.personal.birth_location}
                       onChange={(loc) =>
                         updateSection("personal", {
@@ -1254,6 +1255,7 @@ function EmployeeEntryWizard() {
                     <div className="flex-1 space-y-1.5">
                       <CascadingLocationSelector
                         prefix="present"
+                        autoDefault={!isEditMode && !draftId && !sourceAppId}
                         value={payload.address.present_location}
                         onChange={(loc) =>
                           updateSection("address", {
@@ -1286,6 +1288,7 @@ function EmployeeEntryWizard() {
                     <div className="flex-1 space-y-1.5">
                       <CascadingLocationSelector
                         prefix="permanent"
+                        autoDefault={!isEditMode && !draftId && !sourceAppId}
                         disabled={payload.address.same_as_present}
                         value={payload.address.permanent_location}
                         onChange={(loc) =>

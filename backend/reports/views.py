@@ -18,7 +18,7 @@ from employees.models import Employee
 from employees.serializers import EmployeeSerializer
 from students.models import PGStudent
 from students.serializers import PGStudentSerializer
-from .exporters import build_csv_bytes, build_pdf_bytes, build_xlsx_bytes
+from .exporters import build_csv_bytes, build_docx_bytes, build_pdf_bytes, build_xlsx_bytes
 from .importers import (
     EMPLOYEE_IMPORT_FIELDS,
     STUDENT_IMPORT_FIELDS,
@@ -105,12 +105,21 @@ def _filter_employees(params):
         qs = qs.filter(designation_id=params["designation"])
     if params.get("employee_category"):
         qs = qs.filter(employee_category__iexact=str(params["employee_category"]).strip())
+    if params.get("employment_type"):
+        qs = qs.filter(employment_type=params["employment_type"])
+    if params.get("is_teaching") in ("true", "false", True, False):
+        val = params["is_teaching"] in ("true", True)
+        qs = qs.filter(is_teaching=val)
     if params.get("employment_status"):
         qs = qs.filter(employment_status=params["employment_status"])
-    if params.get("joining_from"):
-        qs = qs.filter(date_of_joining__gte=params["joining_from"])
-    if params.get("joining_to"):
-        qs = qs.filter(date_of_joining__lte=params["joining_to"])
+    d_from = params.get("date_from") or params.get("joining_from")
+    d_to = params.get("date_to") or params.get("joining_to")
+    d_type = params.get("date_type") or "date_of_joining"
+    d_field = d_type if d_type in ("date_of_joining", "current_position_joining_date", "relieving_date") else "date_of_joining"
+    if d_from:
+        qs = qs.filter(**{f"{d_field}__gte": d_from})
+    if d_to:
+        qs = qs.filter(**{f"{d_field}__lte": d_to})
 
     scope = params.get("scope", "filtered")
     if scope == "selected":
@@ -118,9 +127,9 @@ def _filter_employees(params):
         if isinstance(ids, str):
             ids = [x.strip() for x in ids.split(",") if x.strip()]
         qs = qs.filter(id__in=ids)
-    elif scope == "page":
+    elif scope in ("page", "current_page"):
         page = int(params.get("page", 1))
-        page_size = int(params.get("page_size", 20))
+        page_size = int(params.get("page_size", 30))
         start = max(0, (page - 1) * page_size)
         qs = qs[start : start + page_size]
 
@@ -151,10 +160,12 @@ def _filter_students(params):
         qs = qs.filter(specialization__icontains=params["specialization"].strip())
     if params.get("student_status"):
         qs = qs.filter(student_status=params["student_status"])
-    if params.get("joining_from"):
-        qs = qs.filter(date_of_joining__gte=params["joining_from"])
-    if params.get("joining_to"):
-        qs = qs.filter(date_of_joining__lte=params["joining_to"])
+    s_from = params.get("date_from") or params.get("joining_from")
+    s_to = params.get("date_to") or params.get("joining_to")
+    if s_from:
+        qs = qs.filter(date_of_joining__gte=s_from)
+    if s_to:
+        qs = qs.filter(date_of_joining__lte=s_to)
 
     scope = params.get("scope", "filtered")
     if scope == "selected":
@@ -162,9 +173,9 @@ def _filter_students(params):
         if isinstance(ids, str):
             ids = [x.strip() for x in ids.split(",") if x.strip()]
         qs = qs.filter(id__in=ids)
-    elif scope == "page":
+    elif scope in ("page", "current_page"):
         page = int(params.get("page", 1))
-        page_size = int(params.get("page_size", 20))
+        page_size = int(params.get("page_size", 30))
         start = max(0, (page - 1) * page_size)
         qs = qs[start : start + page_size]
 
@@ -215,8 +226,23 @@ class EmployeeReportPreviewView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        total_records = Employee.objects.filter(is_archived=False).count()
         qs = _filter_employees(request.query_params)
-        records = list(qs[:500])
+        filtered_count = qs.count()
+        try:
+            page = max(int(request.query_params.get("page") or 1), 1)
+        except (TypeError, ValueError):
+            page = 1
+        try:
+            page_size = int(request.query_params.get("page_size") or 30)
+        except (TypeError, ValueError):
+            page_size = 30
+        page_size = min(max(page_size, 1), 500)
+        total_pages = max((filtered_count + page_size - 1) // page_size, 1)
+        if page > total_pages:
+            page = total_pages
+        start = (page - 1) * page_size
+        records = list(qs[start : start + page_size])
         inst = InstitutionSettings.get_solo()
         rep = ReportSettings.get_solo()
 
@@ -230,7 +256,12 @@ class EmployeeReportPreviewView(APIView):
         return Response(
             {
                 "records": EmployeeSerializer(records, many=True).data,
-                "total_count": qs.count(),
+                "total_count": filtered_count,
+                "total_records": total_records,
+                "filtered_count": filtered_count,
+                "page": page,
+                "page_size": page_size,
+                "total_pages": total_pages,
                 "summary": {
                     "active": qs.filter(employment_status="Active").count(),
                     "inactive": qs.exclude(employment_status="Active").count(),
@@ -262,8 +293,23 @@ class PGStudentReportPreviewView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        total_records = PGStudent.objects.filter(is_archived=False).count()
         qs = _filter_students(request.query_params)
-        records = list(qs[:500])
+        filtered_count = qs.count()
+        try:
+            page = max(int(request.query_params.get("page") or 1), 1)
+        except (TypeError, ValueError):
+            page = 1
+        try:
+            page_size = int(request.query_params.get("page_size") or 30)
+        except (TypeError, ValueError):
+            page_size = 30
+        page_size = min(max(page_size, 1), 500)
+        total_pages = max((filtered_count + page_size - 1) // page_size, 1)
+        if page > total_pages:
+            page = total_pages
+        start = (page - 1) * page_size
+        records = list(qs[start : start + page_size])
         inst = InstitutionSettings.get_solo()
         rep = ReportSettings.get_solo()
 
@@ -277,7 +323,12 @@ class PGStudentReportPreviewView(APIView):
         return Response(
             {
                 "records": PGStudentSerializer(records, many=True).data,
-                "total_count": qs.count(),
+                "total_count": filtered_count,
+                "total_records": total_records,
+                "filtered_count": filtered_count,
+                "page": page,
+                "page_size": page_size,
+                "total_pages": total_pages,
                 "summary": {
                     "active": qs.filter(student_status="Active").count(),
                     "by_course": list(
@@ -328,7 +379,7 @@ class BaseExportView(APIView):
 
     def _export(self, request, params):
         fmt = (params.get("format") or "xlsx").lower()
-        if fmt not in ("xlsx", "pdf", "csv"):
+        if fmt not in ("xlsx", "pdf", "csv", "docx"):
             return Response({"detail": "Unsupported export format."}, status=status.HTTP_400_BAD_REQUEST)
 
         requested_cols = params.get("columns")
@@ -364,6 +415,15 @@ class BaseExportView(APIView):
         if fmt == "csv":
             payload = build_csv_bytes(headers, rows)
             content_type = "text/csv; charset=utf-8"
+        elif fmt == "docx":
+            payload = build_docx_bytes(
+                institution_name=inst.institution_name,
+                report_title=report_title,
+                headers=headers,
+                rows=rows,
+                orientation=orientation,
+            )
+            content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         elif fmt == "xlsx":
             payload = build_xlsx_bytes(
                 sheet_title=self.module_name.title(),

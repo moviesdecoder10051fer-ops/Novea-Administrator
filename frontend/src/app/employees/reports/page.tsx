@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
+import { ExportFormat, ExportScope } from "@/components/reports/ReportExportMenu";
 import { SimpleReportColumn, SimpleReportTable } from "@/components/reports/SimpleReportTable";
 import { apiFetch, downloadExportFile } from "@/lib/api";
 import { Department, DepartmentUnit, Designation, Employee } from "@/types";
@@ -9,6 +10,11 @@ import { Department, DepartmentUnit, Designation, Employee } from "@/types";
 interface EmployeeReportResponse {
   records: Employee[];
   total_count: number;
+  total_records?: number;
+  filtered_count?: number;
+  page?: number;
+  page_size?: number;
+  total_pages?: number;
 }
 
 export default function EmployeeReportPage() {
@@ -18,14 +24,23 @@ export default function EmployeeReportPage() {
   const [designations, setDesignations] = useState<Designation[]>([]);
 
   const [search, setSearch] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [departmentId, setDepartmentId] = useState("");
   const [unitId, setUnitId] = useState("");
   const [designationId, setDesignationId] = useState("");
   const [employmentStatus, setEmploymentStatus] = useState("");
+  const [employmentType, setEmploymentType] = useState("");
+
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(30);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [filteredCount, setFilteredCount] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
 
   const [loading, setLoading] = useState(true);
   const [selectedIds, setSelectedIds] = useState<(number | string)[]>([]);
-  const [exportingFormat, setExportingFormat] = useState<"xlsx" | "pdf" | null>(null);
+  const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -44,20 +59,29 @@ export default function EmployeeReportPage() {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const qs = new URLSearchParams();
+      const qs = new URLSearchParams({
+        page: String(page),
+        page_size: String(pageSize),
+      });
       if (search.trim()) qs.set("search", search.trim());
+      if (dateFrom) qs.set("date_from", dateFrom);
+      if (dateTo) qs.set("date_to", dateTo);
       if (departmentId) qs.set("department", departmentId);
       if (unitId) qs.set("unit", unitId);
       if (designationId) qs.set("designation", designationId);
       if (employmentStatus) qs.set("employment_status", employmentStatus);
+      if (employmentType) qs.set("employment_type", employmentType);
       const data = await apiFetch<EmployeeReportResponse>(`/reports/employees/?${qs.toString()}`);
       setRecords(data.records || []);
+      setTotalRecords(data.total_records ?? data.total_count ?? 0);
+      setFilteredCount(data.filtered_count ?? data.total_count ?? 0);
+      setTotalPages(data.total_pages ?? 1);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to load employee report.");
     } finally {
       setLoading(false);
     }
-  }, [search, departmentId, unitId, designationId, employmentStatus]);
+  }, [search, dateFrom, dateTo, departmentId, unitId, designationId, employmentStatus, employmentType, page, pageSize]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -108,18 +132,34 @@ export default function EmployeeReportPage() {
     []
   );
 
-  const hasActiveFilters = Boolean(search || departmentId || unitId || designationId || employmentStatus);
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (departmentId) count++;
+    if (unitId) count++;
+    if (designationId) count++;
+    if (employmentStatus) count++;
+    if (employmentType) count++;
+    return count;
+  }, [departmentId, unitId, designationId, employmentStatus, employmentType]);
 
   const clearFilters = () => {
     setSearch("");
+    setDateFrom("");
+    setDateTo("");
     setDepartmentId("");
     setUnitId("");
     setDesignationId("");
     setEmploymentStatus("");
+    setEmploymentType("");
     setSelectedIds([]);
+    setPage(1);
   };
 
-  const handleExport = async (fmt: "xlsx" | "pdf", visibleColumnKeys: string[]) => {
+  const handleExport = async (
+    fmt: ExportFormat,
+    scope: ExportScope,
+    visibleColumnKeys: string[]
+  ) => {
     setExportingFormat(fmt);
     setErrorMsg(null);
     try {
@@ -127,14 +167,19 @@ export default function EmployeeReportPage() {
         "/exports/employees/",
         {
           format: fmt,
-          scope: selectedIds.length > 0 ? "selected" : "filtered",
-          selected_ids: selectedIds,
+          scope,
+          selected_ids: scope === "selected" ? selectedIds : [],
           columns: visibleColumnKeys,
           search: search.trim() || undefined,
+          date_from: dateFrom || undefined,
+          date_to: dateTo || undefined,
           department: departmentId || undefined,
           unit: unitId || undefined,
           designation: designationId || undefined,
           employment_status: employmentStatus || undefined,
+          employment_type: employmentType || undefined,
+          page,
+          page_size: pageSize,
           report_title: "Employee Master Report",
           orientation: "landscape",
         },
@@ -148,78 +193,126 @@ export default function EmployeeReportPage() {
   };
 
   const filterControls = (
-    <>
-      <select
-        value={departmentId}
-        onChange={(e) => {
-          setDepartmentId(e.target.value);
-          setUnitId("");
-          setSelectedIds([]);
-        }}
-        aria-label="Filter by Department"
-        className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-2 text-xs text-slate-700 dark:text-slate-200"
-      >
-        <option value="">All Departments</option>
-        {departments.map((d) => (
-          <option key={d.id} value={String(d.id)}>
-            {d.name}
-          </option>
-        ))}
-      </select>
-
-      <select
-        value={unitId}
-        onChange={(e) => {
-          setUnitId(e.target.value);
-          setSelectedIds([]);
-        }}
-        aria-label="Filter by Unit"
-        className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-2 text-xs text-slate-700 dark:text-slate-200"
-      >
-        <option value="">All Units</option>
-        {units
-          .filter((u) => !departmentId || String(u.department) === departmentId)
-          .map((u) => (
-            <option key={u.id} value={String(u.id)}>
-              {u.unit_name}
+    <div className="space-y-2.5">
+      <div>
+        <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+          Department
+        </label>
+        <select
+          value={departmentId}
+          onChange={(e) => {
+            setDepartmentId(e.target.value);
+            setUnitId("");
+            setSelectedIds([]);
+            setPage(1);
+          }}
+          aria-label="Filter by Department"
+          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-2 text-xs text-slate-700 dark:text-slate-200"
+        >
+          <option value="">All Departments</option>
+          {departments.map((d) => (
+            <option key={d.id} value={String(d.id)}>
+              {d.name}
             </option>
           ))}
-      </select>
+        </select>
+      </div>
 
-      <select
-        value={designationId}
-        onChange={(e) => {
-          setDesignationId(e.target.value);
-          setSelectedIds([]);
-        }}
-        aria-label="Filter by Designation"
-        className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-2 text-xs text-slate-700 dark:text-slate-200"
-      >
-        <option value="">All Designations</option>
-        {designations.map((d) => (
-          <option key={d.id} value={String(d.id)}>
-            {d.title}
-          </option>
-        ))}
-      </select>
+      <div>
+        <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+          Unit
+        </label>
+        <select
+          value={unitId}
+          onChange={(e) => {
+            setUnitId(e.target.value);
+            setSelectedIds([]);
+            setPage(1);
+          }}
+          aria-label="Filter by Unit"
+          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-2 text-xs text-slate-700 dark:text-slate-200"
+        >
+          <option value="">All Units</option>
+          {units
+            .filter((u) => !departmentId || String(u.department) === departmentId)
+            .map((u) => (
+              <option key={u.id} value={String(u.id)}>
+                {u.unit_name}
+              </option>
+            ))}
+        </select>
+      </div>
 
-      <select
-        value={employmentStatus}
-        onChange={(e) => {
-          setEmploymentStatus(e.target.value);
-          setSelectedIds([]);
-        }}
-        aria-label="Filter by Status"
-        className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-2 text-xs text-slate-700 dark:text-slate-200"
-      >
-        <option value="">All Statuses</option>
-        <option value="Active">Active</option>
-        <option value="Inactive">Inactive</option>
-        <option value="On Leave">On Leave</option>
-        <option value="Relieved">Relieved</option>
-        <option value="Retired">Retired</option>
-      </select>
-    </>
+      <div>
+        <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+          Designation
+        </label>
+        <select
+          value={designationId}
+          onChange={(e) => {
+            setDesignationId(e.target.value);
+            setSelectedIds([]);
+            setPage(1);
+          }}
+          aria-label="Filter by Designation"
+          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-2 text-xs text-slate-700 dark:text-slate-200"
+        >
+          <option value="">All Designations</option>
+          {designations.map((d) => (
+            <option key={d.id} value={String(d.id)}>
+              {d.title}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+            Status
+          </label>
+          <select
+            value={employmentStatus}
+            onChange={(e) => {
+              setEmploymentStatus(e.target.value);
+              setSelectedIds([]);
+              setPage(1);
+            }}
+            aria-label="Filter by Status"
+            className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-2 text-xs text-slate-700 dark:text-slate-200"
+          >
+            <option value="">All Statuses</option>
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+            <option value="On Leave">On Leave</option>
+            <option value="Relieved">Relieved</option>
+            <option value="Retired">Retired</option>
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+            Employment Type
+          </label>
+          <select
+            value={employmentType}
+            onChange={(e) => {
+              setEmploymentType(e.target.value);
+              setSelectedIds([]);
+              setPage(1);
+            }}
+            aria-label="Filter by Employment Type"
+            className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-2 text-xs text-slate-700 dark:text-slate-200"
+          >
+            <option value="">All Types</option>
+            <option value="Regular">Regular</option>
+            <option value="Contract">Contract</option>
+            <option value="Visiting">Visiting</option>
+            <option value="Probation">Probation</option>
+          </select>
+        </div>
+      </div>
+    </div>
   );
 
   return (
@@ -232,24 +325,46 @@ export default function EmployeeReportPage() {
         )}
         <SimpleReportTable
           tableKey="employee_report"
-          title="Employee Report"
-          subtitle="Filter employee records, customize visible columns, and export Excel or PDF."
           columns={columns}
           rows={records}
           getRowId={(r) => r.id}
           loading={loading}
           search={search}
-          onSearchChange={setSearch}
-          searchPlaceholder="Search by ID, name, department..."
+          onSearchChange={(val) => {
+            setSearch(val);
+            setPage(1);
+          }}
+          searchPlaceholder="Search records..."
+          dateFrom={dateFrom}
+          onDateFromChange={(val) => {
+            setDateFrom(val);
+            setPage(1);
+          }}
+          dateTo={dateTo}
+          onDateToChange={(val) => {
+            setDateTo(val);
+            setPage(1);
+          }}
           filters={filterControls}
-          hasActiveFilters={hasActiveFilters}
+          activeFilterCount={activeFilterCount}
           onClearFilters={clearFilters}
           selectedIds={selectedIds}
           onSelectedIdsChange={setSelectedIds}
-          onExportExcel={(cols) => handleExport("xlsx", cols)}
-          onExportPdf={(cols) => handleExport("pdf", cols)}
+          onExport={handleExport}
           exportingFormat={exportingFormat}
           emptyMessage="No matching employee records found."
+          serverPagination={{
+            page,
+            pageSize,
+            totalPages,
+            filteredCount,
+            totalRecords,
+            onPageChange: (nextPage) => setPage(nextPage),
+            onPageSizeChange: (nextSize) => {
+              setPageSize(nextSize);
+              setPage(1);
+            },
+          }}
         />
       </div>
     </AppShell>

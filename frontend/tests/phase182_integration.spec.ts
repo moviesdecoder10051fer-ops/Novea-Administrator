@@ -1,17 +1,14 @@
 import { expect, test } from "@playwright/test";
+import { loginRespectingThrottle, requireEnvCredential } from "./test_helpers";
 
-const DEV_PW = process.env.TEST_DEV_PW || "Dev@2026";
 const SCREENSHOT_DIR = "../docs/screenshots/phase182";
 
 test.describe("Phase 1.8.2 Master Dropdowns, Locations, Teaching History & Original Declaration", () => {
   test("Complete 5-step registration with masters, cascading locations, 5-period experience & Page 5 original declaration", async ({ page }) => {
+    const DEV_PW = requireEnvCredential("TEST_DEV_PW");
     await page.setViewportSize({ width: 1366, height: 768 });
 
-    await page.goto("/login");
-    await page.locator("#username").fill("Developer");
-    await page.locator("#password").fill(DEV_PW);
-    await page.click('button[type="submit"]');
-    await page.waitForURL("**/dashboard");
+    await loginRespectingThrottle(page, "Developer", DEV_PW);
 
     await page.goto("/employees/entry");
     await expect(page.getByText("Section A — Personal Information")).toBeVisible();
@@ -49,10 +46,8 @@ test.describe("Phase 1.8.2 Master Dropdowns, Locations, Teaching History & Origi
     await expect(page.getByRole("button", { name: "Remove Hindi" })).toBeVisible();
     await page.screenshot({ path: `${SCREENSHOT_DIR}/02-languages-multiselect.png` });
 
-    // Cascading Location: Place of Birth -> India -> Puducherry -> Karaikal -> Karaikal
-    await page.locator("#pob-country").click();
-    await page.getByPlaceholder("Type to search...").fill("India");
-    await page.getByRole("option", { name: /^India/ }).first().click();
+    // Wait for Phase 1.8.4 default location (India / Tamil Nadu) to settle, then switch Place of Birth -> Puducherry -> Karaikal -> Karaikal
+    await expect(page.locator("#pob-state")).toContainText("Tamil Nadu", { timeout: 10000 });
 
     await page.locator("#pob-state").click();
     await page.getByPlaceholder("Type to search...").fill("Puducherry");

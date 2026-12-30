@@ -1,3 +1,4 @@
+import math
 import secrets
 from datetime import date
 
@@ -8,6 +9,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.audit import log_audit
+from core.models import InstitutionSettings
+from .exporters import build_csv_bytes, build_docx_bytes
 from .faculty_reports import (
     build_faculty_excel_workbook,
     build_faculty_pdf,
@@ -44,17 +47,63 @@ class FacultyReportPreviewView(APIView):
         visible_columns = data.get("visible_columns")
         include_sensitive = request.user.has_report_sensitive_access
 
+        allowed_sizes = {10, 20, 30, 50, 100, 200, 500}
+        try:
+            page_size = int(data.get("page_size") or 30)
+        except (TypeError, ValueError):
+            page_size = 30
+        if page_size not in allowed_sizes:
+            page_size = 30
+        try:
+            page = max(1, int(data.get("page") or 1))
+        except (TypeError, ValueError):
+            page = 1
+
+        search_q = str(data.get("search") or filters.get("search") or "").strip().lower()
+        date_from = str(data.get("date_from") or filters.get("date_from") or "").strip()
+        date_to = str(data.get("date_to") or filters.get("date_to") or "").strip()
+
         keys = ["unit_wise", "nmc_faculty", "annexure_a"] if report_key == "all_three" else [report_key]
-        sheets = [
-            normalize_faculty_report(
+        sheets = []
+        for k in keys:
+            s = normalize_faculty_report(
                 k,
                 filters=filters,
                 selected_ids=selected_ids,
                 include_sensitive=include_sensitive,
                 visible_columns=visible_columns if report_key != "all_three" else None,
             )
-            for k in keys
-        ]
+            all_rows = s.get("rows") or []
+            total_records = len(all_rows)
+            filtered_rows = all_rows
+            if search_q:
+                filtered_rows = [
+                    r for r in filtered_rows
+                    if any(search_q in str(v).lower() for v in r.values() if v is not None)
+                ]
+            if date_from or date_to:
+                def _in_range(row):
+                    d_val = str(row.get("date_of_joining") or row.get("joining_date") or "")[:10]
+                    if not d_val or len(d_val) < 10:
+                        return True
+                    if date_from and d_val < date_from:
+                        return False
+                    if date_to and d_val > date_to:
+                        return False
+                    return True
+                filtered_rows = [r for r in filtered_rows if _in_range(r)]
+
+            filtered_count = len(filtered_rows)
+            total_pages = max(1, math.ceil(filtered_count / page_size)) if filtered_count else 1
+            eff_page = min(page, total_pages)
+            offset = (eff_page - 1) * page_size
+            s["total_records"] = total_records
+            s["filtered_count"] = filtered_count
+            s["page"] = eff_page
+            s["page_size"] = page_size
+            s["total_pages"] = total_pages
+            s["rows"] = filtered_rows[offset : offset + page_size]
+            sheets.append(s)
 
         if data.get("record_history"):
             primary = sheets[0]
@@ -151,6 +200,39 @@ class FacultyReportExportView(APIView):
             pdf_bytes = build_faculty_pdf(payloads)
             resp = HttpResponse(pdf_bytes, content_type="application/pdf")
             resp["Content-Disposition"] = f'attachment; filename="{base_name}.pdf"'
+            resp["Cache-Control"] = "no-store, private"
+            return resp
+
+        if fmt in ("csv", "docx"):
+            headers = primary.get("headers") or []
+            rows_data = [r.get("cells") or [] for r in (primary.get("rows") or [])]
+            scope = (data.get("scope") or "").lower()
+            if scope in ("page", "current_page"):
+                try:
+                    p = max(int(data.get("page") or 1), 1)
+                    ps = min(max(int(data.get("page_size") or 30), 1), 500)
+                    rows_data = rows_data[(p - 1) * ps : p * ps]
+                except (TypeError, ValueError):
+                    pass
+            if fmt == "csv":
+                csv_bytes = build_csv_bytes(headers, rows_data)
+                resp = HttpResponse(csv_bytes, content_type="text/csv; charset=utf-8")
+                resp["Content-Disposition"] = f'attachment; filename="{base_name}.csv"'
+                resp["Cache-Control"] = "no-store, private"
+                return resp
+            inst = InstitutionSettings.get_solo()
+            docx_bytes = build_docx_bytes(
+                institution_name=inst.institution_name,
+                report_title=REPORT_TITLES.get(report_key, report_key),
+                headers=headers,
+                rows=rows_data,
+                orientation="landscape",
+            )
+            resp = HttpResponse(
+                docx_bytes,
+                content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+            resp["Content-Disposition"] = f'attachment; filename="{base_name}.docx"'
             resp["Cache-Control"] = "no-store, private"
             return resp
 

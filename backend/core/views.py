@@ -356,7 +356,7 @@ class UserTablePreferenceView(APIView):
         pref, _ = UserTablePreference.objects.get_or_create(
             user=request.user,
             table_key=table_key,
-            defaults={"visible_columns": [], "column_widths": {}, "page_size": 20, "density": "comfortable"},
+            defaults={"visible_columns": [], "column_widths": {}, "page_size": 30, "density": "comfortable"},
         )
         return Response(UserTablePreferenceSerializer(pref).data)
 

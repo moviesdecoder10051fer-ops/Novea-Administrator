@@ -134,14 +134,14 @@ function PublicApplyInner() {
   const [guardianRelationship, setGuardianRelationship] = useState("");
   const [guardianContact, setGuardianContact] = useState("");
 
-  const [presentLocation, setPresentLocation] = useState<LocationValue>({ country_name: "India" });
+  const [presentLocation, setPresentLocation] = useState<LocationValue>({});
   const [presentAddress, setPresentAddress] = useState("");
   const [presentPin, setPresentPin] = useState("");
   const [sameAsPresent, setSameAsPresent] = useState(false);
-  const [permanentLocation, setPermanentLocation] = useState<LocationValue>({ country_name: "India" });
+  const [permanentLocation, setPermanentLocation] = useState<LocationValue>({});
   const [permanentAddress, setPermanentAddress] = useState("");
   const [permanentPin, setPermanentPin] = useState("");
-  const [birthLocation, setBirthLocation] = useState<LocationValue>({ country_name: "India" });
+  const [birthLocation, setBirthLocation] = useState<LocationValue>({});
 
   // Step 2 — Qualification & Experience
   const [profession, setProfession] = useState("");
@@ -821,6 +821,7 @@ function PublicApplyInner() {
                         <CascadingLocationSelector
                           prefix="apply-present"
                           apiBase="/public"
+                          autoDefault={!draftParam}
                           value={presentLocation}
                           onChange={setPresentLocation}
                         />
@@ -861,6 +862,7 @@ function PublicApplyInner() {
                         <CascadingLocationSelector
                           prefix="apply-perm"
                           apiBase="/public"
+                          autoDefault={!draftParam}
                           disabled={sameAsPresent}
                           value={sameAsPresent ? presentLocation : permanentLocation}
                           onChange={setPermanentLocation}
@@ -892,6 +894,7 @@ function PublicApplyInner() {
                   <CascadingLocationSelector
                     prefix="apply-pob"
                     apiBase="/public"
+                    autoDefault={!draftParam}
                     value={birthLocation}
                     onChange={setBirthLocation}
                   />

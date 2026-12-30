@@ -34,14 +34,14 @@ test.describe("Phase 1.6 / 1.6.1 Simplified Reports Module & Attendance E2E", ()
       await expect(page.getByRole("link", { name: label }).first()).toBeVisible();
     }
 
-    // 2. Verify all 6 report pages follow the simplified Phase 1.6.1 contract
+    // 2. Verify all 6 report pages follow the unified Phase 1.8.4 toolbar & pagination contract
     for (const rpt of ALL_SIX_REPORTS) {
       await page.goto(rpt.url);
-      await expect(page.getByRole("heading", { name: rpt.heading })).toBeVisible({ timeout: 15000 });
-      await expect(page.getByTestId("report-search-input")).toBeVisible();
+      await expect(page.getByTestId("report-search-input")).toBeVisible({ timeout: 15000 });
+      await expect(page.getByTestId("report-filters-button")).toBeVisible();
       await expect(page.getByTestId("columns-visibility-button")).toBeVisible();
-      await expect(page.getByTestId("export-excel-button")).toBeVisible();
-      await expect(page.getByTestId("export-pdf-button")).toBeVisible();
+      await expect(page.getByTestId("export-menu-button")).toBeVisible();
+      await expect(page.getByTestId("report-pagination-footer")).toBeVisible();
       await expect(page.locator("table")).toHaveCount(1);
       await expect(
         page.getByRole("button", { name: /Excel Preview|Generate Report|Blank Template|All 3 Sheets/i })
@@ -50,17 +50,19 @@ test.describe("Phase 1.6 / 1.6.1 Simplified Reports Module & Attendance E2E", ()
 
     // 3. Verify visible-column Excel & PDF export on Unit-wise Faculty Report
     await page.goto("/reports/employees/unit-wise");
-    await expect(page.getByTestId("export-excel-button")).toBeEnabled({ timeout: 15000 });
+    await expect(page.getByTestId("export-menu-button")).toBeEnabled({ timeout: 15000 });
 
+    await page.getByTestId("export-menu-button").click();
     const [xlsxDl] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByTestId("export-excel-button").click(),
+      page.getByTestId("export-excel-option").click(),
     ]);
     expect(xlsxDl.suggestedFilename()).toContain(".xlsx");
 
+    await page.getByTestId("export-menu-button").click();
     const [pdfDl] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByTestId("export-pdf-button").click(),
+      page.getByTestId("export-pdf-option").click(),
     ]);
     expect(pdfDl.suggestedFilename()).toContain(".pdf");
 
@@ -71,9 +73,9 @@ test.describe("Phase 1.6 / 1.6.1 Simplified Reports Module & Attendance E2E", ()
     // 5. Tablet & Mobile responsive checks
     await page.setViewportSize({ width: 768, height: 1024 });
     await page.goto("/reports/employees/unit-wise");
-    await expect(page.getByTestId("export-excel-button")).toBeVisible();
+    await expect(page.getByTestId("export-menu-button")).toBeVisible();
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.getByTestId("export-pdf-button")).toBeVisible();
+    await expect(page.getByTestId("columns-visibility-button")).toBeVisible();
   });
 });

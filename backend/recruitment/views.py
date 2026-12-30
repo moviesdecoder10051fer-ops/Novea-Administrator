@@ -655,13 +655,18 @@ class ApplicationListView(APIView):
     def get(self, request):
         qs = Application.objects.select_related(
             "applicant", "preferred_department", "preferred_designation", "job_opening", "converted_employee"
-        ).all()
+        ).all().order_by("-submitted_at", "-id")
+        total_records = qs.count()
         search = (request.query_params.get("search") or "").strip()
         if search:
             qs = qs.filter(
                 Q(reference_number__icontains=search)
                 | Q(applicant__full_name__icontains=search)
                 | Q(applicant__email__icontains=search)
+                | Q(applicant__contact_number__icontains=search)
+                | Q(preferred_department__name__icontains=search)
+                | Q(preferred_designation__title__icontains=search)
+                | Q(job_opening__title__icontains=search)
             )
         st = (request.query_params.get("status") or "").strip()
         if st:
@@ -676,12 +681,52 @@ class ApplicationListView(APIView):
         desig = request.query_params.get("designation")
         if desig:
             qs = qs.filter(preferred_designation_id=desig)
-        submitted_from = request.query_params.get("submitted_from")
+        job_opening = request.query_params.get("job_opening")
+        if job_opening:
+            qs = qs.filter(job_opening_id=job_opening)
+        app_source = (request.query_params.get("application_source") or "").strip()
+        if app_source:
+            qs = qs.filter(application_source__iexact=app_source)
+        exp_type = (request.query_params.get("experience_type") or "").strip()
+        if exp_type:
+            qs = qs.filter(experience_type__iexact=exp_type)
+        qual = (request.query_params.get("highest_qualification") or "").strip()
+        if qual:
+            qs = qs.filter(highest_qualification__icontains=qual)
+        submitted_from = request.query_params.get("submitted_from") or request.query_params.get("date_from")
         if submitted_from:
             qs = qs.filter(submitted_at__date__gte=submitted_from)
-        submitted_to = request.query_params.get("submitted_to")
+        submitted_to = request.query_params.get("submitted_to") or request.query_params.get("date_to")
         if submitted_to:
             qs = qs.filter(submitted_at__date__lte=submitted_to)
+
+        if "page" in request.query_params or "page_size" in request.query_params:
+            import math
+            allowed_sizes = {10, 20, 30, 50, 100, 200, 500}
+            try:
+                page_size = int(request.query_params.get("page_size") or 30)
+            except ValueError:
+                page_size = 30
+            if page_size not in allowed_sizes:
+                page_size = 30
+            try:
+                page = max(1, int(request.query_params.get("page") or 1))
+            except ValueError:
+                page = 1
+            filtered_count = qs.count()
+            total_pages = max(1, math.ceil(filtered_count / page_size)) if filtered_count else 1
+            eff_page = min(page, total_pages)
+            offset = (eff_page - 1) * page_size
+            items = qs[offset : offset + page_size]
+            return Response({
+                "total_records": total_records,
+                "filtered_count": filtered_count,
+                "page": eff_page,
+                "page_size": page_size,
+                "total_pages": total_pages,
+                "results": ApplicationListSerializer(items, many=True).data,
+            })
+
         return Response(ApplicationListSerializer(qs, many=True).data)
 
 
@@ -1285,7 +1330,20 @@ def _filter_hr_applications(params):
         qs = qs.filter(status=params["status"])
     if params.get("job_opening"):
         qs = qs.filter(job_opening_id=params["job_opening"])
+    if params.get("application_source"):
+        qs = qs.filter(application_source__iexact=params["application_source"])
+    if params.get("experience_type"):
+        qs = qs.filter(experience_type__iexact=params["experience_type"])
+    if params.get("highest_qualification"):
+        qs = qs.filter(highest_qualification__icontains=params["highest_qualification"])
+    d_from = params.get("date_from") or params.get("submitted_from")
+    if d_from:
+        qs = qs.filter(submitted_at__date__gte=d_from)
+    d_to = params.get("date_to") or params.get("submitted_to")
+    if d_to:
+        qs = qs.filter(submitted_at__date__lte=d_to)
 
+    qs = qs.order_by("-submitted_at", "-id")
     scope = params.get("scope", "filtered")
     if scope == "selected":
         ids = params.get("selected_ids") or []
@@ -1293,6 +1351,14 @@ def _filter_hr_applications(params):
             ids = [x.strip() for x in ids.split(",") if x.strip()]
         if ids:
             qs = qs.filter(id__in=[int(x) for x in ids])
+    elif scope == "current_page":
+        try:
+            page = max(1, int(params.get("page") or 1))
+            ps = int(params.get("page_size") or 30)
+        except (TypeError, ValueError):
+            page, ps = 1, 30
+        offset = (page - 1) * ps
+        return qs[offset : offset + ps]
     return qs
 
 
@@ -1328,13 +1394,13 @@ class RecruitmentReportExportView(APIView):
     def post(self, request):
         from django.http import HttpResponse
         from core.models import InstitutionSettings, ReportSettings
-        from reports.exporters import build_pdf_bytes, build_xlsx_bytes
+        from reports.exporters import build_csv_bytes, build_docx_bytes, build_pdf_bytes, build_xlsx_bytes
         from reports.models import ExportHistory
 
         params = request.data or {}
         fmt = (params.get("format") or "xlsx").lower()
-        if fmt not in ("xlsx", "pdf"):
-            return Response({"detail": "Unsupported export format. Use xlsx or pdf."}, status=status.HTTP_400_BAD_REQUEST)
+        if fmt not in ("xlsx", "pdf", "csv", "docx"):
+            return Response({"detail": "Unsupported export format. Use xlsx, pdf, csv, or docx."}, status=status.HTTP_400_BAD_REQUEST)
 
         requested_cols = params.get("columns")
         if isinstance(requested_cols, str):
@@ -1362,7 +1428,19 @@ class RecruitmentReportExportView(APIView):
         timestamp = timezone.now().strftime("%Y%m%d_%H%M%S")
         filename = f"hr_applications_report_{timestamp}.{fmt}"
 
-        if fmt == "xlsx":
+        if fmt == "csv":
+            payload = build_csv_bytes(headers, rows)
+            content_type = "text/csv; charset=utf-8"
+        elif fmt == "docx":
+            payload = build_docx_bytes(
+                institution_name=inst.institution_name,
+                report_title=report_title,
+                headers=headers,
+                rows=rows,
+                orientation=orientation,
+            )
+            content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        elif fmt == "xlsx":
             payload = build_xlsx_bytes(
                 sheet_title="HR Report",
                 institution_name=inst.institution_name,

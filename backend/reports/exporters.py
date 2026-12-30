@@ -311,3 +311,89 @@ def build_pdf_bytes(
         ),
     )
     return buf.getvalue()
+
+
+def build_docx_bytes(
+    institution_name: str,
+    report_title: str,
+    headers: list[str],
+    rows: list[list],
+    orientation: str = "portrait",
+) -> bytes:
+    """Generate a genuine editable Word (.docx) document with A4 sizing, borders, and repeating table headers."""
+    from docx import Document
+    from docx.enum.section import WD_ORIENT
+    from docx.oxml import OxmlElement, parse_xml
+    from docx.oxml.ns import nsdecls, qn
+    from docx.shared import Mm, Pt, RGBColor
+
+    doc = Document()
+    sec = doc.sections[0]
+    if orientation == "landscape" or len(headers) > 7:
+        sec.orientation = WD_ORIENT.LANDSCAPE
+        sec.page_width = Mm(297)
+        sec.page_height = Mm(210)
+    else:
+        sec.orientation = WD_ORIENT.PORTRAIT
+        sec.page_width = Mm(210)
+        sec.page_height = Mm(297)
+    sec.top_margin = Mm(12)
+    sec.bottom_margin = Mm(12)
+    sec.left_margin = Mm(12)
+    sec.right_margin = Mm(12)
+
+    h1 = doc.add_paragraph()
+    h1.paragraph_format.space_after = Pt(2)
+    r1 = h1.add_run(institution_name)
+    r1.bold = True
+    r1.font.size = Pt(13)
+    r1.font.color.rgb = RGBColor(0x15, 0x3E, 0x75)
+
+    h2 = doc.add_paragraph()
+    h2.paragraph_format.space_after = Pt(2)
+    r2 = h2.add_run(report_title)
+    r2.bold = True
+    r2.font.size = Pt(11)
+
+    h3 = doc.add_paragraph()
+    h3.paragraph_format.space_after = Pt(6)
+    r3 = h3.add_run(f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')} | Records: {len(rows)}")
+    r3.italic = True
+    r3.font.size = Pt(8.5)
+    r3.font.color.rgb = RGBColor(0x64, 0x74, 0x8B)
+
+    if headers:
+        tbl = doc.add_table(rows=1 + len(rows), cols=len(headers))
+        tbl.style = "Table Grid"
+        hdr_row = tbl.rows[0]
+        # Repeat header row across pages
+        tr_pr = hdr_row._tr.get_or_add_trPr()
+        tr_pr.append(OxmlElement("w:tblHeader"))
+        tr_pr.append(OxmlElement("w:cantSplit"))
+
+        for idx, h in enumerate(headers):
+            cell = hdr_row.cells[idx]
+            shading = parse_xml(f'<w:shd {nsdecls("w")} w:fill="153E75"/>')
+            cell._tc.get_or_add_tcPr().append(shading)
+            p = cell.paragraphs[0]
+            p.paragraph_format.space_before = Pt(2)
+            p.paragraph_format.space_after = Pt(2)
+            run = p.add_run(str(h))
+            run.bold = True
+            run.font.size = Pt(8.5)
+            run.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+
+        for r_idx, r_data in enumerate(rows, start=1):
+            row_obj = tbl.rows[r_idx]
+            row_obj._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
+            for c_idx, val in enumerate(r_data):
+                cell = row_obj.cells[c_idx]
+                p = cell.paragraphs[0]
+                p.paragraph_format.space_before = Pt(1.5)
+                p.paragraph_format.space_after = Pt(1.5)
+                run = p.add_run(str(format_cell_value(val)))
+                run.font.size = Pt(8)
+
+    buf = io.BytesIO()
+    doc.save(buf)
+    return buf.getvalue()

@@ -117,10 +117,9 @@ test.describe("VMCH Phase 1 End-to-End Browser Verification", () => {
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "05-employee-entry.png") });
 
     await page.goto("/employees/reports");
-    await expect(page.getByRole("heading", { name: "Employee Report" })).toBeVisible();
+    await expect(page.getByTestId("report-search-input")).toBeVisible();
     await expect(page.getByTestId("columns-visibility-button")).toBeVisible();
-    await expect(page.getByTestId("export-excel-button")).toBeVisible();
-    await expect(page.getByTestId("export-pdf-button")).toBeVisible();
+    await expect(page.getByTestId("export-menu-button")).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "06-employee-report.png") });
 
     // 5. Student Management (leading zeros preserved), Add Student, & Student Report
@@ -134,10 +133,9 @@ test.describe("VMCH Phase 1 End-to-End Browser Verification", () => {
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "08-student-joining.png") });
 
     await page.goto("/students/reports");
-    await expect(page.getByRole("heading", { name: "Student Report" })).toBeVisible();
+    await expect(page.getByTestId("report-search-input")).toBeVisible();
     await expect(page.getByTestId("columns-visibility-button")).toBeVisible();
-    await expect(page.getByTestId("export-excel-button")).toBeVisible();
-    await expect(page.getByTestId("export-pdf-button")).toBeVisible();
+    await expect(page.getByTestId("export-menu-button")).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "09-student-report.png") });
 
     // 6. Auto Trigger (Disabled Phase 1)

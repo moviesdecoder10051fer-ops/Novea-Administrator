@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, Loader2, MapPin, Plus, Search, X } from "lucide-react";
+import { Check, ChevronDown, Loader2, MapPin, Plus, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 
 export interface ComboboxOption {
@@ -177,15 +177,14 @@ export function SearchableCombobox({
           role="listbox"
           className="absolute z-50 left-0 right-0 mt-1 rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] shadow-lg overflow-hidden"
         >
-          <div className="p-1.5 border-b border-[var(--border)] flex items-center gap-1.5 bg-[var(--bg-subtle)]/50">
-            <Search className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+          <div className="border-b border-[var(--border)] bg-[var(--bg-subtle)]/40">
             <input
               ref={searchInputRef}
               type="text"
               value={query}
               onChange={(e) => handleQueryChange(e.target.value)}
               placeholder="Type to search..."
-              className="w-full bg-transparent text-[13px] text-[var(--text-primary)] focus:outline-none"
+              className="w-full px-2.5 py-2 bg-transparent text-[13px] text-[var(--text-primary)] focus:outline-none"
             />
           </div>
 
@@ -404,6 +403,10 @@ interface CityDto {
   id: number;
   name: string;
   location_type: string;
+  district_id: number | null;
+  district_name: string;
+  state_id: number | null;
+  state_name: string;
 }
 
 interface CascadingLocationSelectorProps {
@@ -413,6 +416,7 @@ interface CascadingLocationSelectorProps {
   disabled?: boolean;
   showCity?: boolean;
   apiBase?: string;
+  autoDefault?: boolean;
 }
 
 export function CascadingLocationSelector({
@@ -422,6 +426,7 @@ export function CascadingLocationSelector({
   disabled = false,
   showCity = true,
   apiBase = "",
+  autoDefault = false,
 }: CascadingLocationSelectorProps) {
   const [countries, setCountries] = useState<CountryDto[]>([]);
   const [states, setStates] = useState<StateDto[]>([]);
@@ -431,12 +436,54 @@ export function CascadingLocationSelector({
   const [loadingDistricts, setLoadingDistricts] = useState(false);
   const [loadingCities, setLoadingCities] = useState(false);
   const [cityQuery, setCityQuery] = useState("");
+  const defaultAppliedRef = useRef(false);
 
   useEffect(() => {
-    apiFetch<CountryDto[]>(`${apiBase}/locations/countries/`)
-      .then((list) => setCountries(list))
+    let cancelled = false;
+    apiFetch<CountryDto[]>(`${apiBase}/locations/countries/?search=`)
+      .then(async (list) => {
+        if (cancelled) return;
+        let finalCountries = list;
+        if (
+          autoDefault &&
+          !defaultAppliedRef.current &&
+          !value.country_id &&
+          !value.state_id &&
+          !value.city_id &&
+          !value.city_name &&
+          !value.state_name
+        ) {
+          let ind = list.find((c) => c.code === "IN") || list.find((c) => c.name.toLowerCase() === "india");
+          if (!ind) {
+            try {
+              const indList = await apiFetch<CountryDto[]>(`${apiBase}/locations/countries/?search=India`);
+              if (cancelled) return;
+              ind = indList.find((c) => c.code === "IN") || indList.find((c) => c.name.toLowerCase() === "india");
+              if (ind && !list.some((c) => c.id === ind!.id)) {
+                finalCountries = [ind, ...list];
+              }
+            } catch {
+              // ignore lookup failure
+            }
+          }
+          setCountries(finalCountries);
+          if (ind) {
+            onChange({
+              ...value,
+              country_id: ind.id,
+              country_name: ind.name,
+            });
+          }
+          return;
+        }
+        setCountries(finalCountries);
+      })
       .catch(() => {});
-  }, [apiBase]);
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [apiBase, autoDefault]);
 
   // Load states when country_id changes
   useEffect(() => {
@@ -444,7 +491,26 @@ export function CascadingLocationSelector({
     let cancelled = false;
     apiFetch<StateDto[]>(`${apiBase}/locations/states/?country_id=${value.country_id}`)
       .then((list) => {
-        if (!cancelled) setStates(list);
+        if (cancelled) return;
+        setStates(list);
+        if (
+          autoDefault &&
+          !defaultAppliedRef.current &&
+          !value.state_id &&
+          !value.state_name &&
+          !value.city_id &&
+          !value.city_name
+        ) {
+          const tn = list.find((s) => s.name.toLowerCase() === "tamil nadu");
+          if (tn) {
+            defaultAppliedRef.current = true;
+            onChange({
+              ...value,
+              state_id: tn.id,
+              state_name: tn.name,
+            });
+          }
+        }
       })
       .catch(() => {
         if (!cancelled) setStates([]);
@@ -455,7 +521,8 @@ export function CascadingLocationSelector({
     return () => {
       cancelled = true;
     };
-  }, [apiBase, value.country_id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [apiBase, value.country_id, autoDefault]);
 
   // Load districts when state_id changes
   useEffect(() => {
@@ -476,29 +543,33 @@ export function CascadingLocationSelector({
     };
   }, [apiBase, value.state_id]);
 
-  // Load paginated cities when district_id / state_id / search changes
+  // Load paginated cities with 280ms debounce when district_id / state_id / search changes
   useEffect(() => {
     if (!showCity) return;
     if (!value.district_id && !value.state_id && !value.country_id) return;
     let cancelled = false;
-    const params = new URLSearchParams({ page_size: "50" });
-    if (value.district_id) params.set("district_id", String(value.district_id));
-    else if (value.state_id) params.set("state_id", String(value.state_id));
-    else if (value.country_id) params.set("country_id", String(value.country_id));
-    if (cityQuery.trim()) params.set("search", cityQuery.trim());
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams({ page_size: "50" });
+      if (value.district_id) params.set("district_id", String(value.district_id));
+      else if (value.state_id) params.set("state_id", String(value.state_id));
+      else if (value.country_id) params.set("country_id", String(value.country_id));
+      if (cityQuery.trim()) params.set("search", cityQuery.trim());
 
-    apiFetch<{ results: CityDto[] }>(`${apiBase}/locations/cities/?${params.toString()}`)
-      .then((res) => {
-        if (!cancelled) setCities(res.results || []);
-      })
-      .catch(() => {
-        if (!cancelled) setCities([]);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingCities(false);
-      });
+      apiFetch<{ results: CityDto[] }>(`${apiBase}/locations/cities/?${params.toString()}`)
+        .then((res) => {
+          if (!cancelled) setCities(res.results || []);
+        })
+        .catch(() => {
+          if (!cancelled) setCities([]);
+        })
+        .finally(() => {
+          if (!cancelled) setLoadingCities(false);
+        });
+    }, cityQuery.trim() ? 280 : 0);
+
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [apiBase, showCity, value.district_id, value.state_id, value.country_id, cityQuery]);
 
@@ -519,7 +590,9 @@ export function CascadingLocationSelector({
       (value.district_id || value.state_id || value.country_id ? cities : []).map((c) => ({
         value: String(c.id),
         label: c.name,
-        sublabel: c.location_type,
+        sublabel: !value.district_id
+          ? [c.district_name, c.state_name].filter(Boolean).join(" — ")
+          : c.location_type,
       })),
     [value.district_id, value.state_id, value.country_id, cities]
   );
@@ -606,17 +679,22 @@ export function CascadingLocationSelector({
             loading={loadingCities}
             value={value.city_id ? String(value.city_id) : value.city_name || ""}
             options={cityOptions}
-            placeholder="City / Town / Village..."
+            placeholder="Select City / Town / Village..."
             preserveOrder
             allowCustomFallback
             customFallbackLabel="Use unlisted place"
             onSearchChange={(q) => setCityQuery(q)}
             onChange={(val, opt) => {
               const cid = val && /^\d+$/.test(val) ? Number(val) : null;
+              const matchedCity = cid ? cities.find((c) => c.id === cid) : null;
               onChange({
                 ...value,
                 city_id: cid,
-                city_name: opt?.label || val,
+                city_name: matchedCity?.name || opt?.label || val,
+                district_id: matchedCity?.district_id ?? value.district_id ?? null,
+                district_name: matchedCity?.district_name || value.district_name || "",
+                state_id: matchedCity?.state_id ?? value.state_id ?? null,
+                state_name: matchedCity?.state_name || value.state_name || "",
                 is_custom: !cid && Boolean(val),
                 custom_location: !cid ? val : "",
               });

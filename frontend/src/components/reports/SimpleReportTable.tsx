@@ -10,10 +10,11 @@ import {
   getSortedRowModel,
   useReactTable,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { ColumnVisibilityMenu } from "./ColumnVisibilityMenu";
-import { ReportExportBar } from "./ReportExportBar";
+import { ExportFormat, ExportScope } from "./ReportExportMenu";
+import { ReportPaginationFooter } from "./ReportPaginationFooter";
+import { UnifiedReportToolbar } from "./UnifiedReportToolbar";
 
 export interface SimpleReportColumn<T> {
   key: string;
@@ -25,6 +26,16 @@ export interface SimpleReportColumn<T> {
   render?: (row: T, index: number) => React.ReactNode;
 }
 
+export interface ServerPaginationConfig {
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  filteredCount: number;
+  totalRecords: number;
+  onPageChange: (page: number) => void;
+  onPageSizeChange: (pageSize: number) => void;
+}
+
 interface TablePreferenceResponse {
   table_key: string;
   visible_columns: string[];
@@ -32,9 +43,11 @@ interface TablePreferenceResponse {
   page_size: number;
 }
 
+const VALID_PAGE_SIZES = [10, 20, 30, 50, 100, 200, 500];
+
 interface SimpleReportTableProps<T> {
   tableKey: string;
-  title: string;
+  title?: string;
   subtitle?: string;
   columns: SimpleReportColumn<T>[];
   rows: T[];
@@ -43,23 +56,33 @@ interface SimpleReportTableProps<T> {
   search: string;
   onSearchChange: (val: string) => void;
   searchPlaceholder?: string;
+  dateFrom?: string;
+  onDateFromChange?: (val: string) => void;
+  dateTo?: string;
+  onDateToChange?: (val: string) => void;
   filters?: React.ReactNode;
+  activeFilterCount?: number;
   hasActiveFilters?: boolean;
+  onApplyFilters?: () => void;
   onClearFilters?: () => void;
   selectedIds: (number | string)[];
   onSelectedIdsChange: (ids: (number | string)[]) => void;
-  onExportExcel: (visibleColumnKeys: string[]) => Promise<void> | void;
-  onExportPdf: (visibleColumnKeys: string[]) => Promise<void> | void;
-  exportingFormat?: "xlsx" | "pdf" | null;
+  onExport?: (
+    format: ExportFormat,
+    scope: ExportScope,
+    visibleColumnKeys: string[]
+  ) => Promise<void> | void;
+  onExportExcel?: (visibleColumnKeys: string[]) => Promise<void> | void;
+  onExportPdf?: (visibleColumnKeys: string[]) => Promise<void> | void;
+  exportingFormat?: ExportFormat | null;
   canExportExcel?: boolean;
   canExportPdf?: boolean;
   emptyMessage?: string;
+  serverPagination?: ServerPaginationConfig;
 }
 
 export function SimpleReportTable<T>({
   tableKey,
-  title,
-  subtitle,
   columns,
   rows,
   getRowId,
@@ -67,17 +90,24 @@ export function SimpleReportTable<T>({
   search,
   onSearchChange,
   searchPlaceholder = "Search records...",
+  dateFrom = "",
+  onDateFromChange,
+  dateTo = "",
+  onDateToChange,
   filters,
-  hasActiveFilters = false,
+  activeFilterCount = 0,
+  onApplyFilters,
   onClearFilters,
   selectedIds,
   onSelectedIdsChange,
+  onExport,
   onExportExcel,
   onExportPdf,
   exportingFormat = null,
   canExportExcel = true,
   canExportPdf = true,
   emptyMessage = "No matching records found.",
+  serverPagination,
 }: SimpleReportTableProps<T>) {
   const defaultVisibleKeys = useMemo(
     () => columns.filter((c) => c.defaultVisible !== false).map((c) => c.key),
@@ -87,10 +117,12 @@ export function SimpleReportTable<T>({
   const [visibleKeys, setVisibleKeys] = useState<string[]>(
     defaultVisibleKeys.length > 0 ? defaultVisibleKeys : allColumnKeys
   );
-  const [pageSize, setPageSize] = useState<number>(20);
+  const [localPageSize, setLocalPageSize] = useState<number>(serverPagination?.pageSize || 30);
   const [sorting, setSorting] = useState<SortingState>([]);
   const prefsLoadedKeyRef = useRef<string | null>(null);
   const userModifiedRef = useRef(false);
+  const pageSizeCallbackRef = useRef(serverPagination?.onPageSizeChange);
+  pageSizeCallbackRef.current = serverPagination?.onPageSizeChange;
 
   useEffect(() => {
     if (allColumnKeys.length === 0) return;
@@ -107,8 +139,9 @@ export function SimpleReportTable<T>({
         } else {
           setVisibleKeys(defaultVisibleKeys.length > 0 ? defaultVisibleKeys : allColumnKeys);
         }
-        if (pref.page_size && [10, 20, 50, 100].includes(pref.page_size)) {
-          setPageSize(pref.page_size);
+        if (pref.page_size && VALID_PAGE_SIZES.includes(pref.page_size)) {
+          setLocalPageSize(pref.page_size);
+          pageSizeCallbackRef.current?.(pref.page_size);
         }
         prefsLoadedKeyRef.current = tableKey;
       })
@@ -119,6 +152,8 @@ export function SimpleReportTable<T>({
       active = false;
     };
   }, [tableKey, allColumnKeys, defaultVisibleKeys]);
+
+  const effectivePageSize = serverPagination ? serverPagination.pageSize : localPageSize;
 
   const persistPreferences = (nextVisible: string[], nextPageSize: number) => {
     apiFetch(`/preferences/${tableKey}/`, {
@@ -133,19 +168,23 @@ export function SimpleReportTable<T>({
   const handleVisibleChange = (nextKeys: string[]) => {
     userModifiedRef.current = true;
     setVisibleKeys(nextKeys);
-    persistPreferences(nextKeys, pageSize);
+    persistPreferences(nextKeys, effectivePageSize);
   };
 
   const handleRestoreDefaults = () => {
     userModifiedRef.current = true;
     const defaults = defaultVisibleKeys.length > 0 ? defaultVisibleKeys : allColumnKeys;
     setVisibleKeys(defaults);
-    persistPreferences(defaults, pageSize);
+    persistPreferences(defaults, effectivePageSize);
   };
 
   const handlePageSizeChange = (nextSize: number) => {
-    setPageSize(nextSize);
-    table.setPageSize(nextSize);
+    setLocalPageSize(nextSize);
+    if (serverPagination) {
+      serverPagination.onPageSizeChange(nextSize);
+    } else {
+      table.setPageSize(nextSize);
+    }
     if (prefsLoadedKeyRef.current === tableKey) {
       persistPreferences(visibleKeys, nextSize);
     }
@@ -174,15 +213,21 @@ export function SimpleReportTable<T>({
     onSortingChange: setSorting,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
-    initialState: {
-      pagination: { pageIndex: 0, pageSize },
-    },
+    ...(serverPagination
+      ? { manualPagination: true }
+      : {
+          getPaginationRowModel: getPaginationRowModel(),
+          initialState: {
+            pagination: { pageIndex: 0, pageSize: localPageSize },
+          },
+        }),
   });
 
   useEffect(() => {
-    table.setPageIndex(0);
-  }, [rows.length, search, table]);
+    if (!serverPagination) {
+      table.setPageIndex(0);
+    }
+  }, [rows.length, search, table, serverPagination]);
 
   const pageRows = table.getRowModel().rows;
   const pageRowIds = pageRows.map((r) => getRowId(r.original));
@@ -207,103 +252,76 @@ export function SimpleReportTable<T>({
     }
   };
 
-  const selectAllFiltered = () => {
-    onSelectedIdsChange(rows.map((r) => getRowId(r)));
+  const selectAllOnPage = () => {
+    const next = new Set(selectedIds);
+    pageRowIds.forEach((id) => next.add(id));
+    onSelectedIdsChange(Array.from(next));
   };
 
-  const pageIndex = table.getState().pagination.pageIndex;
-  const currentPageSize = table.getState().pagination.pageSize;
-  const totalCount = rows.length;
-  const startItem = totalCount === 0 ? 0 : pageIndex * currentPageSize + 1;
-  const endItem = Math.min(totalCount, (pageIndex + 1) * currentPageSize);
+  const handleExportAction = async (fmt: ExportFormat, scope: ExportScope) => {
+    if (onExport) {
+      await onExport(fmt, scope, visibleKeys);
+      return;
+    }
+    if (fmt === "xlsx" && onExportExcel) {
+      await onExportExcel(visibleKeys);
+    } else if (fmt === "pdf" && onExportPdf) {
+      await onExportPdf(visibleKeys);
+    }
+  };
+
+  const currentPage = serverPagination ? serverPagination.page : table.getState().pagination.pageIndex + 1;
+  const currentPageSize = serverPagination ? serverPagination.pageSize : table.getState().pagination.pageSize;
+  const totalPages = serverPagination ? serverPagination.totalPages : Math.max(table.getPageCount(), 1);
+  const filteredCount = serverPagination ? serverPagination.filteredCount : rows.length;
+  const totalRecords = serverPagination ? serverPagination.totalRecords : rows.length;
+  const currentCount = pageRows.length;
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-xl bg-[#153e75] dark:bg-slate-900 border border-[#153e75] dark:border-slate-800 px-5 py-3.5 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-        <div>
-          <h1 className="text-base font-bold tracking-tight">{title}</h1>
-          {subtitle && <p className="text-xs text-blue-100/90 dark:text-slate-400">{subtitle}</p>}
-        </div>
-        <div className="flex items-center gap-2 text-xs">
-          <span className="rounded-full bg-white/15 px-3 py-1 font-semibold">
-            {totalCount} {totalCount === 1 ? "Record" : "Records"}
-          </span>
-          {selectedIds.length > 0 && (
-            <span className="rounded-full bg-amber-400/20 text-amber-100 px-3 py-1 font-semibold">
-              {selectedIds.length} Selected
-            </span>
-          )}
-        </div>
-      </div>
-
+    <div className="space-y-3">
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 shadow-sm">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2 flex-1">
-            <div className="relative min-w-[220px] flex-1 max-w-xs">
-              <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => onSearchChange(e.target.value)}
-                placeholder={searchPlaceholder}
-                data-testid="report-search-input"
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 pl-8 pr-8 py-2 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => onSearchChange("")}
-                  aria-label="Clear search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-
-            {filters}
-
-            {hasActiveFilters && onClearFilters && (
-              <button
-                type="button"
-                onClick={onClearFilters}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-                title="Clear active filters"
-              >
-                <X className="h-3.5 w-3.5" />
-                <span>Clear</span>
-              </button>
-            )}
-          </div>
-
-          <div className="flex items-center justify-end">
-            <ColumnVisibilityMenu
-              columns={columns.map((c) => ({
-                key: c.key,
-                label: c.label,
-                defaultVisible: c.defaultVisible,
-              }))}
-              visibleKeys={visibleKeys}
-              onChange={handleVisibleChange}
-              onRestoreDefaults={handleRestoreDefaults}
-            />
-          </div>
-        </div>
+        <UnifiedReportToolbar
+          search={search}
+          onSearchChange={onSearchChange}
+          dateFrom={dateFrom}
+          onDateFromChange={onDateFromChange || (() => {})}
+          dateTo={dateTo}
+          onDateToChange={onDateToChange || (() => {})}
+          activeFilterCount={activeFilterCount}
+          onApplyFilters={onApplyFilters}
+          onClearFilters={onClearFilters || (() => {})}
+          filterContent={filters}
+          columns={columns.map((c) => ({
+            key: c.key,
+            label: c.label,
+            defaultVisible: c.defaultVisible,
+          }))}
+          visibleKeys={visibleKeys}
+          onVisibleKeysChange={handleVisibleChange}
+          onRestoreDefaultColumns={handleRestoreDefaults}
+          onExport={handleExportAction}
+          exporting={exportingFormat}
+          filteredCount={filteredCount}
+          selectedCount={selectedIds.length}
+          currentPageCount={currentCount}
+          canExportExcel={canExportExcel}
+          canExportPdf={canExportPdf}
+        />
 
         {selectedIds.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 px-3 py-1.5 text-xs text-blue-900 dark:text-blue-200">
             <span>
               <strong>{selectedIds.length}</strong> {selectedIds.length === 1 ? "record" : "records"} selected
-              {selectedIds.length < rows.length && (
+              {!allPageSelected && pageRowIds.length > 0 && (
                 <>
                   {" "}
                   ·{" "}
                   <button
                     type="button"
-                    onClick={selectAllFiltered}
+                    onClick={selectAllOnPage}
                     className="font-semibold underline hover:text-blue-700 dark:hover:text-blue-100"
                   >
-                    Select all {rows.length} matching records
+                    Select all {pageRowIds.length} on this page
                   </button>
                 </>
               )}
@@ -372,8 +390,10 @@ export function SimpleReportTable<T>({
               {loading ? (
                 Array.from({ length: 5 }).map((_, i) => (
                   <tr key={`skel-${i}`} className="animate-pulse">
-                    <td className="px-3 py-3"><div className="h-3.5 w-3.5 rounded bg-slate-200 dark:bg-slate-700 mx-auto" /></td>
-                    {tableColumns.map((col, cIdx) => (
+                    <td className="px-3 py-3">
+                      <div className="h-3.5 w-3.5 rounded bg-slate-200 dark:bg-slate-700 mx-auto" />
+                    </td>
+                    {tableColumns.map((_, cIdx) => (
                       <td key={`skel-${i}-${cIdx}`} className="px-3 py-3">
                         <div className="h-3.5 rounded bg-slate-200 dark:bg-slate-700 w-24" />
                       </td>
@@ -432,60 +452,21 @@ export function SimpleReportTable<T>({
           </table>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
-          <div className="flex items-center gap-3">
-            <span>
-              Showing <strong>{startItem}</strong>–<strong>{endItem}</strong> of <strong>{totalCount}</strong>
-            </span>
-            <label className="inline-flex items-center gap-1.5">
-              <span>Rows:</span>
-              <select
-                value={currentPageSize}
-                onChange={(e) => handlePageSizeChange(Number(e.target.value))}
-                className="rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-xs"
-              >
-                {[10, 20, 50, 100].map((size) => (
-                  <option key={size} value={size}>
-                    {size}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => table.previousPage()}
-              disabled={!table.getCanPreviousPage()}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-xs font-medium disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" /> Prev
-            </button>
-            <span className="px-2">
-              Page <strong>{table.getPageCount() === 0 ? 0 : pageIndex + 1}</strong> of{" "}
-              <strong>{table.getPageCount()}</strong>
-            </span>
-            <button
-              type="button"
-              onClick={() => table.nextPage()}
-              disabled={!table.getCanNextPage()}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-700 px-2.5 py-1 text-xs font-medium disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800"
-            >
-              Next <ChevronRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
-
-        <ReportExportBar
-          totalRecords={rows.length}
-          selectedCount={selectedIds.length}
-          visibleColumnCount={visibleKeys.length}
-          exportingFormat={exportingFormat}
-          canExportExcel={canExportExcel}
-          canExportPdf={canExportPdf}
-          onExportExcel={() => onExportExcel(visibleKeys)}
-          onExportPdf={() => onExportPdf(visibleKeys)}
+        <ReportPaginationFooter
+          page={currentPage}
+          pageSize={currentPageSize}
+          totalPages={totalPages}
+          filteredCount={filteredCount}
+          totalRecords={totalRecords}
+          currentCount={currentCount}
+          onPageChange={(nextPage) => {
+            if (serverPagination) {
+              serverPagination.onPageChange(nextPage);
+            } else {
+              table.setPageIndex(nextPage - 1);
+            }
+          }}
+          onPageSizeChange={handlePageSizeChange}
         />
       </div>
     </div>
