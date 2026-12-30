@@ -16,6 +16,8 @@ interface SearchableComboboxProps {
   options: ComboboxOption[];
   placeholder?: string;
   emptyMessage?: string;
+  error?: string | null;
+  onRetry?: () => void;
   disabled?: boolean;
   loading?: boolean;
   inputId?: string;
@@ -34,6 +36,8 @@ export function SearchableCombobox({
   options,
   placeholder = "Select...",
   emptyMessage = "No matching options",
+  error = null,
+  onRetry,
   disabled = false,
   loading = false,
   inputId,
@@ -192,6 +196,22 @@ export function SearchableCombobox({
             {loading && filtered.length === 0 ? (
               <div className="px-3 py-2 text-[12px] text-[var(--text-muted)] flex items-center gap-1.5">
                 <Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading...
+              </div>
+            ) : error && filtered.length === 0 ? (
+              <div role="alert" className="px-3 py-2 text-[12px] text-red-600 dark:text-red-400 flex items-center justify-between gap-2">
+                <span>{error}</span>
+                {onRetry && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onRetry();
+                    }}
+                    className="px-2 py-0.5 rounded border border-red-300 dark:border-red-700 text-[11px] font-semibold hover:bg-red-50 dark:hover:bg-red-950/40 shrink-0"
+                  >
+                    Retry
+                  </button>
+                )}
               </div>
             ) : filtered.length === 0 ? (
               <div className="px-3 py-2 text-[12px] text-[var(--text-muted)]">{emptyMessage}</div>
@@ -435,55 +455,76 @@ export function CascadingLocationSelector({
   const [loadingStates, setLoadingStates] = useState(false);
   const [loadingDistricts, setLoadingDistricts] = useState(false);
   const [loadingCities, setLoadingCities] = useState(false);
+  const [countryError, setCountryError] = useState<string | null>(null);
+  const [stateError, setStateError] = useState<string | null>(null);
+  const [districtError, setDistrictError] = useState<string | null>(null);
+  const [cityError, setCityError] = useState<string | null>(null);
+  const [countryTick, setCountryTick] = useState(0);
+  const [stateTick, setStateTick] = useState(0);
+  const [districtTick, setDistrictTick] = useState(0);
+  const [cityTick, setCityTick] = useState(0);
+  const [countryQuery, setCountryQuery] = useState("");
   const [cityQuery, setCityQuery] = useState("");
   const defaultAppliedRef = useRef(false);
 
   useEffect(() => {
+    const controller = new AbortController();
     let cancelled = false;
-    apiFetch<CountryDto[]>(`${apiBase}/locations/countries/?search=`)
-      .then(async (list) => {
-        if (cancelled) return;
-        let finalCountries = list;
-        if (
-          autoDefault &&
-          !defaultAppliedRef.current &&
-          !value.country_id &&
-          !value.state_id &&
-          !value.city_id &&
-          !value.city_name &&
-          !value.state_name
-        ) {
-          let ind = list.find((c) => c.code === "IN") || list.find((c) => c.name.toLowerCase() === "india");
-          if (!ind) {
-            try {
-              const indList = await apiFetch<CountryDto[]>(`${apiBase}/locations/countries/?search=India`);
-              if (cancelled) return;
-              ind = indList.find((c) => c.code === "IN") || indList.find((c) => c.name.toLowerCase() === "india");
-              if (ind && !list.some((c) => c.id === ind!.id)) {
-                finalCountries = [ind, ...list];
+    const trimmed = countryQuery.trim();
+    const timer = setTimeout(() => {
+      setCountryError(null);
+      apiFetch<CountryDto[]>(`${apiBase}/locations/countries/?search=${encodeURIComponent(trimmed)}`, trimmed ? { signal: controller.signal } : {})
+        .then(async (list) => {
+          if (cancelled) return;
+          let finalCountries = list;
+          if (
+            !trimmed &&
+            autoDefault &&
+            !defaultAppliedRef.current &&
+            !value.country_id &&
+            !value.state_id &&
+            !value.city_id &&
+            !value.city_name &&
+            !value.state_name
+          ) {
+            let ind = list.find((c) => c.code === "IN") || list.find((c) => c.name.toLowerCase() === "india");
+            if (!ind) {
+              try {
+                const indList = await apiFetch<CountryDto[]>(`${apiBase}/locations/countries/?search=India`);
+                if (cancelled) return;
+                ind = indList.find((c) => c.code === "IN") || indList.find((c) => c.name.toLowerCase() === "india");
+                if (ind && !list.some((c) => c.id === ind!.id)) {
+                  finalCountries = [ind, ...list];
+                }
+              } catch {
+                // ignore lookup failure
               }
-            } catch {
-              // ignore lookup failure
             }
+            setCountries(finalCountries);
+            if (ind) {
+              onChange({
+                ...value,
+                country_id: ind.id,
+                country_name: ind.name,
+              });
+            }
+            return;
           }
           setCountries(finalCountries);
-          if (ind) {
-            onChange({
-              ...value,
-              country_id: ind.id,
-              country_name: ind.name,
-            });
-          }
-          return;
-        }
-        setCountries(finalCountries);
-      })
-      .catch(() => {});
+        })
+        .catch((err: unknown) => {
+          if (cancelled || (err instanceof DOMException && err.name === "AbortError")) return;
+          setCountryError("Unable to load countries. Please retry.");
+        });
+    }, trimmed ? 220 : 0);
+
     return () => {
       cancelled = true;
+      clearTimeout(timer);
+      controller.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [apiBase, autoDefault]);
+  }, [apiBase, autoDefault, countryQuery, countryTick]);
 
   // Load states when country_id changes
   useEffect(() => {
@@ -492,6 +533,7 @@ export function CascadingLocationSelector({
     apiFetch<StateDto[]>(`${apiBase}/locations/states/?country_id=${value.country_id}`)
       .then((list) => {
         if (cancelled) return;
+        setStateError(null);
         setStates(list);
         if (
           autoDefault &&
@@ -513,7 +555,10 @@ export function CascadingLocationSelector({
         }
       })
       .catch(() => {
-        if (!cancelled) setStates([]);
+        if (!cancelled) {
+          setStates([]);
+          setStateError("Unable to load states. Please retry.");
+        }
       })
       .finally(() => {
         if (!cancelled) setLoadingStates(false);
@@ -522,7 +567,7 @@ export function CascadingLocationSelector({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [apiBase, value.country_id, autoDefault]);
+  }, [apiBase, value.country_id, autoDefault, stateTick]);
 
   // Load districts when state_id changes
   useEffect(() => {
@@ -530,10 +575,16 @@ export function CascadingLocationSelector({
     let cancelled = false;
     apiFetch<DistrictDto[]>(`${apiBase}/locations/districts/?state_id=${value.state_id}`)
       .then((list) => {
-        if (!cancelled) setDistricts(list);
+        if (!cancelled) {
+          setDistrictError(null);
+          setDistricts(list);
+        }
       })
       .catch(() => {
-        if (!cancelled) setDistricts([]);
+        if (!cancelled) {
+          setDistricts([]);
+          setDistrictError("Unable to load districts. Please retry.");
+        }
       })
       .finally(() => {
         if (!cancelled) setLoadingDistricts(false);
@@ -541,37 +592,47 @@ export function CascadingLocationSelector({
     return () => {
       cancelled = true;
     };
-  }, [apiBase, value.state_id]);
+  }, [apiBase, value.state_id, districtTick]);
 
-  // Load paginated cities with 280ms debounce when district_id / state_id / search changes
+  // Load paginated cities with 280ms debounce and cancellation when district_id / state_id / search changes
   useEffect(() => {
     if (!showCity) return;
     if (!value.district_id && !value.state_id && !value.country_id) return;
+    const controller = new AbortController();
     let cancelled = false;
+    const trimmed = cityQuery.trim();
     const timer = setTimeout(() => {
+      setLoadingCities(true);
+      setCityError(null);
       const params = new URLSearchParams({ page_size: "50" });
       if (value.district_id) params.set("district_id", String(value.district_id));
       else if (value.state_id) params.set("state_id", String(value.state_id));
       else if (value.country_id) params.set("country_id", String(value.country_id));
-      if (cityQuery.trim()) params.set("search", cityQuery.trim());
+      if (trimmed) params.set("search", trimmed);
 
-      apiFetch<{ results: CityDto[] }>(`${apiBase}/locations/cities/?${params.toString()}`)
+      apiFetch<{ results: CityDto[] }>(
+        `${apiBase}/locations/cities/?${params.toString()}`,
+        trimmed ? { signal: controller.signal } : {}
+      )
         .then((res) => {
           if (!cancelled) setCities(res.results || []);
         })
-        .catch(() => {
-          if (!cancelled) setCities([]);
+        .catch((err: unknown) => {
+          if (cancelled || (err instanceof DOMException && err.name === "AbortError")) return;
+          setCities([]);
+          setCityError("Unable to load cities. Please retry.");
         })
         .finally(() => {
           if (!cancelled) setLoadingCities(false);
         });
-    }, cityQuery.trim() ? 280 : 0);
+    }, trimmed ? 280 : 0);
 
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      controller.abort();
     };
-  }, [apiBase, showCity, value.district_id, value.state_id, value.country_id, cityQuery]);
+  }, [apiBase, showCity, value.district_id, value.state_id, value.country_id, cityQuery, cityTick]);
 
   const countryOptions = useMemo<ComboboxOption[]>(
     () => countries.map((c) => ({ value: String(c.id), label: c.name, sublabel: c.code })),
@@ -604,14 +665,12 @@ export function CascadingLocationSelector({
           inputId={`${prefix}-country`}
           ariaLabel="Country"
           disabled={disabled}
+          error={countryError}
+          onRetry={() => setCountryTick((t) => t + 1)}
           value={value.country_id ? String(value.country_id) : value.country_name || ""}
           options={countryOptions}
           placeholder="Country..."
-          onSearchChange={(q) => {
-            apiFetch<CountryDto[]>(`${apiBase}/locations/countries/?search=${encodeURIComponent(q)}`)
-              .then((list) => setCountries(list))
-              .catch(() => {});
-          }}
+          onSearchChange={(q) => setCountryQuery(q)}
           onChange={(val, opt) => {
             const cid = val && /^\d+$/.test(val) ? Number(val) : null;
             onChange({
@@ -634,6 +693,8 @@ export function CascadingLocationSelector({
           ariaLabel="State or Union Territory"
           disabled={disabled || (!value.country_id && states.length === 0)}
           loading={loadingStates}
+          error={stateError}
+          onRetry={() => setStateTick((t) => t + 1)}
           value={value.state_id ? String(value.state_id) : value.state_name || ""}
           options={stateOptions}
           placeholder="State / UT..."
@@ -656,6 +717,8 @@ export function CascadingLocationSelector({
           ariaLabel="District"
           disabled={disabled || !value.state_id}
           loading={loadingDistricts}
+          error={districtError}
+          onRetry={() => setDistrictTick((t) => t + 1)}
           value={value.district_id ? String(value.district_id) : value.district_name || ""}
           options={districtOptions}
           placeholder={districts.length === 0 && value.state_id ? "No districts" : "District..."}
@@ -677,6 +740,8 @@ export function CascadingLocationSelector({
             ariaLabel="City, Town, or Village"
             disabled={disabled || (!value.district_id && !value.state_id && !value.country_id)}
             loading={loadingCities}
+            error={cityError}
+            onRetry={() => setCityTick((t) => t + 1)}
             value={value.city_id ? String(value.city_id) : value.city_name || ""}
             options={cityOptions}
             placeholder="Select City / Town / Village..."

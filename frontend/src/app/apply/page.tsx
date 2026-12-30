@@ -112,6 +112,7 @@ function PublicApplyInner() {
   } | null>(null);
 
   const [publicMasters, setPublicMasters] = useState<Record<string, MasterItemDto[]>>({});
+  const [mastersError, setMastersError] = useState<string | null>(null);
   const [indiaStates, setIndiaStates] = useState<{ id: number; name: string }[]>([]);
   const [institutionsDir, setInstitutionsDir] = useState<InstDto[]>([]);
 
@@ -200,6 +201,16 @@ function PublicApplyInner() {
   } | null>(null);
   const [trackError, setTrackError] = useState("");
 
+  const loadPublicMasters = () => {
+    setMastersError(null);
+    apiFetch<{ masters: Record<string, MasterItemDto[]> }>("/public/masters/")
+      .then((res) => {
+        setMastersError(null);
+        setPublicMasters(res.masters || {});
+      })
+      .catch(() => setMastersError("Unable to load qualifications. Please retry."));
+  };
+
   // Load public metadata, masters, states, and institutions
   useEffect(() => {
     const metaQs = jobParam ? `?job=${encodeURIComponent(jobParam)}` : "";
@@ -220,8 +231,11 @@ function PublicApplyInner() {
       .catch(() => {});
 
     apiFetch<{ masters: Record<string, MasterItemDto[]> }>("/public/masters/")
-      .then((res) => setPublicMasters(res.masters || {}))
-      .catch(() => {});
+      .then((res) => {
+        setMastersError(null);
+        setPublicMasters(res.masters || {});
+      })
+      .catch(() => setMastersError("Unable to load qualifications. Please retry."));
 
     apiFetch<{ id: number; name: string }[]>("/public/locations/states/?country_code=IN")
       .then(setIndiaStates)
@@ -929,6 +943,8 @@ function PublicApplyInner() {
                           ariaLabel="Highest Qualification"
                           value={highestQualification}
                           onChange={setHighestQualification}
+                          error={mastersError}
+                          onRetry={loadPublicMasters}
                           options={(publicMasters.qualification || []).map((m) => ({ value: m.name, label: m.name }))}
                           placeholder="Select..."
                         />
