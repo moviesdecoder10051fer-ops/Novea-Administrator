@@ -15,6 +15,10 @@ export interface User {
   can_verify_onboarding?: boolean;
   can_convert_applicants?: boolean;
   can_manage_developer_masters?: boolean;
+  can_manage_security?: boolean;
+  security_role?: number | null;
+  security_role_name?: string;
+  security_role_code?: string;
   can_view_faculty_reports?: boolean;
   can_export_faculty_reports?: boolean;
   can_print_faculty_reports?: boolean;

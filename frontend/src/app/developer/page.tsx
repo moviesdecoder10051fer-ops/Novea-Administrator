@@ -17,7 +17,26 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { DeveloperUnitsAndTemplatesPanel } from "@/components/developer/DeveloperReportTemplatesPanel";
+import { DeveloperSecurityConsole, type SecuritySectionKey } from "@/components/developer/DeveloperSecurityConsole";
 import { useAuth, useToast } from "@/components/providers/AppProviders";
+
+type ConsoleSection =
+  | { key: SecuritySectionKey; num: string; label: string }
+  | { key: "masters"; num: string; label: string };
+
+const CONSOLE_SECTIONS: ConsoleSection[] = [
+  { key: "overview", num: "01", label: "Overview" },
+  { key: "masters", num: "02", label: "Master Management" },
+  { key: "users", num: "03", label: "User Management" },
+  { key: "roles", num: "04", label: "Role Management" },
+  { key: "module_permissions", num: "05", label: "Module Permissions" },
+  { key: "field_permissions", num: "06", label: "Field Permissions" },
+  { key: "report_permissions", num: "07", label: "Report Permissions" },
+  { key: "approval_permissions", num: "08", label: "Approval Permissions" },
+  { key: "sessions", num: "09", label: "Login & Sessions" },
+  { key: "permission_audit", num: "10", label: "Permission Audit History" },
+  { key: "system_config", num: "11", label: "System Configuration" },
+];
 import { ApiError, apiFetch } from "@/lib/api";
 import type { AcademicYear, Course, Department, Designation, DeveloperConfig, MasterItem } from "@/types";
 
@@ -87,6 +106,7 @@ export default function DeveloperConsolePage() {
   const { user } = useAuth();
   const { toast } = useToast();
 
+  const [activeSection, setActiveSection] = useState<ConsoleSection["key"]>("masters");
   const [activeTab, setActiveTab] = useState<MasterTab>(MASTER_TABS[0]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
@@ -115,7 +135,7 @@ export default function DeveloperConsolePage() {
   const [saving, setSaving] = useState(false);
 
   const loadData = useCallback(async () => {
-    if (!user?.can_manage_developer_masters) return;
+    if (!user?.can_manage_developer_masters && !user?.can_manage_security) return;
     setLoading(true);
     try {
       if (activeTab.kind === "core") {
@@ -208,7 +228,7 @@ export default function DeveloperConsolePage() {
     } finally {
       setLoading(false);
     }
-  }, [activeTab, toast, user?.can_manage_developer_masters]);
+  }, [activeTab, toast, user?.can_manage_developer_masters, user?.can_manage_security]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -240,7 +260,7 @@ export default function DeveloperConsolePage() {
 
   if (!user) return null;
 
-  if (!user.can_manage_developer_masters) {
+  if (!user.can_manage_developer_masters && !user.can_manage_security) {
     return (
       <AppShell>
         <div className="max-w-xl mx-auto mt-10 rounded-2xl border border-rose-200 dark:border-rose-900 bg-white dark:bg-slate-900 p-8 text-center space-y-3">
@@ -408,6 +428,34 @@ export default function DeveloperConsolePage() {
 
   return (
     <AppShell>
+      <div className="space-y-4">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-2.5 flex flex-wrap items-center gap-1.5">
+          {CONSOLE_SECTIONS.map((sec) => {
+            const isSec = activeSection === sec.key;
+            const disabledSec = sec.key !== "masters" && !user.can_manage_security;
+            if (disabledSec) return null;
+            return (
+              <button
+                key={sec.key}
+                type="button"
+                data-testid={`dev-section-${sec.key}`}
+                onClick={() => setActiveSection(sec.key)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                  isSec
+                    ? "bg-[#153e75] text-white"
+                    : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                }`}
+              >
+                <span className="font-mono text-[10px] opacity-75">{sec.num}</span>
+                <span>{sec.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {activeSection !== "masters" ? (
+          <DeveloperSecurityConsole section={activeSection} />
+        ) : (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Left Master Selector */}
         <aside className="lg:col-span-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 h-fit">
@@ -663,6 +711,7 @@ export default function DeveloperConsolePage() {
           )}
         </section>
       </div>
+        )}
 
       {/* Add / Edit Modal */}
       {modalOpen && (
@@ -812,6 +861,7 @@ export default function DeveloperConsolePage() {
           </div>
         </div>
       )}
+      </div>
     </AppShell>
   );
 }

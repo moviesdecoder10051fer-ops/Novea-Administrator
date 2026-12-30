@@ -350,7 +350,7 @@ export function AppShell({
           <div className="max-w-[1600px] mx-auto px-4 sm:px-6 flex items-center gap-1 h-11">
             {NAV_ITEMS.filter((item) => {
               if (item.key === "developer") {
-                return Boolean(user.can_manage_developer_masters);
+                return Boolean(user.can_manage_developer_masters || user.can_manage_security);
               }
               if (item.key !== "hr") return true;
               return (
@@ -484,7 +484,7 @@ export function AppShell({
               <nav className="flex-1 overflow-y-auto p-3 space-y-1">
                 {NAV_ITEMS.filter((item) => {
                   if (item.key === "developer") {
-                    return Boolean(user.can_manage_developer_masters);
+                    return Boolean(user.can_manage_developer_masters || user.can_manage_security);
                   }
                   if (item.key !== "hr") return true;
                   return (

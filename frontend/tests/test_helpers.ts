@@ -12,7 +12,7 @@ export function requireEnvCredential(name: "TEST_DEV_PW" | "TEST_ARUN_PW"): stri
 }
 
 export async function loginRespectingThrottle(page: Page, username: string, password: string): Promise<void> {
-  await page.goto("/login");
+  await page.goto("/login", { waitUntil: "networkidle" });
   await page.fill("#username", username);
   await page.fill("#password", password);
   await page.click('button[type="submit"]');
