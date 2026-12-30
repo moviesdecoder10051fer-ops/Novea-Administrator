@@ -1,1073 +1,1883 @@
 "use client";
 
-import React, { Suspense, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useForm, useWatch } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import {
-  AlertCircle,
   ArrowLeft,
-  Calculator,
-  CheckCircle2,
+  ArrowRight,
+  Check,
   ChevronDown,
-  ChevronRight,
+  ChevronUp,
   Plus,
+  RotateCcw,
   Save,
   Trash2,
-  UserPlus,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { SearchableSelect } from "@/components/ui/SearchableSelect";
-import { FacultyDeclarationSection } from "@/components/declarations/FacultyDeclarationSection";
-import { EmployeeReportFieldsSection } from "@/components/employees/EmployeeReportFieldsSection";
-import { apiFetch, ApiError } from "@/lib/api";
-import { previewEmployeeExperience } from "@/lib/calculations";
 import { useAuth, useToast } from "@/components/providers/AppProviders";
-import type { Employee, MasterOptionsResponse } from "@/types";
+import { DocumentUploadChecklist, type EmployeeDocItem } from "@/components/forms/DocumentUploadChecklist";
+import { DynamicFormGrid, GridField } from "@/components/forms/DynamicFormGrid";
+import { EmployeeSummaryPreview } from "@/components/forms/EmployeeSummaryPreview";
+import { PromotionTimeline, type PromotionRecord } from "@/components/forms/PromotionTimeline";
+import { FacultyDeclarationSection } from "@/components/declarations/FacultyDeclarationSection";
+import {
+  AddressInput,
+  AlphabetInput,
+  CalculatedAgeField,
+  CalculatedExperienceField,
+  EmailInput,
+  MasterDropdown,
+  NumericInput,
+  PhoneInput,
+  SecureIdentifierInput,
+  SegmentedDateInput,
+  SmartTextInput,
+} from "@/components/forms/SmartInputs";
+import { apiFetch } from "@/lib/api";
+import {
+  calculateCalendarDuration,
+  validateAadhaar,
+  validateAbha,
+  validateEmailAddress,
+  validateMobileNumber,
+  validatePan,
+  validatePersonName,
+  validatePinCode,
+} from "@/lib/validators";
+import type { Department, DepartmentUnit, Designation, Employee } from "@/types";
 
-const employeeSchema = z
-  .object({
-    employee_id: z.string().trim().optional(),
-    full_name: z.string().trim().min(2, "Employee name is required"),
-    date_of_birth: z.string().min(1, "Date of birth is required"),
-    department: z.string().min(1, "Department is required"),
-    designation: z.string().min(1, "Designation is required"),
-    date_of_joining: z.string().min(1, "Date of joining is required"),
-    employment_end_date: z.string().optional(),
-    employment_status: z.string().min(1),
-    // Optional fields (validated only when supplied or when Developer Form Field Config requires them)
-    gender: z.string().optional(),
-    contact_number: z.string().trim().optional(),
-    email: z
-      .string()
-      .trim()
-      .refine((v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "Enter a valid email address")
-      .optional(),
-    address: z.string().trim().optional(),
-    qualification: z.string().trim().optional(),
-    employee_category: z.string().optional(),
-    employment_type: z.string().optional(),
-    remarks: z.string().optional(),
-  })
-  .refine(
-    (data) => {
-      if (!data.date_of_birth || !data.date_of_joining) return true;
-      return new Date(data.date_of_joining) > new Date(data.date_of_birth);
-    },
-    { message: "Date of joining must be after date of birth", path: ["date_of_joining"] }
-  )
-  .refine(
-    (data) => {
-      if (!data.date_of_joining || !data.employment_end_date) return true;
-      return new Date(data.employment_end_date) >= new Date(data.date_of_joining);
-    },
-    { message: "Employment end date cannot be before date of joining", path: ["employment_end_date"] }
-  );
+interface QualificationRow {
+  degree_type: string;
+  subject: string;
+  passing_year: string;
+  college_name: string;
+  university_name: string;
+  reg_no: string;
+  reg_date: string;
+  cert_ref: string;
+}
 
-type EmployeeFormValues = z.infer<typeof employeeSchema>;
-
-const DEFAULT_VALUES: EmployeeFormValues = {
-  employee_id: "",
-  full_name: "",
-  date_of_birth: "",
-  department: "",
-  designation: "",
-  date_of_joining: new Date().toISOString().slice(0, 10),
-  employment_end_date: "",
-  employment_status: "Active",
-  gender: "",
-  contact_number: "",
-  email: "",
-  address: "",
-  qualification: "",
-  employee_category: "Teaching",
-  employment_type: "Permanent",
-  remarks: "",
-};
-
-interface PrevEmploymentRow {
+interface ExperienceRow {
   institution: string;
+  department: string;
   designation: string;
+  role_key: string;
   from_date: string;
   to_date: string;
+  is_ongoing: boolean;
+  employment_type: string;
+  teaching_category: string;
 }
 
-function CollapsibleSection({
-  code,
-  title,
-  complete,
-  partial,
-  defaultOpen = false,
-  children,
-}: {
-  code: string;
-  title: string;
-  complete?: boolean;
-  partial?: boolean;
-  defaultOpen?: boolean;
-  children: React.ReactNode;
-}) {
-  const [open, setOpen] = useState(defaultOpen);
-  return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors"
-      >
-        <div className="flex items-center gap-2.5">
-          {open ? (
-            <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" />
-          ) : (
-            <ChevronRight className="h-4 w-4 text-slate-400 shrink-0" />
-          )}
-          <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded bg-[#153e75]/10 text-[#153e75] dark:bg-blue-950 dark:text-blue-300">
-            {code}
-          </span>
-          <span className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100">{title}</span>
-        </div>
-        <span
-          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-            complete
-              ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
-              : partial
-              ? "bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
-              : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
-          }`}
-        >
-          {complete ? <CheckCircle2 className="h-3 w-3" /> : null}
-          {complete ? "Complete" : partial ? "Partial" : "Optional"}
-        </span>
-      </button>
-      {open && <div className="border-t border-slate-100 dark:border-slate-800 p-4">{children}</div>}
-    </div>
-  );
+interface RegistrationPayload {
+  personal: {
+    salutation: string;
+    full_name: string;
+    father_name: string;
+    mother_name: string;
+    spouse_name: string;
+    date_of_birth: string;
+    gender: string;
+    blood_group: string;
+    marital_status: string;
+    nationality: string;
+    religion: string;
+    mother_tongue: string;
+    place_of_birth: string;
+    languages_known: string;
+  };
+  contact: {
+    contact_number: string;
+    alternate_mobile: string;
+    email: string;
+    emergency_contact_name: string;
+    emergency_relationship: string;
+    emergency_mobile: string;
+  };
+  address: {
+    present_address: string;
+    present_city: string;
+    present_district: string;
+    present_state: string;
+    present_pin: string;
+    present_country: string;
+    same_as_present: boolean;
+    permanent_address: string;
+    permanent_city: string;
+    permanent_district: string;
+    permanent_state: string;
+    permanent_pin: string;
+    permanent_country: string;
+  };
+  profession: {
+    profession: string;
+    highest_qualification: string;
+    specialisation: string;
+    medical_council_name: string;
+    medical_council_reg_no: string;
+    registration_state: string;
+    registration_date: string;
+    registration_validity: string;
+    registration_status: string;
+  };
+  qualifications: QualificationRow[];
+  experiences: ExperienceRow[];
+  employment: {
+    employee_id: string;
+    department: string;
+    designation: string;
+    unit: string;
+    employee_category: string;
+    nature_of_employment: string;
+    employment_type: string;
+    full_part_time: string;
+    employment_status: string;
+    is_teaching: boolean;
+    date_of_joining: string;
+    current_position_joining_date: string;
+    reporting_officer: string;
+    appointment_order_no: string;
+    appointment_order_date: string;
+    relieving_date: string;
+    retirement_date: string;
+    reason_for_leaving: string;
+    nmc_teq_status: string;
+    faculty_category: string;
+    report_eligible: boolean;
+  };
+  identifiers: {
+    aebas_id: string;
+    hpr_id: string;
+    abha_id: string;
+    pan: string;
+    aadhaar: string;
+    other_id_type: string;
+    residence_proof: string;
+    mc_reference: string;
+    verification_status: string;
+  };
+  declaration: {
+    academic_year: string;
+    financial_year: string;
+    met_training: string;
+    publications_count: string;
+    monthly_salary: string;
+    remarks: string;
+  };
 }
 
-function EmployeeEntryInner() {
-  const router = useRouter();
+interface DraftSummary {
+  id: number;
+  draft_ref: string;
+  current_step: number;
+  payload: Partial<RegistrationPayload>;
+  reviewed_confirmed: boolean;
+  version: number;
+  updated_at: string;
+}
+
+const STEPS = [
+  { num: 1, title: "Personal Details", short: "Personal" },
+  { num: 2, title: "Profession, Qualifications & Experience", short: "Profession & Exp" },
+  { num: 3, title: "Current Designation & Promotion", short: "Designation" },
+  { num: 4, title: "Other Details, Documents & Photo", short: "Documents" },
+  { num: 5, title: "Summary, Draft PDF & Verification", short: "Summary & PDF" },
+];
+
+const EMPTY_PAYLOAD = (): RegistrationPayload => ({
+  personal: {
+    salutation: "",
+    full_name: "",
+    father_name: "",
+    mother_name: "",
+    spouse_name: "",
+    date_of_birth: "",
+    gender: "",
+    blood_group: "",
+    marital_status: "",
+    nationality: "Indian",
+    religion: "",
+    mother_tongue: "",
+    place_of_birth: "",
+    languages_known: "",
+  },
+  contact: {
+    contact_number: "",
+    alternate_mobile: "",
+    email: "",
+    emergency_contact_name: "",
+    emergency_relationship: "",
+    emergency_mobile: "",
+  },
+  address: {
+    present_address: "",
+    present_city: "",
+    present_district: "",
+    present_state: "Puducherry",
+    present_pin: "",
+    present_country: "India",
+    same_as_present: false,
+    permanent_address: "",
+    permanent_city: "",
+    permanent_district: "",
+    permanent_state: "Puducherry",
+    permanent_pin: "",
+    permanent_country: "India",
+  },
+  profession: {
+    profession: "Medical Faculty",
+    highest_qualification: "",
+    specialisation: "",
+    medical_council_name: "",
+    medical_council_reg_no: "",
+    registration_state: "",
+    registration_date: "",
+    registration_validity: "",
+    registration_status: "Active",
+  },
+  qualifications: [],
+  experiences: [],
+  employment: {
+    employee_id: "",
+    department: "",
+    designation: "",
+    unit: "",
+    employee_category: "Teaching",
+    nature_of_employment: "Permanent",
+    employment_type: "Permanent",
+    full_part_time: "Full-Time",
+    employment_status: "Active",
+    is_teaching: true,
+    date_of_joining: "",
+    current_position_joining_date: "",
+    reporting_officer: "",
+    appointment_order_no: "",
+    appointment_order_date: "",
+    relieving_date: "",
+    retirement_date: "",
+    reason_for_leaving: "",
+    nmc_teq_status: "Pending Verification",
+    faculty_category: "",
+    report_eligible: true,
+  },
+  identifiers: {
+    aebas_id: "",
+    hpr_id: "",
+    abha_id: "",
+    pan: "",
+    aadhaar: "",
+    other_id_type: "",
+    residence_proof: "",
+    mc_reference: "",
+    verification_status: "Pending",
+  },
+  declaration: {
+    academic_year: "",
+    financial_year: "",
+    met_training: "Not recorded",
+    publications_count: "",
+    monthly_salary: "",
+    remarks: "",
+  },
+});
+
+function EmployeeEntryWizard() {
   const searchParams = useSearchParams();
-  const editId = searchParams.get("id");
+  const router = useRouter();
   const { user } = useAuth();
   const { toast } = useToast();
 
-  const [options, setOptions] = useState<MasterOptionsResponse | null>(null);
-  const [loadingRecord, setLoadingRecord] = useState(Boolean(editId));
-  const [cancelConfirm, setCancelConfirm] = useState(false);
-  const [savedIncompleteBanner, setSavedIncompleteBanner] = useState<{ id: number; empId: string } | null>(null);
+  const editIdParam = searchParams.get("id");
+  const fromAppParam = searchParams.get("from_application");
+  const editEmpId = editIdParam ? Number(editIdParam) : null;
+  const sourceAppId = fromAppParam ? Number(fromAppParam) : null;
+  const isEditMode = Boolean(editEmpId);
 
-  // Extended optional section states (stored in extra_fields on create, and synced with Declaration Profile)
-  const [permanentAddress, setPermanentAddress] = useState("");
-  const [aebasId, setAebasId] = useState("");
-  const [hprId, setHprId] = useState("");
-  const [abhaId, setAbhaId] = useState("");
-  const [panNumber, setPanNumber] = useState("");
-  const [aadhaarNumber, setAadhaarNumber] = useState("");
-  const [specialization, setSpecialization] = useState("");
-  const [medicalCouncil, setMedicalCouncil] = useState("");
-  const [registrationType, setRegistrationType] = useState("");
-  const [registrationNo, setRegistrationNo] = useState("");
-  const [prevEmployments, setPrevEmployments] = useState<PrevEmploymentRow[]>([]);
-  const [teachingExpNotes, setTeachingExpNotes] = useState("");
-  const [nmcAssessmentDate, setNmcAssessmentDate] = useState("");
-  const [nmcAssessmentLevel, setNmcAssessmentLevel] = useState("");
-  const [metAttended, setMetAttended] = useState("");
-  const [academicNotes, setAcademicNotes] = useState("");
-  const [publicationsCount, setPublicationsCount] = useState("");
-  const [appointmentType, setAppointmentType] = useState("Regular");
-  const [salaryNotes, setSalaryNotes] = useState("");
-  const [docNotes, setDocNotes] = useState("");
+  const [step, setStep] = useState(1);
+  const [payload, setPayload] = useState<RegistrationPayload>(EMPTY_PAYLOAD);
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [units, setUnits] = useState<DepartmentUnit[]>([]);
+  const [designations, setDesignations] = useState<Designation[]>([]);
+  const [extraRequired, setExtraRequired] = useState<string[]>([]);
 
-  const canWrite = user?.role === "admin" || user?.role === "operator";
-  const canAccessDeclarations =
-    user?.role === "admin" || (user?.role === "operator" && Boolean(user?.can_view_sensitive_declarations));
+  const [draftId, setDraftId] = useState<number | null>(null);
+  const [draftRef, setDraftRef] = useState<string>("");
+  const [draftVersion, setDraftVersion] = useState<number>(1);
+  const [availableDrafts, setAvailableDrafts] = useState<DraftSummary[]>([]);
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [finalizing, setFinalizing] = useState(false);
+  const [reviewedConfirmed, setReviewedConfirmed] = useState(false);
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    control,
-    setValue,
-    setError,
-    formState: { errors, isSubmitting, isDirty },
-  } = useForm<EmployeeFormValues>({
-    resolver: zodResolver(employeeSchema),
-    defaultValues: DEFAULT_VALUES,
-  });
-
-  const watchedDept = useWatch({ control, name: "department" });
-  const watchedDesig = useWatch({ control, name: "designation" });
-  const watchedDob = useWatch({ control, name: "date_of_birth" });
-  const watchedGender = useWatch({ control, name: "gender" });
-  const watchedEmail = useWatch({ control, name: "email" });
-  const watchedContact = useWatch({ control, name: "contact_number" });
-  const watchedAddr = useWatch({ control, name: "address" });
-  const watchedQual = useWatch({ control, name: "qualification" });
-  const watchedDoj = useWatch({ control, name: "date_of_joining" });
-  const watchedEnd = useWatch({ control, name: "employment_end_date" });
-  const watchedStatus = useWatch({ control, name: "employment_status" });
-
-  const configuredRequired = useMemo(
-    () => new Set(options?.configs?.form_field_config?.employee_required_fields || []),
-    [options]
-  );
-
-  const calculatedAgePreview = useMemo(() => {
-    if (!watchedDob) return null;
-    const dob = new Date(watchedDob);
-    const today = new Date();
-    if (Number.isNaN(dob.getTime()) || dob > today) return null;
-    let age = today.getFullYear() - dob.getFullYear();
-    const mDiff = today.getMonth() - dob.getMonth();
-    if (mDiff < 0 || (mDiff === 0 && today.getDate() < dob.getDate())) age -= 1;
-    return Math.max(0, age);
-  }, [watchedDob]);
-
-  const calculatedExpPreview = useMemo(
-    () => previewEmployeeExperience(watchedDoj, watchedEnd, watchedStatus),
-    [watchedDoj, watchedEnd, watchedStatus]
-  );
+  const [documents, setDocuments] = useState<EmployeeDocItem[]>([]);
+  const [promotions, setPromotions] = useState<PromotionRecord[]>([]);
+  const [showDeclGroup, setShowDeclGroup] = useState(false);
 
   useEffect(() => {
-    apiFetch<MasterOptionsResponse>("/masters/options/")
-      .then((res) => setOptions(res))
-      .catch(() => {
-        toast({ title: "Failed to load master dropdowns", type: "error" });
-      });
-  }, [toast]);
-
-  useEffect(() => {
-    if (!editId) return;
-    apiFetch<Employee>(`/employees/${editId}/`)
-      .then((emp) => {
-        reset({
-          employee_id: emp.employee_id,
-          full_name: emp.full_name,
-          gender: emp.gender || "",
-          date_of_birth: emp.date_of_birth,
-          contact_number: emp.contact_number || "",
-          email: emp.email || "",
-          address: emp.address || "",
-          department: String(emp.department),
-          designation: String(emp.designation),
-          qualification: emp.qualification || "",
-          employee_category: emp.employee_category || "Teaching",
-          date_of_joining: emp.date_of_joining,
-          employment_end_date: emp.employment_end_date || "",
-          employment_type: emp.employment_type || "Permanent",
-          employment_status: emp.employment_status || "Active",
-          remarks: emp.remarks || "",
-        });
-        const extra = (emp.extra_fields || {}) as Record<string, unknown>;
-        setPermanentAddress(String(extra.permanent_address || ""));
-        setSpecialization(String(extra.specialization || ""));
-        setMedicalCouncil(String(extra.medical_council || ""));
-        setRegistrationType(String(extra.registration_type || ""));
-        setRegistrationNo(String(extra.registration_no || ""));
-        if (Array.isArray(extra.previous_employment)) {
-          setPrevEmployments(extra.previous_employment as PrevEmploymentRow[]);
-        }
-        setTeachingExpNotes(String(extra.teaching_experience_notes || ""));
-        setNmcAssessmentDate(String(extra.nmc_assessment_date || ""));
-        setNmcAssessmentLevel(String(extra.nmc_assessment_level || ""));
-        setMetAttended(String(extra.met_attended || ""));
-        setAcademicNotes(String(extra.academic_notes || ""));
-        setPublicationsCount(String(extra.publications_count || ""));
-        setAppointmentType(String(extra.appointment_type || "Regular"));
-        setSalaryNotes(String(extra.salary_notes || ""));
-        setDocNotes(String(extra.doc_notes || ""));
-      })
-      .catch((err) => {
-        toast({
-          title: "Error loading employee",
-          description: err instanceof ApiError ? err.message : "Record not found.",
-          type: "error",
-        });
-        router.push("/employees");
-      })
-      .finally(() => setLoadingRecord(false));
-  }, [editId, reset, router, toast]);
-
-  const submitEmployee = async (
-    values: EmployeeFormValues,
-    mode: "save" | "draft" | "add_another"
-  ) => {
-    if (!canWrite) return;
-
-    // Enforce Developer Form Field Configuration (except for Drafts)
-    if (mode !== "draft") {
-      for (const reqField of configuredRequired) {
-        if (["full_name", "date_of_birth", "department", "designation", "date_of_joining"].includes(reqField)) {
-          continue;
-        }
-        const val = values[reqField as keyof EmployeeFormValues];
-        if (!val || (typeof val === "string" && !val.trim())) {
-          setError(reqField as keyof EmployeeFormValues, {
-            message: `${reqField.replace(/_/g, " ")} is required by Developer configuration.`,
-          });
-          return;
-        }
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (dirty) {
+        e.preventDefault();
+        e.returnValue = "";
       }
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
+
+  const loadDocuments = useCallback(async (empId: number | null, dId: number | null) => {
+    if (!empId && !dId) return;
+    const qs = empId ? `employee=${empId}` : `draft=${dId}`;
+    apiFetch<EmployeeDocItem[]>(`/employees/documents/?${qs}`)
+      .then(setDocuments)
+      .catch(() => {});
+  }, []);
+
+  const loadPromotions = useCallback(async (empId: number | null) => {
+    if (!empId) return;
+    apiFetch<PromotionRecord[]>(`/employees/${empId}/promotions/`)
+      .then(setPromotions)
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    apiFetch<{ results: Department[] } | Department[]>("/departments/")
+      .then((d) => setDepartments(Array.isArray(d) ? d : d.results || []))
+      .catch(() => {});
+    apiFetch<{ results: DepartmentUnit[] } | DepartmentUnit[]>("/units/")
+      .then((d) => setUnits(Array.isArray(d) ? d : d.results || []))
+      .catch(() => {});
+    apiFetch<{ results: Designation[] } | Designation[]>("/designations/")
+      .then((d) => setDesignations(Array.isArray(d) ? d : d.results || []))
+      .catch(() => {});
+    apiFetch<{ configs?: { form_field_config?: { employee_required_fields?: string[] } } }>("/masters/options/")
+      .then((res) => setExtraRequired(res.configs?.form_field_config?.employee_required_fields || []))
+      .catch(() => {});
+
+    if (!editEmpId && !sourceAppId) {
+      apiFetch<DraftSummary[]>("/employees/drafts/")
+        .then(setAvailableDrafts)
+        .catch(() => {});
     }
+  }, [editEmpId, sourceAppId]);
 
-    const extra_fields: Record<string, unknown> = {
-      permanent_address: permanentAddress,
-      specialization,
-      medical_council: medicalCouncil,
-      registration_type: registrationType,
-      registration_no: registrationNo,
-      previous_employment: prevEmployments,
-      teaching_experience_notes: teachingExpNotes,
-      nmc_assessment_date: nmcAssessmentDate,
-      nmc_assessment_level: nmcAssessmentLevel,
-      met_attended: metAttended,
-      academic_notes: academicNotes,
-      publications_count: publicationsCount,
-      appointment_type: appointmentType,
-      salary_notes: salaryNotes,
-      doc_notes: docNotes,
-      // Store non-sensitive flags only; sensitive IDs go to encrypted Declaration Profile if supplied
-      has_identification_details: Boolean(aebasId || hprId || abhaId || panNumber || aadhaarNumber),
-    };
+  // Load existing employee when editing
+  useEffect(() => {
+    if (!editEmpId) return;
+    apiFetch<Employee>(`/employees/${editEmpId}/`)
+      .then((emp) => {
+        setPayload((prev) => ({
+          ...prev,
+          personal: {
+            ...prev.personal,
+            salutation: emp.salutation || "",
+            full_name: emp.full_name || "",
+            date_of_birth: emp.date_of_birth || "",
+            gender: emp.gender || "",
+          },
+          contact: {
+            ...prev.contact,
+            contact_number: emp.contact_number || "",
+            email: emp.email || "",
+          },
+          address: {
+            ...prev.address,
+            present_address: emp.address || "",
+          },
+          profession: {
+            ...prev.profession,
+            highest_qualification: emp.qualification || "",
+            specialisation: emp.specialization || "",
+            medical_council_name: emp.medical_council_name || "",
+            medical_council_reg_no: emp.medical_council_reg_no || "",
+            registration_date: emp.registration_date || "",
+            registration_validity: emp.registration_validity || "",
+          },
+          employment: {
+            ...prev.employment,
+            employee_id: emp.employee_id || "",
+            department: emp.department ? String(emp.department) : "",
+            designation: emp.designation ? String(emp.designation) : "",
+            unit: emp.unit ? String(emp.unit) : "",
+            employee_category: emp.employee_category || "Teaching",
+            nature_of_employment: emp.nature_of_employment || "",
+            employment_type: emp.employment_type || "Permanent",
+            full_part_time: emp.full_part_time || "Full-Time",
+            employment_status: emp.employment_status || "Active",
+            is_teaching: emp.is_teaching ?? true,
+            date_of_joining: emp.date_of_joining || "",
+            current_position_joining_date: emp.current_position_joining_date || "",
+            relieving_date: emp.relieving_date || "",
+            retirement_date: emp.retirement_date || "",
+            nmc_teq_status: emp.nmc_teq_status || "Pending Verification",
+            faculty_category: emp.faculty_category || "",
+            report_eligible: emp.report_eligible ?? true,
+          },
+          declaration: {
+            ...prev.declaration,
+            remarks: emp.remarks || "",
+          },
+        }));
+        loadDocuments(editEmpId, null);
+        loadPromotions(editEmpId);
+      })
+      .catch(() => {
+        toast({ title: "Unable to load employee record", type: "error" });
+      });
+  }, [editEmpId, loadDocuments, loadPromotions, toast]);
 
-    const payload = {
-      employee_id: values.employee_id?.trim() || "",
-      full_name: values.full_name.trim(),
-      date_of_birth: values.date_of_birth,
-      department: Number(values.department),
-      designation: Number(values.designation),
-      date_of_joining: values.date_of_joining,
-      employment_end_date: values.employment_end_date || null,
-      employment_status: mode === "draft" ? "Draft" : values.employment_status,
-      gender: values.gender || "",
-      contact_number: values.contact_number?.trim() || "",
-      email: values.email?.trim() || null,
-      address: values.address?.trim() || "",
-      qualification: values.qualification?.trim() || "",
-      employee_category: values.employee_category || "Teaching",
-      employment_type: values.employment_type || "Permanent",
-      remarks: values.remarks || "",
-      extra_fields,
-    };
+  // Prefill from HR Application if ?from_application=<pk>
+  useEffect(() => {
+    if (!sourceAppId) return;
+    apiFetch<{
+      applicant_name?: string;
+      applicant_email?: string;
+      applicant_contact?: string;
+      preferred_department?: number;
+      preferred_designation?: number;
+    }>(`/recruitment/applications/${sourceAppId}/`)
+      .then((app) => {
+        setPayload((prev) => ({
+          ...prev,
+          personal: { ...prev.personal, full_name: app.applicant_name || "" },
+          contact: {
+            ...prev.contact,
+            contact_number: app.applicant_contact || "",
+            email: app.applicant_email || "",
+          },
+          employment: {
+            ...prev.employment,
+            department: app.preferred_department ? String(app.preferred_department) : "",
+            designation: app.preferred_designation ? String(app.preferred_designation) : "",
+          },
+        }));
+      })
+      .catch(() => {});
+  }, [sourceAppId]);
 
-    try {
-      let saved: Employee;
-      if (editId) {
-        saved = await apiFetch<Employee>(`/employees/${editId}/`, {
-          method: "PATCH",
-          body: JSON.stringify(payload),
-        });
-        toast({ title: "Employee updated", description: `${saved.full_name} (${saved.employee_id})`, type: "success" });
-        router.push("/employees");
+  const updateSection = <K extends keyof RegistrationPayload>(
+    section: K,
+    patch: Partial<RegistrationPayload[K]>
+  ) => {
+    setDirty(true);
+    setReviewedConfirmed(false);
+    setPayload((prev) => ({
+      ...prev,
+      [section]: { ...(prev[section] as object), ...(patch as object) },
+    }));
+  };
+
+  const handleSameAddressToggle = (checked: boolean) => {
+    setDirty(true);
+    setPayload((prev) => {
+      if (checked) {
+        return {
+          ...prev,
+          address: {
+            ...prev.address,
+            same_as_present: true,
+            permanent_address: prev.address.present_address,
+            permanent_city: prev.address.present_city,
+            permanent_district: prev.address.present_district,
+            permanent_state: prev.address.present_state,
+            permanent_pin: prev.address.present_pin,
+            permanent_country: prev.address.present_country,
+          },
+        };
+      }
+      return { ...prev, address: { ...prev.address, same_as_present: false } };
+    });
+  };
+
+  const saveDraft = useCallback(
+    async (silent = false): Promise<number | null> => {
+      setSavingDraft(true);
+      try {
+        if (draftId) {
+          const updated = await apiFetch<DraftSummary>(`/employees/drafts/${draftId}/`, {
+            method: "PATCH",
+            body: JSON.stringify({
+              current_step: step,
+              payload,
+              reviewed_confirmed: reviewedConfirmed,
+              version: draftVersion,
+            }),
+          });
+          setDraftVersion(updated.version);
+          setLastSavedAt(new Date().toLocaleTimeString());
+          setDirty(false);
+          if (!silent) toast({ title: "Draft saved", description: updated.draft_ref, type: "success" });
+          return updated.id;
+        } else {
+          const created = await apiFetch<DraftSummary>("/employees/drafts/", {
+            method: "POST",
+            body: JSON.stringify({
+              current_step: step,
+              payload,
+              target_employee: editEmpId || undefined,
+              source_application: sourceAppId || undefined,
+            }),
+          });
+          setDraftId(created.id);
+          setDraftRef(created.draft_ref);
+          setDraftVersion(created.version);
+          setLastSavedAt(new Date().toLocaleTimeString());
+          setDirty(false);
+          if (!silent) toast({ title: "Draft created", description: created.draft_ref, type: "success" });
+          return created.id;
+        }
+      } catch (err) {
+        if (!silent) {
+          toast({ title: "Draft save failed", description: err instanceof Error ? err.message : "", type: "error" });
+        }
+        return null;
+      } finally {
+        setSavingDraft(false);
+      }
+    },
+    [draftId, step, payload, reviewedConfirmed, draftVersion, editEmpId, sourceAppId, toast]
+  );
+
+  const resumeDraft = (d: DraftSummary) => {
+    const base = EMPTY_PAYLOAD();
+    setPayload({
+      ...base,
+      ...(d.payload || {}),
+      personal: { ...base.personal, ...(d.payload?.personal || {}) },
+      contact: { ...base.contact, ...(d.payload?.contact || {}) },
+      address: { ...base.address, ...(d.payload?.address || {}) },
+      profession: { ...base.profession, ...(d.payload?.profession || {}) },
+      qualifications: d.payload?.qualifications || [],
+      experiences: d.payload?.experiences || [],
+      employment: { ...base.employment, ...(d.payload?.employment || {}) },
+      identifiers: { ...base.identifiers, ...(d.payload?.identifiers || {}) },
+      declaration: { ...base.declaration, ...(d.payload?.declaration || {}) },
+    });
+    setDraftId(d.id);
+    setDraftRef(d.draft_ref);
+    setDraftVersion(d.version);
+    setStep(d.current_step || 1);
+    setAvailableDrafts([]);
+    loadDocuments(null, d.id);
+    toast({ title: "Draft resumed", description: d.draft_ref, type: "info" });
+  };
+
+  const discardDraft = async () => {
+    if (!draftId) return;
+    await apiFetch(`/employees/drafts/${draftId}/`, { method: "DELETE" }).catch(() => {});
+    setDraftId(null);
+    setDraftRef("");
+    setPayload(EMPTY_PAYLOAD());
+    setDocuments([]);
+    setDirty(false);
+    setStep(1);
+    toast({ title: "Draft discarded", type: "info" });
+  };
+
+  const missingMandatory = useMemo(() => {
+    const missing: string[] = [];
+    if (!payload.personal.full_name.trim()) missing.push("Full Name");
+    if (!payload.personal.date_of_birth) missing.push("Date of Birth");
+    if (!payload.employment.department) missing.push("Department");
+    if (!payload.employment.designation) missing.push("Designation");
+    if (!payload.employment.date_of_joining) missing.push("Date of Joining");
+    if (extraRequired.includes("contact_number") && !payload.contact.contact_number.trim()) {
+      missing.push("Primary Mobile");
+    }
+    if (extraRequired.includes("email") && !payload.contact.email.trim()) {
+      missing.push("Email Address");
+    }
+    return missing;
+  }, [payload, extraRequired]);
+
+  const requiredTotal = 5 + extraRequired.filter((f) => f === "contact_number" || f === "email").length;
+  const requiredCompleted = requiredTotal - missingMandatory.length;
+
+  const optionalCompleted = useMemo(() => {
+    let cnt = 0;
+    if (payload.personal.father_name) cnt++;
+    if (payload.personal.gender) cnt++;
+    if (payload.personal.blood_group) cnt++;
+    if (payload.contact.email) cnt++;
+    if (payload.address.present_address) cnt++;
+    if (payload.profession.medical_council_reg_no) cnt++;
+    if (payload.qualifications.length > 0) cnt++;
+    if (payload.experiences.length > 0) cnt++;
+    return cnt;
+  }, [payload]);
+
+  const validateCurrentStep = (): string | null => {
+    if (step === 1) {
+      const nameErr =
+        validatePersonName(payload.personal.full_name, "Full Name") ||
+        validatePersonName(payload.personal.father_name, "Father's Name") ||
+        validatePersonName(payload.personal.mother_name, "Mother's Name") ||
+        validatePersonName(payload.personal.spouse_name, "Spouse Name");
+      if (nameErr) return nameErr;
+      if (!payload.personal.full_name.trim()) return "Full Name is required.";
+      if (!payload.personal.date_of_birth) return "Valid Date of Birth is required.";
+      const mobErr = validateMobileNumber(payload.contact.contact_number, "Primary Mobile");
+      if (mobErr) return mobErr;
+      const emailErr = validateEmailAddress(payload.contact.email);
+      if (emailErr) return emailErr;
+      const pinErr = validatePinCode(payload.address.present_pin, payload.address.present_country);
+      if (pinErr) return pinErr;
+    }
+    if (step === 3) {
+      if (!payload.employment.department) return "Department is required.";
+      if (!payload.employment.designation) return "Current Designation is required.";
+      if (!payload.employment.date_of_joining) return "Date of Joining in Present College is required.";
+    }
+    if (step === 4) {
+      const idErr =
+        validatePan(payload.identifiers.pan) ||
+        validateAadhaar(payload.identifiers.aadhaar) ||
+        validateAbha(payload.identifiers.abha_id);
+      if (idErr) return idErr;
+    }
+    return null;
+  };
+
+  const goToStep = async (nextStep: number) => {
+    if (nextStep > step && !isEditMode) {
+      const err = validateCurrentStep();
+      if (err) {
+        toast({ title: "Please check this page", description: err, type: "error" });
         return;
       }
+    }
+    if (dirty && !isEditMode) {
+      await saveDraft(true);
+    }
+    setStep(nextStep);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
-      saved = await apiFetch<Employee>("/employees/", {
-        method: "POST",
-        body: JSON.stringify(payload),
-      });
-
-      // Optionally persist sensitive IDs to encrypted declaration profile if user has permission & supplied them
-      if (canAccessDeclarations && (aebasId || hprId || abhaId || panNumber || aadhaarNumber || permanentAddress)) {
-        await apiFetch(`/declarations/employee/${saved.id}/`, {
-          method: "PUT",
-          body: JSON.stringify({
-            present_address: values.address || "",
-            permanent_address: permanentAddress,
-            aebas_id: aebasId,
-            hpr_id: hprId,
-            abha_id: abhaId,
-            pan: panNumber,
-            aadhaar: aadhaarNumber,
-          }),
-        }).catch(() => {});
-      }
-
-      if (mode === "draft") {
-        toast({
-          title: "Employee draft saved",
-          description: `${saved.full_name} (${saved.employee_id}) saved as Draft.`,
-          type: "success",
-        });
-        router.push(`/employees/entry?id=${saved.id}`);
-      } else if (mode === "add_another") {
-        toast({
-          title: "Employee saved successfully",
-          description: `${saved.full_name} (${saved.employee_id}) created. Declaration information is incomplete.`,
-          type: "success",
-        });
-        reset(DEFAULT_VALUES);
-        setPermanentAddress("");
-        setAebasId("");
-        setHprId("");
-        setAbhaId("");
-        setPanNumber("");
-        setAadhaarNumber("");
-        setPrevEmployments([]);
-      } else {
-        setSavedIncompleteBanner({ id: saved.id, empId: saved.employee_id });
-        toast({
-          title: "Employee saved successfully",
-          description: "Declaration information is incomplete.",
-          type: "success",
-        });
-      }
-    } catch (err) {
+  const handleFinalize = async () => {
+    if (missingMandatory.length > 0) {
       toast({
-        title: "Save failed",
-        description: err instanceof ApiError ? err.message : "Please check highlighted fields.",
+        title: "Missing mandatory fields",
+        description: missingMandatory.join(", "),
         type: "error",
       });
+      return;
+    }
+    setFinalizing(true);
+    try {
+      let activeDraftId = draftId;
+      if (!activeDraftId) {
+        activeDraftId = await saveDraft(true);
+      } else {
+        await saveDraft(true);
+      }
+      if (!activeDraftId) throw new Error("Unable to create registration snapshot.");
+
+      const saved = await apiFetch<Employee>(`/employees/drafts/${activeDraftId}/finalize/`, {
+        method: "POST",
+        body: JSON.stringify({ payload }),
+      });
+      setDirty(false);
+      toast({
+        title: isEditMode ? "Employee updated" : "Employee registered",
+        description: `${saved.employee_id} · ${saved.full_name}`,
+        type: "success",
+      });
+      router.push("/employees");
+    } catch (err) {
+      toast({
+        title: "Registration failed",
+        description: err instanceof Error ? err.message : "Failed to save employee.",
+        type: "error",
+      });
+    } finally {
+      setFinalizing(false);
     }
   };
 
-  if (loadingRecord) {
-    return (
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center text-sm text-slate-500">
-        Loading employee record...
-      </div>
-    );
-  }
+  const filteredUnits = useMemo(() => {
+    if (!payload.employment.department) return units;
+    return units.filter((u) => String(u.department) === payload.employment.department);
+  }, [units, payload.employment.department]);
 
-  const deptOptions = (options?.departments || []).map((d) => ({
-    value: String(d.id),
-    label: `${d.name} (${d.code})`,
-  }));
-  const desigOptions = (options?.designations || []).map((d) => ({
-    value: String(d.id),
-    label: `${d.title} (${d.code})`,
-  }));
-  const qualOptions = (options?.masters?.qualification || []).map((q) => ({ value: q.name, label: q.name }));
-  const catOptions = options?.masters?.employee_category || [];
-  const empTypeOptions = options?.masters?.employment_type || [];
-  const specOptions = options?.masters?.specialization || [];
-  const councilOptions = options?.masters?.medical_council || [];
-  const regTypeOptions = options?.masters?.registration_type || [];
-  const apptTypeOptions = options?.masters?.appointment_type || [];
+  const vmchDuration = useMemo(
+    () => calculateCalendarDuration(payload.employment.date_of_joining),
+    [payload.employment.date_of_joining]
+  );
 
-  const isReq = (field: string) => configuredRequired.has(field);
+  const canVerifyDocs = Boolean(
+    user && (user.role === "admin" || user.can_verify_onboarding || user.can_verify_nmc_teq)
+  );
 
   return (
-    <div className="max-w-6xl mx-auto space-y-5 pb-24">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-            {editId ? "Edit Employee Record" : "Add Employee (Single-Page Entry)"}
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Enter the 5 mandatory fields to create an employee immediately. All other sections are optional and expandable below.
-          </p>
+    <AppShell>
+      <div className="space-y-4">
+        {/* Header Bar */}
+        <div className="rounded-xl bg-[#153e75] dark:bg-slate-900 border border-[#153e75] dark:border-slate-800 px-5 py-4 text-white flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div>
+            <h1 className="text-lg font-bold tracking-tight">
+              {isEditMode
+                ? `Edit Employee · ${payload.employment.employee_id || ""}`
+                : sourceAppId
+                ? "Convert Selected Applicant to Employee"
+                : "Employee Registration"}
+            </h1>
+            <p className="text-xs text-blue-100/90 dark:text-slate-300">
+              Page {step} of 5 · {STEPS[step - 1].title}
+              {draftRef ? ` · Draft: ${draftRef}` : ""}
+              {lastSavedAt ? ` · Last saved at ${lastSavedAt}` : ""}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {draftId && !isEditMode && (
+              <button
+                type="button"
+                onClick={discardDraft}
+                className="inline-flex items-center gap-1 rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20"
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Discard Draft
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => saveDraft(false)}
+              disabled={savingDraft}
+              data-testid="save-draft-btn"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-white text-[#153e75] px-3.5 py-1.5 text-xs font-semibold hover:bg-blue-50"
+            >
+              <Save className="h-3.5 w-3.5" /> {savingDraft ? "Saving..." : "Save Draft"}
+            </button>
+            <Link
+              href="/employees"
+              className="inline-flex items-center gap-1 rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-semibold hover:bg-white/20"
+            >
+              Cancel
+            </Link>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={() => router.push("/employees")}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Employees
-        </button>
-      </div>
 
-      {savedIncompleteBanner && (
-        <div className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 p-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-start gap-2.5">
-            <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
-            <div className="text-xs">
-              <p className="font-bold text-emerald-900 dark:text-emerald-200">
-                Employee saved successfully ({savedIncompleteBanner.empId}).
-              </p>
-              <p className="text-emerald-700 dark:text-emerald-300 mt-0.5">
-                Declaration information is incomplete. You can complete it now or later.
-              </p>
-            </div>
+        {/* Resume Draft Banner */}
+        {availableDrafts.length > 0 && !draftId && !isEditMode && (
+          <div className="rounded-xl border border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span>
+              You have <strong>{availableDrafts.length}</strong> saved registration draft(s). Latest:{" "}
+              <strong>{availableDrafts[0].draft_ref}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => resumeDraft(availableDrafts[0])}
+              data-testid="resume-draft-btn"
+              className="rounded-lg bg-[#153e75] px-3 py-1.5 font-semibold text-white"
+            >
+              Resume Draft
+            </button>
+          </div>
+        )}
+
+        {/* Five-Step Progress Navigation */}
+        <nav
+          aria-label="Employee registration steps"
+          className="grid grid-cols-2 sm:grid-cols-5 gap-2"
+        >
+          {STEPS.map((s) => {
+            const active = step === s.num;
+            const completed = step > s.num;
+            return (
+              <button
+                key={s.num}
+                type="button"
+                onClick={() => goToStep(s.num)}
+                data-testid={`step-tab-${s.num}`}
+                className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition-all duration-150 ${
+                  active
+                    ? "border-[#153e75] bg-[#153e75] text-white dark:border-blue-400"
+                    : completed
+                    ? "border-emerald-500 bg-emerald-50/70 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
+                    : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200"
+                }`}
+              >
+                <span
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                    active
+                      ? "bg-white text-[#153e75]"
+                      : completed
+                      ? "bg-emerald-600 text-white"
+                      : "bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                  }`}
+                >
+                  {completed ? <Check className="h-3.5 w-3.5" /> : s.num}
+                </span>
+                <span className="truncate">{s.short}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* PAGE 1 — PERSONAL DETAILS */}
+        {step === 1 && (
+          <div className="space-y-4">
+            <section className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 space-y-4">
+              <h2 className="text-base font-bold border-b border-slate-200 dark:border-slate-800 pb-2">
+                Section A — Personal Information
+              </h2>
+              <DynamicFormGrid>
+                <GridField width="half">
+                  <AlphabetInput
+                    id="emp-full-name"
+                    label="Full Name"
+                    required
+                    value={payload.personal.full_name}
+                    onChange={(v) => updateSection("personal", { full_name: v })}
+                    placeholder="e.g., Dr. Martin Lourduraj / மார்ட்டின்"
+                  />
+                </GridField>
+                <GridField width="half">
+                  <AlphabetInput
+                    id="emp-father-name"
+                    label="Father's Name"
+                    value={payload.personal.father_name}
+                    onChange={(v) => updateSection("personal", { father_name: v })}
+                  />
+                </GridField>
+                <GridField width="half">
+                  <AlphabetInput
+                    label="Mother's Name"
+                    value={payload.personal.mother_name}
+                    onChange={(v) => updateSection("personal", { mother_name: v })}
+                  />
+                </GridField>
+                <GridField width="half">
+                  <AlphabetInput
+                    label="Spouse Name"
+                    value={payload.personal.spouse_name}
+                    onChange={(v) => updateSection("personal", { spouse_name: v })}
+                  />
+                </GridField>
+
+                <GridField width="dob">
+                  <SegmentedDateInput
+                    id="emp-dob"
+                    label="Date of Birth"
+                    required
+                    value={payload.personal.date_of_birth}
+                    onChange={(iso) => updateSection("personal", { date_of_birth: iso })}
+                  />
+                </GridField>
+                <GridField width="age">
+                  <CalculatedAgeField dob={payload.personal.date_of_birth} />
+                </GridField>
+                <GridField width="quarter">
+                  <MasterDropdown
+                    label="Gender"
+                    value={payload.personal.gender}
+                    onChange={(v) => updateSection("personal", { gender: v })}
+                    options={[
+                      { value: "Male", label: "Male" },
+                      { value: "Female", label: "Female" },
+                      { value: "Other", label: "Other" },
+                    ]}
+                  />
+                </GridField>
+                <GridField width="quarter">
+                  <MasterDropdown
+                    label="Blood Group"
+                    value={payload.personal.blood_group}
+                    onChange={(v) => updateSection("personal", { blood_group: v })}
+                    options={["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"].map((b) => ({
+                      value: b,
+                      label: b,
+                    }))}
+                  />
+                </GridField>
+
+                <GridField width="quarter">
+                  <MasterDropdown
+                    label="Marital Status"
+                    value={payload.personal.marital_status}
+                    onChange={(v) => updateSection("personal", { marital_status: v })}
+                    options={["Single", "Married", "Widowed", "Divorced"].map((m) => ({
+                      value: m,
+                      label: m,
+                    }))}
+                  />
+                </GridField>
+                <GridField width="quarter">
+                  <SmartTextInput
+                    label="Nationality"
+                    value={payload.personal.nationality}
+                    onChange={(v) => updateSection("personal", { nationality: v })}
+                  />
+                </GridField>
+                <GridField width="quarter">
+                  <SmartTextInput
+                    label="Mother Tongue"
+                    value={payload.personal.mother_tongue}
+                    onChange={(v) => updateSection("personal", { mother_tongue: v })}
+                  />
+                </GridField>
+                <GridField width="quarter">
+                  <SmartTextInput
+                    label="Salutation"
+                    value={payload.personal.salutation}
+                    onChange={(v) => updateSection("personal", { salutation: v })}
+                    placeholder="Dr. / Mr. / Ms."
+                  />
+                </GridField>
+
+                <GridField width="third">
+                  <SmartTextInput
+                    label="Place of Birth"
+                    value={payload.personal.place_of_birth}
+                    onChange={(v) => updateSection("personal", { place_of_birth: v })}
+                  />
+                </GridField>
+                <GridField width="third">
+                  <SmartTextInput
+                    label="Languages Known"
+                    value={payload.personal.languages_known}
+                    onChange={(v) => updateSection("personal", { languages_known: v })}
+                    placeholder="English, Tamil"
+                  />
+                </GridField>
+                <GridField width="third">
+                  <SmartTextInput
+                    label="Religion (Optional)"
+                    value={payload.personal.religion}
+                    onChange={(v) => updateSection("personal", { religion: v })}
+                  />
+                </GridField>
+              </DynamicFormGrid>
+            </section>
+
+            <section className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 space-y-4">
+              <h2 className="text-base font-bold border-b border-slate-200 dark:border-slate-800 pb-2">
+                Section B — Contact Information
+              </h2>
+              <DynamicFormGrid>
+                <GridField width="quarter">
+                  <PhoneInput
+                    label="Primary Mobile Number"
+                    required={extraRequired.includes("contact_number")}
+                    value={payload.contact.contact_number}
+                    onChange={(v) => updateSection("contact", { contact_number: v })}
+                  />
+                </GridField>
+                <GridField width="quarter">
+                  <PhoneInput
+                    label="Alternate Mobile Number"
+                    value={payload.contact.alternate_mobile}
+                    onChange={(v) => updateSection("contact", { alternate_mobile: v })}
+                  />
+                </GridField>
+                <GridField width="emailWide">
+                  <EmailInput
+                    label="Email Address"
+                    required={extraRequired.includes("email")}
+                    value={payload.contact.email}
+                    onChange={(v) => updateSection("contact", { email: v })}
+                  />
+                </GridField>
+                <GridField width="third">
+                  <AlphabetInput
+                    label="Emergency Contact Name"
+                    value={payload.contact.emergency_contact_name}
+                    onChange={(v) => updateSection("contact", { emergency_contact_name: v })}
+                  />
+                </GridField>
+                <GridField width="third">
+                  <SmartTextInput
+                    label="Relationship"
+                    value={payload.contact.emergency_relationship}
+                    onChange={(v) => updateSection("contact", { emergency_relationship: v })}
+                  />
+                </GridField>
+                <GridField width="third">
+                  <PhoneInput
+                    label="Emergency Mobile Number"
+                    value={payload.contact.emergency_mobile}
+                    onChange={(v) => updateSection("contact", { emergency_mobile: v })}
+                  />
+                </GridField>
+              </DynamicFormGrid>
+            </section>
+
+            <section className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+                <h2 className="text-base font-bold">Section C — Address Information</h2>
+                <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={payload.address.same_as_present}
+                    onChange={(e) => handleSameAddressToggle(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-400"
+                  />
+                  Same as Present Address
+                </label>
+              </div>
+              <DynamicFormGrid>
+                <GridField width="half">
+                  <AddressInput
+                    label="Present Address"
+                    value={payload.address.present_address}
+                    onChange={(v) => updateSection("address", { present_address: v })}
+                  />
+                </GridField>
+                <GridField width="half">
+                  <AddressInput
+                    label="Permanent Address"
+                    value={payload.address.permanent_address}
+                    onChange={(v) => updateSection("address", { permanent_address: v })}
+                  />
+                </GridField>
+
+                <GridField width="quarter">
+                  <SmartTextInput
+                    label="Present City"
+                    value={payload.address.present_city}
+                    onChange={(v) => updateSection("address", { present_city: v })}
+                  />
+                </GridField>
+                <GridField width="quarter">
+                  <SmartTextInput
+                    label="Present District"
+                    value={payload.address.present_district}
+                    onChange={(v) => updateSection("address", { present_district: v })}
+                  />
+                </GridField>
+                <GridField width="quarter">
+                  <SmartTextInput
+                    label="Present State"
+                    value={payload.address.present_state}
+                    onChange={(v) => updateSection("address", { present_state: v })}
+                  />
+                </GridField>
+                <GridField width="small">
+                  <NumericInput
+                    label="Present PIN Code"
+                    maxLength={6}
+                    value={payload.address.present_pin}
+                    error={validatePinCode(payload.address.present_pin, payload.address.present_country)}
+                    onChange={(v) => updateSection("address", { present_pin: v })}
+                  />
+                </GridField>
+
+                <GridField width="quarter">
+                  <SmartTextInput
+                    label="Permanent City"
+                    value={payload.address.permanent_city}
+                    onChange={(v) => updateSection("address", { permanent_city: v })}
+                  />
+                </GridField>
+                <GridField width="quarter">
+                  <SmartTextInput
+                    label="Permanent District"
+                    value={payload.address.permanent_district}
+                    onChange={(v) => updateSection("address", { permanent_district: v })}
+                  />
+                </GridField>
+                <GridField width="quarter">
+                  <SmartTextInput
+                    label="Permanent State"
+                    value={payload.address.permanent_state}
+                    onChange={(v) => updateSection("address", { permanent_state: v })}
+                  />
+                </GridField>
+                <GridField width="small">
+                  <NumericInput
+                    label="Permanent PIN"
+                    maxLength={6}
+                    value={payload.address.permanent_pin}
+                    error={validatePinCode(payload.address.permanent_pin, payload.address.permanent_country)}
+                    onChange={(v) => updateSection("address", { permanent_pin: v })}
+                  />
+                </GridField>
+              </DynamicFormGrid>
+            </section>
+          </div>
+        )}
+
+        {/* PAGE 2 — PROFESSION, QUALIFICATIONS AND EXPERIENCE */}
+        {step === 2 && (
+          <div className="space-y-4">
+            <section className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 space-y-4">
+              <h2 className="text-base font-bold border-b border-slate-200 dark:border-slate-800 pb-2">
+                Section A — Professional Details
+              </h2>
+              <DynamicFormGrid>
+                <GridField width="third">
+                  <SmartTextInput
+                    label="Profession"
+                    value={payload.profession.profession}
+                    onChange={(v) => updateSection("profession", { profession: v })}
+                  />
+                </GridField>
+                <GridField width="third">
+                  <SmartTextInput
+                    label="Highest Qualification"
+                    value={payload.profession.highest_qualification}
+                    onChange={(v) => updateSection("profession", { highest_qualification: v })}
+                    placeholder="e.g., MD / MS / PhD"
+                  />
+                </GridField>
+                <GridField width="third">
+                  <SmartTextInput
+                    label="Specialisation"
+                    value={payload.profession.specialisation}
+                    onChange={(v) => updateSection("profession", { specialisation: v })}
+                  />
+                </GridField>
+                <GridField width="third">
+                  <SmartTextInput
+                    label="Medical Council"
+                    value={payload.profession.medical_council_name}
+                    onChange={(v) => updateSection("profession", { medical_council_name: v })}
+                  />
+                </GridField>
+                <GridField width="third">
+                  <SmartTextInput
+                    label="Registration Number"
+                    value={payload.profession.medical_council_reg_no}
+                    onChange={(v) => updateSection("profession", { medical_council_reg_no: v })}
+                    hint="Leading zeros preserved"
+                  />
+                </GridField>
+                <GridField width="third">
+                  <SmartTextInput
+                    label="Registration State"
+                    value={payload.profession.registration_state}
+                    onChange={(v) => updateSection("profession", { registration_state: v })}
+                  />
+                </GridField>
+                <GridField width="dob">
+                  <SegmentedDateInput
+                    label="Registration Date"
+                    value={payload.profession.registration_date}
+                    onChange={(v) => updateSection("profession", { registration_date: v })}
+                  />
+                </GridField>
+                <GridField width="dob">
+                  <SegmentedDateInput
+                    label="Valid Until"
+                    allowFuture
+                    value={payload.profession.registration_validity}
+                    onChange={(v) => updateSection("profession", { registration_validity: v })}
+                  />
+                </GridField>
+                <GridField width="quarter">
+                  <MasterDropdown
+                    label="Registration Status"
+                    value={payload.profession.registration_status}
+                    onChange={(v) => updateSection("profession", { registration_status: v })}
+                    options={["Active", "Pending Renewal", "Expired", "Not Applicable"].map((s) => ({
+                      value: s,
+                      label: s,
+                    }))}
+                  />
+                </GridField>
+              </DynamicFormGrid>
+            </section>
+
+            {/* Section B: Educational Qualifications */}
+            <section className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
+                <h2 className="text-base font-bold">Section B — Educational Qualifications</h2>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPayload((p) => ({
+                      ...p,
+                      qualifications: [
+                        ...p.qualifications,
+                        {
+                          degree_type: "mbbs",
+                          subject: "",
+                          passing_year: "",
+                          college_name: "",
+                          university_name: "",
+                          reg_no: "",
+                          reg_date: "",
+                          cert_ref: "",
+                        },
+                      ],
+                    }))
+                  }
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#153e75] px-3 py-1.5 text-xs font-semibold text-white"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add Qualification
+                </button>
+              </div>
+              {payload.qualifications.length === 0 ? (
+                <p className="text-xs text-slate-500">No qualifications added yet.</p>
+              ) : (
+                payload.qualifications.map((q, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-xl border border-slate-300 dark:border-slate-700 p-4 space-y-3"
+                  >
+                    <div className="flex justify-between items-center">
+                      <span className="text-xs font-bold">Qualification #{idx + 1}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPayload((p) => ({
+                            ...p,
+                            qualifications: p.qualifications.filter((_, i) => i !== idx),
+                          }))
+                        }
+                        className="text-xs text-red-600 inline-flex items-center gap-1"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Remove
+                      </button>
+                    </div>
+                    <DynamicFormGrid>
+                      <GridField width="third">
+                        <MasterDropdown
+                          label="Degree"
+                          value={q.degree_type}
+                          onChange={(v) =>
+                            setPayload((p) => {
+                              const next = [...p.qualifications];
+                              next[idx] = { ...next[idx], degree_type: v };
+                              return { ...p, qualifications: next };
+                            })
+                          }
+                          options={[
+                            { value: "mbbs", label: "MBBS" },
+                            { value: "md_ms", label: "MD / MS" },
+                            { value: "dm_mch", label: "DM / MCh" },
+                            { value: "phd", label: "PhD" },
+                            { value: "other", label: "Other" },
+                          ]}
+                        />
+                      </GridField>
+                      <GridField width="third">
+                        <SmartTextInput
+                          label="Specialisation"
+                          value={q.subject}
+                          onChange={(v) =>
+                            setPayload((p) => {
+                              const next = [...p.qualifications];
+                              next[idx] = { ...next[idx], subject: v };
+                              return { ...p, qualifications: next };
+                            })
+                          }
+                        />
+                      </GridField>
+                      <GridField width="small">
+                        <NumericInput
+                          label="Passing Year"
+                          maxLength={4}
+                          value={q.passing_year}
+                          onChange={(v) =>
+                            setPayload((p) => {
+                              const next = [...p.qualifications];
+                              next[idx] = { ...next[idx], passing_year: v };
+                              return { ...p, qualifications: next };
+                            })
+                          }
+                        />
+                      </GridField>
+                      <GridField width="half">
+                        <SmartTextInput
+                          label="College Name"
+                          value={q.college_name}
+                          onChange={(v) =>
+                            setPayload((p) => {
+                              const next = [...p.qualifications];
+                              next[idx] = { ...next[idx], college_name: v };
+                              return { ...p, qualifications: next };
+                            })
+                          }
+                        />
+                      </GridField>
+                      <GridField width="half">
+                        <SmartTextInput
+                          label="University Name"
+                          value={q.university_name}
+                          onChange={(v) =>
+                            setPayload((p) => {
+                              const next = [...p.qualifications];
+                              next[idx] = { ...next[idx], university_name: v };
+                              return { ...p, qualifications: next };
+                            })
+                          }
+                        />
+                      </GridField>
+                    </DynamicFormGrid>
+                  </div>
+                ))
+              )}
+            </section>
+
+            {/* Section C: Previous Employment */}
+            <section className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
+                <h2 className="text-base font-bold">Section C — Previous Employment</h2>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPayload((p) => ({
+                      ...p,
+                      experiences: [
+                        ...p.experiences,
+                        {
+                          institution: "",
+                          department: "",
+                          designation: "",
+                          role_key: "asst_prof",
+                          from_date: "",
+                          to_date: "",
+                          is_ongoing: false,
+                          employment_type: "Permanent",
+                          teaching_category: "Teaching",
+                        },
+                      ],
+                    }))
+                  }
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#153e75] px-3 py-1.5 text-xs font-semibold text-white"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add Experience
+                </button>
+              </div>
+              {payload.experiences.length === 0 ? (
+                <p className="text-xs text-slate-500">No previous employment records added.</p>
+              ) : (
+                payload.experiences.map((ex, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-xl border border-slate-300 dark:border-slate-700 p-4 space-y-3"
+                  >
+                    <div className="flex justify-between items-center">
+                      <span className="text-xs font-bold">Experience #{idx + 1}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPayload((p) => ({
+                            ...p,
+                            experiences: p.experiences.filter((_, i) => i !== idx),
+                          }))
+                        }
+                        className="text-xs text-red-600 inline-flex items-center gap-1"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Remove
+                      </button>
+                    </div>
+                    <DynamicFormGrid>
+                      <GridField width="half">
+                        <SmartTextInput
+                          label="Institution Name"
+                          value={ex.institution}
+                          onChange={(v) =>
+                            setPayload((p) => {
+                              const next = [...p.experiences];
+                              next[idx] = { ...next[idx], institution: v };
+                              return { ...p, experiences: next };
+                            })
+                          }
+                        />
+                      </GridField>
+                      <GridField width="quarter">
+                        <SmartTextInput
+                          label="Department"
+                          value={ex.department}
+                          onChange={(v) =>
+                            setPayload((p) => {
+                              const next = [...p.experiences];
+                              next[idx] = { ...next[idx], department: v };
+                              return { ...p, experiences: next };
+                            })
+                          }
+                        />
+                      </GridField>
+                      <GridField width="quarter">
+                        <MasterDropdown
+                          label="Role / Designation"
+                          value={ex.role_key}
+                          onChange={(v) =>
+                            setPayload((p) => {
+                              const next = [...p.experiences];
+                              next[idx] = { ...next[idx], role_key: v, designation: v };
+                              return { ...p, experiences: next };
+                            })
+                          }
+                          options={[
+                            { value: "jr", label: "Junior Resident" },
+                            { value: "sr", label: "Senior Resident" },
+                            { value: "tutor", label: "Tutor" },
+                            { value: "asst_prof", label: "Assistant Professor" },
+                            { value: "assoc_prof", label: "Associate Professor" },
+                            { value: "professor", label: "Professor" },
+                            { value: "other", label: "Non-Teaching / Other" },
+                          ]}
+                        />
+                      </GridField>
+                      <GridField width="dob">
+                        <SegmentedDateInput
+                          label="From Date"
+                          value={ex.from_date}
+                          onChange={(v) =>
+                            setPayload((p) => {
+                              const next = [...p.experiences];
+                              next[idx] = { ...next[idx], from_date: v };
+                              return { ...p, experiences: next };
+                            })
+                          }
+                        />
+                      </GridField>
+                      <GridField width="dob">
+                        <SegmentedDateInput
+                          label="To Date"
+                          value={ex.to_date}
+                          onChange={(v) =>
+                            setPayload((p) => {
+                              const next = [...p.experiences];
+                              next[idx] = { ...next[idx], to_date: v };
+                              return { ...p, experiences: next };
+                            })
+                          }
+                        />
+                      </GridField>
+                      <GridField width="quarter">
+                        <CalculatedExperienceField
+                          label="Duration"
+                          fromDate={ex.from_date}
+                          toDate={ex.is_ongoing ? undefined : ex.to_date}
+                        />
+                      </GridField>
+                    </DynamicFormGrid>
+                  </div>
+                ))
+              )}
+            </section>
+
+            {/* Section D: Automatic Experience Summary */}
+            <section className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-5">
+              <h2 className="text-base font-bold mb-3">Section D — Automatic Experience Summary</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div className="rounded-lg border border-slate-300 dark:border-slate-700 p-3">
+                  <span className="text-slate-500">Current VMCH Service</span>
+                  <p className="text-sm font-bold mt-1">{vmchDuration.display}</p>
+                </div>
+                <div className="rounded-lg border border-slate-300 dark:border-slate-700 p-3">
+                  <span className="text-slate-500">Previous Experience Entries</span>
+                  <p className="text-sm font-bold mt-1">{payload.experiences.length} Period(s)</p>
+                </div>
+                <div className="rounded-lg border border-slate-300 dark:border-slate-700 p-3">
+                  <span className="text-slate-500">Qualifications Recorded</span>
+                  <p className="text-sm font-bold mt-1">{payload.qualifications.length} Degree(s)</p>
+                </div>
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* PAGE 3 — CURRENT DESIGNATION AND PROMOTION */}
+        {step === 3 && (
+          <div className="space-y-4">
+            <section className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 space-y-4">
+              <h2 className="text-base font-bold border-b border-slate-200 dark:border-slate-800 pb-2">
+                Section A — Current Employment
+              </h2>
+              <DynamicFormGrid>
+                <GridField width="third">
+                  <MasterDropdown
+                    id="emp-department"
+                    label="Department"
+                    required
+                    value={payload.employment.department}
+                    onChange={(v) => updateSection("employment", { department: v, unit: "" })}
+                    options={departments.map((d) => ({ value: String(d.id), label: d.name }))}
+                  />
+                </GridField>
+                <GridField width="third">
+                  <MasterDropdown
+                    id="emp-designation"
+                    label="Current Designation"
+                    required
+                    value={payload.employment.designation}
+                    onChange={(v) => updateSection("employment", { designation: v })}
+                    options={designations.map((d) => ({ value: String(d.id), label: d.title }))}
+                  />
+                </GridField>
+                <GridField width="third">
+                  <MasterDropdown
+                    label="Unit"
+                    value={payload.employment.unit}
+                    onChange={(v) => updateSection("employment", { unit: v })}
+                    options={filteredUnits.map((u) => ({ value: String(u.id), label: u.unit_name }))}
+                  />
+                </GridField>
+
+                <GridField width="quarter">
+                  <MasterDropdown
+                    label="Employee Category"
+                    value={payload.employment.employee_category}
+                    onChange={(v) => updateSection("employment", { employee_category: v })}
+                    options={["Teaching", "Non-Teaching", "Technical", "Administrative", "Support"].map((c) => ({
+                      value: c,
+                      label: c,
+                    }))}
+                  />
+                </GridField>
+                <GridField width="quarter">
+                  <MasterDropdown
+                    label="Employment Nature"
+                    value={payload.employment.employment_type}
+                    onChange={(v) =>
+                      updateSection("employment", { employment_type: v, nature_of_employment: v })
+                    }
+                    options={["Permanent", "Contractual", "Visiting", "Probation", "Temporary"].map((c) => ({
+                      value: c,
+                      label: c,
+                    }))}
+                  />
+                </GridField>
+                <GridField width="quarter">
+                  <MasterDropdown
+                    label="Work Schedule"
+                    value={payload.employment.full_part_time}
+                    onChange={(v) => updateSection("employment", { full_part_time: v })}
+                    options={["Full-Time", "Part-Time"].map((c) => ({ value: c, label: c }))}
+                  />
+                </GridField>
+                <GridField width="quarter">
+                  <MasterDropdown
+                    label="Employment Status"
+                    value={payload.employment.employment_status}
+                    onChange={(v) => updateSection("employment", { employment_status: v })}
+                    options={["Active", "Inactive", "On Leave", "Resigned", "Retired"].map((c) => ({
+                      value: c,
+                      label: c,
+                    }))}
+                  />
+                </GridField>
+
+                <GridField width="dob">
+                  <SegmentedDateInput
+                    id="emp-doj"
+                    label="Date of Joining in Present College"
+                    required
+                    value={payload.employment.date_of_joining}
+                    onChange={(v) => updateSection("employment", { date_of_joining: v })}
+                  />
+                </GridField>
+                <GridField width="dob">
+                  <SegmentedDateInput
+                    label="Date of Joining in Current Position"
+                    value={payload.employment.current_position_joining_date}
+                    onChange={(v) => updateSection("employment", { current_position_joining_date: v })}
+                  />
+                </GridField>
+                <GridField width="quarter">
+                  <CalculatedExperienceField
+                    label="Calculated VMCH Experience"
+                    fromDate={payload.employment.date_of_joining}
+                  />
+                </GridField>
+
+                <GridField width="third">
+                  <SmartTextInput
+                    label="Reporting Officer"
+                    value={payload.employment.reporting_officer}
+                    onChange={(v) => updateSection("employment", { reporting_officer: v })}
+                  />
+                </GridField>
+                <GridField width="third">
+                  <SmartTextInput
+                    label="Appointment Order Number"
+                    value={payload.employment.appointment_order_no}
+                    onChange={(v) => updateSection("employment", { appointment_order_no: v })}
+                  />
+                </GridField>
+                <GridField width="dob">
+                  <SegmentedDateInput
+                    label="Appointment Order Date"
+                    value={payload.employment.appointment_order_date}
+                    onChange={(v) => updateSection("employment", { appointment_order_date: v })}
+                  />
+                </GridField>
+
+                {["Resigned", "Retired", "Inactive"].includes(payload.employment.employment_status) && (
+                  <>
+                    <GridField width="dob">
+                      <SegmentedDateInput
+                        label="Relieving Date"
+                        value={payload.employment.relieving_date}
+                        onChange={(v) => updateSection("employment", { relieving_date: v })}
+                      />
+                    </GridField>
+                    <GridField width="dob">
+                      <SegmentedDateInput
+                        label="Retirement Date"
+                        value={payload.employment.retirement_date}
+                        onChange={(v) => updateSection("employment", { retirement_date: v })}
+                      />
+                    </GridField>
+                    <GridField width="third">
+                      <SmartTextInput
+                        label="Reason for Leaving"
+                        value={payload.employment.reason_for_leaving}
+                        onChange={(v) => updateSection("employment", { reason_for_leaving: v })}
+                      />
+                    </GridField>
+                  </>
+                )}
+              </DynamicFormGrid>
+            </section>
+
+            <section className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-5">
+              <h2 className="text-base font-bold border-b border-slate-200 dark:border-slate-800 pb-2 mb-4">
+                Section B — Promotion History
+              </h2>
+              <PromotionTimeline
+                employeeId={editEmpId}
+                promotions={promotions}
+                departments={departments}
+                designations={designations}
+                currentDesignationId={payload.employment.designation}
+                currentDepartmentId={payload.employment.department}
+                onPromotionAdded={() => loadPromotions(editEmpId)}
+              />
+            </section>
+
+            <section className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 space-y-4">
+              <h2 className="text-base font-bold border-b border-slate-200 dark:border-slate-800 pb-2">
+                Section C — NMC and Report Details
+              </h2>
+              <DynamicFormGrid>
+                <GridField width="third">
+                  <MasterDropdown
+                    label="NMC TEQ Verification Status"
+                    value={payload.employment.nmc_teq_status}
+                    onChange={(v) => updateSection("employment", { nmc_teq_status: v })}
+                    options={["Pending Verification", "Fulfilled", "Not Fulfilled"].map((s) => ({
+                      value: s,
+                      label: s,
+                    }))}
+                  />
+                </GridField>
+                <GridField width="third">
+                  <SmartTextInput
+                    label="Faculty Category"
+                    value={payload.employment.faculty_category}
+                    onChange={(v) => updateSection("employment", { faculty_category: v })}
+                  />
+                </GridField>
+                <GridField width="third">
+                  <SmartTextInput
+                    label="Employee ID (Leave blank for Auto-ID)"
+                    value={payload.employment.employee_id}
+                    onChange={(v) => updateSection("employment", { employee_id: v })}
+                    readOnly={isEditMode}
+                  />
+                </GridField>
+              </DynamicFormGrid>
+            </section>
+          </div>
+        )}
+
+        {/* PAGE 4 — OTHER DETAILS AND DOCUMENT UPLOAD */}
+        {step === 4 && (
+          <div className="space-y-4">
+            <section className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 space-y-4">
+              <h2 className="text-base font-bold border-b border-slate-200 dark:border-slate-800 pb-2">
+                Section B — Government and Professional Identifiers
+              </h2>
+              <DynamicFormGrid>
+                <GridField width="third">
+                  <SecureIdentifierInput
+                    label="AEBAS ID"
+                    value={payload.identifiers.aebas_id}
+                    onChange={(v) => updateSection("identifiers", { aebas_id: v })}
+                    hint="Leading zeros preserved"
+                  />
+                </GridField>
+                <GridField width="third">
+                  <SecureIdentifierInput
+                    label="HPR ID"
+                    value={payload.identifiers.hpr_id}
+                    onChange={(v) => updateSection("identifiers", { hpr_id: v })}
+                  />
+                </GridField>
+                <GridField width="third">
+                  <SecureIdentifierInput
+                    label="ABHA Number (14 digits)"
+                    value={payload.identifiers.abha_id}
+                    error={validateAbha(payload.identifiers.abha_id)}
+                    onChange={(v) => updateSection("identifiers", { abha_id: v })}
+                  />
+                </GridField>
+                <GridField width="third">
+                  <SecureIdentifierInput
+                    label="PAN Number"
+                    uppercase
+                    maxLength={10}
+                    value={payload.identifiers.pan}
+                    error={validatePan(payload.identifiers.pan)}
+                    onChange={(v) => updateSection("identifiers", { pan: v })}
+                    placeholder="ABCDE1234F"
+                  />
+                </GridField>
+                <GridField width="third">
+                  <SecureIdentifierInput
+                    label="Aadhaar Number (12 digits)"
+                    maxLength={14}
+                    value={payload.identifiers.aadhaar}
+                    error={validateAadhaar(payload.identifiers.aadhaar)}
+                    onChange={(v) => updateSection("identifiers", { aadhaar: v })}
+                  />
+                </GridField>
+                <GridField width="third">
+                  <SmartTextInput
+                    label="Other Photo ID Type"
+                    value={payload.identifiers.other_id_type}
+                    onChange={(v) => updateSection("identifiers", { other_id_type: v })}
+                    placeholder="Passport / Voter ID / DL"
+                  />
+                </GridField>
+              </DynamicFormGrid>
+            </section>
+
+            {/* Section C: Declaration Information (Collapsible) */}
+            {editEmpId ? (
+              <FacultyDeclarationSection employeeId={editEmpId} />
+            ) : (
+              <section className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 space-y-3">
+                <button
+                  type="button"
+                  onClick={() => setShowDeclGroup((s) => !s)}
+                  className="flex w-full items-center justify-between text-left"
+                >
+                  <h2 className="text-base font-bold">Section C — Declaration Information (Optional)</h2>
+                  {showDeclGroup ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                </button>
+                {showDeclGroup && (
+                  <DynamicFormGrid>
+                    <GridField width="quarter">
+                      <SmartTextInput
+                        label="Academic Year"
+                        value={payload.declaration.academic_year}
+                        onChange={(v) => updateSection("declaration", { academic_year: v })}
+                        placeholder="2026-2027"
+                      />
+                    </GridField>
+                    <GridField width="quarter">
+                      <SmartTextInput
+                        label="Financial Year"
+                        value={payload.declaration.financial_year}
+                        onChange={(v) => updateSection("declaration", { financial_year: v })}
+                        placeholder="2026-27"
+                      />
+                    </GridField>
+                    <GridField width="quarter">
+                      <MasterDropdown
+                        label="MET Training Completed"
+                        value={payload.declaration.met_training}
+                        onChange={(v) => updateSection("declaration", { met_training: v })}
+                        options={["Yes", "No", "Not recorded"].map((o) => ({ value: o, label: o }))}
+                      />
+                    </GridField>
+                    <GridField width="quarter">
+                      <NumericInput
+                        label="Publications Count"
+                        value={payload.declaration.publications_count}
+                        onChange={(v) => updateSection("declaration", { publications_count: v })}
+                      />
+                    </GridField>
+                    <GridField width="full">
+                      <AddressInput
+                        label="Remarks"
+                        value={payload.declaration.remarks}
+                        onChange={(v) => updateSection("declaration", { remarks: v })}
+                      />
+                    </GridField>
+                  </DynamicFormGrid>
+                )}
+              </section>
+            )}
+
+            {/* Section A & D: Profile Photo & Document Checklist */}
+            <section className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 space-y-4">
+              <h2 className="text-base font-bold border-b border-slate-200 dark:border-slate-800 pb-2">
+                Section A &amp; D — Profile Photograph and Document Checklist
+              </h2>
+              <DocumentUploadChecklist
+                employeeId={editEmpId}
+                draftId={draftId}
+                documents={documents}
+                canVerify={canVerifyDocs}
+                onRefresh={() => loadDocuments(editEmpId, draftId)}
+                onEnsureDraft={() => saveDraft(true)}
+              />
+            </section>
+          </div>
+        )}
+
+        {/* PAGE 5 — SUMMARY, DRAFT PDF AND VERIFICATION */}
+        {step === 5 && (
+          <EmployeeSummaryPreview
+            payload={payload as unknown as Record<string, unknown>}
+            draftId={draftId}
+            employeeId={editEmpId}
+            isEditMode={isEditMode}
+            isHrConversion={Boolean(sourceAppId)}
+            documents={documents}
+            missingMandatory={missingMandatory}
+            requiredCompleted={requiredCompleted}
+            requiredTotal={requiredTotal}
+            optionalCompleted={optionalCompleted}
+            reviewedConfirmed={reviewedConfirmed}
+            onReviewedConfirmedChange={setReviewedConfirmed}
+            onJumpToStep={(s) => setStep(s)}
+            onFinalize={handleFinalize}
+            finalizing={finalizing}
+          />
+        )}
+
+        {/* Bottom Wizard Navigation */}
+        <div className="flex items-center justify-between rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-5 py-3">
+          <div>
+            {step > 1 && (
+              <button
+                type="button"
+                onClick={() => goToStep(step - 1)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" /> Previous
+              </button>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => router.push(`/employees/entry?id=${savedIncompleteBanner.id}`)}
-              className="rounded-lg bg-[#153e75] text-white px-3 py-1.5 text-xs font-semibold hover:bg-[#1e4e8c]"
+              onClick={() => saveDraft(false)}
+              disabled={savingDraft}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
             >
-              Edit Missing Details
+              <Save className="h-3.5 w-3.5" /> Save Draft
             </button>
-            <button
-              type="button"
-              onClick={() => router.push("/employees")}
-              className="rounded-lg border border-emerald-300 dark:border-emerald-700 px-3 py-1.5 text-xs font-medium text-emerald-800 dark:text-emerald-200"
-            >
-              View Directory
-            </button>
-          </div>
-        </div>
-      )}
-
-      <form className="space-y-4">
-        {/* Core Mandatory Section */}
-        <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-            <div>
-              <h2 className="text-sm font-bold text-[#153e75] dark:text-blue-400">
-                Core Identity &amp; Appointment Details
-              </h2>
-              <p className="text-[11px] text-slate-500">
-                Fields marked with <span className="text-rose-500 font-bold">*</span> are mandatory.
-              </p>
-            </div>
-            <div className="flex items-center gap-2 text-xs">
-              <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2.5 py-1 font-medium text-slate-700 dark:text-slate-300">
-                Age: <strong>{calculatedAgePreview !== null ? `${calculatedAgePreview} yrs` : "—"}</strong>
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 dark:bg-blue-950/50 px-2.5 py-1 font-medium text-[#153e75] dark:text-blue-300">
-                <Calculator className="h-3.5 w-3.5" />
-                VMCH Exp: <strong>{calculatedExpPreview}</strong>
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-semibold mb-1">
-                1. Employee Name <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="text"
-                placeholder="Full name"
-                {...register("full_name")}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
-              />
-              {errors.full_name && <p className="text-[11px] text-rose-500 mt-1">{errors.full_name.message}</p>}
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold mb-1">
-                2. Date of Birth <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="date"
-                {...register("date_of_birth")}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
-              />
-              {errors.date_of_birth && <p className="text-[11px] text-rose-500 mt-1">{errors.date_of_birth.message}</p>}
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold mb-1">
-                3. Department <span className="text-rose-500">*</span>
-              </label>
-              <SearchableSelect
-                options={deptOptions}
-                value={watchedDept}
-                onChange={(val) => setValue("department", val, { shouldValidate: true, shouldDirty: true })}
-                placeholder="Select department..."
-              />
-              {errors.department && <p className="text-[11px] text-rose-500 mt-1">{errors.department.message}</p>}
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold mb-1">
-                4. Designation <span className="text-rose-500">*</span>
-              </label>
-              <SearchableSelect
-                options={desigOptions}
-                value={watchedDesig}
-                onChange={(val) => setValue("designation", val, { shouldValidate: true, shouldDirty: true })}
-                placeholder="Select designation..."
-              />
-              {errors.designation && <p className="text-[11px] text-rose-500 mt-1">{errors.designation.message}</p>}
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold mb-1">
-                5. Date of Joining <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="date"
-                {...register("date_of_joining")}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
-              />
-              {errors.date_of_joining && <p className="text-[11px] text-rose-500 mt-1">{errors.date_of_joining.message}</p>}
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold mb-1">
-                Employee ID <span className="text-slate-400 font-normal">(Auto-generated if blank)</span>
-              </label>
-              <input
-                type="text"
-                placeholder="AUTO"
-                {...register("employee_id")}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold mb-1">
-                Employee Category {isReq("employee_category") && <span className="text-rose-500">*</span>}
-              </label>
-              <select
-                {...register("employee_category")}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
-              >
-                {catOptions.length > 0 ? (
-                  catOptions.map((c) => (
-                    <option key={c.id} value={c.name}>{c.name}</option>
-                  ))
-                ) : (
-                  <>
-                    <option value="Teaching">Teaching</option>
-                    <option value="Non-Teaching">Non-Teaching</option>
-                    <option value="Technical">Technical</option>
-                    <option value="Administrative">Administrative</option>
-                    <option value="Support">Support</option>
-                  </>
-                )}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold mb-1">
-                Employment Type {isReq("employment_type") && <span className="text-rose-500">*</span>}
-              </label>
-              <select
-                {...register("employment_type")}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
-              >
-                {empTypeOptions.length > 0 ? (
-                  empTypeOptions.map((t) => (
-                    <option key={t.id} value={t.name}>{t.name}</option>
-                  ))
-                ) : (
-                  <>
-                    <option value="Permanent">Permanent</option>
-                    <option value="Contractual">Contractual</option>
-                    <option value="Visiting">Visiting</option>
-                    <option value="Probation">Probation</option>
-                    <option value="Temporary">Temporary</option>
-                  </>
-                )}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold mb-1">Employment Status</label>
-              <select
-                {...register("employment_status")}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
-              >
-                <option value="Active">Active</option>
-                <option value="Draft">Draft</option>
-                <option value="On Leave">On Leave</option>
-                <option value="Inactive">Inactive</option>
-                <option value="Resigned">Resigned</option>
-                <option value="Retired">Retired</option>
-              </select>
-            </div>
-          </div>
-        </section>
-
-        {/* A. Contact and Address */}
-        <CollapsibleSection
-          code="A"
-          title="Contact and Address"
-          complete={Boolean(watchedGender && watchedContact && watchedEmail && watchedAddr)}
-          partial={Boolean(watchedGender || watchedContact || watchedEmail || watchedAddr || permanentAddress)}
-        >
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 text-xs">
-            <div>
-              <label className="block font-semibold mb-1">
-                Gender {isReq("gender") && <span className="text-rose-500">*</span>}
-              </label>
-              <select
-                {...register("gender")}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2"
-              >
-                <option value="">Select gender (optional)</option>
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
-                <option value="Other">Other</option>
-              </select>
-              {errors.gender && <p className="text-[11px] text-rose-500 mt-1">{errors.gender.message}</p>}
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">
-                Mobile Number {isReq("contact_number") && <span className="text-rose-500">*</span>}
-              </label>
-              <input
-                type="text"
-                placeholder="Optional mobile number"
-                {...register("contact_number")}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2"
-              />
-              {errors.contact_number && <p className="text-[11px] text-rose-500 mt-1">{errors.contact_number.message}</p>}
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">
-                Email Address {isReq("email") && <span className="text-rose-500">*</span>}
-              </label>
-              <input
-                type="email"
-                placeholder="Optional email"
-                {...register("email")}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2"
-              />
-              {errors.email && <p className="text-[11px] text-rose-500 mt-1">{errors.email.message}</p>}
-            </div>
-            <div className="md:col-span-2">
-              <label className="block font-semibold mb-1">
-                Present Address {isReq("address") && <span className="text-rose-500">*</span>}
-              </label>
-              <textarea
-                rows={2}
-                placeholder="Optional present residential address"
-                {...register("address")}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2"
-              />
-              {errors.address && <p className="text-[11px] text-rose-500 mt-1">{errors.address.message}</p>}
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">Permanent Address</label>
-              <textarea
-                rows={2}
-                value={permanentAddress}
-                onChange={(e) => setPermanentAddress(e.target.value)}
-                placeholder="Optional permanent address"
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2"
-              />
-            </div>
-          </div>
-        </CollapsibleSection>
-
-        {/* B. Identification Details */}
-        <CollapsibleSection
-          code="B"
-          title="Identification Details (AEBAS, HPR, ABHA, PAN, Aadhaar)"
-          complete={Boolean(aebasId && panNumber && aadhaarNumber)}
-          partial={Boolean(aebasId || hprId || abhaId || panNumber || aadhaarNumber)}
-        >
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 text-xs">
-            <div>
-              <label className="block font-semibold mb-1">AEBAS ID</label>
-              <input value={aebasId} onChange={(e) => setAebasId(e.target.value)} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2" />
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">HPR ID</label>
-              <input value={hprId} onChange={(e) => setHprId(e.target.value)} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2" />
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">ABHA ID</label>
-              <input value={abhaId} onChange={(e) => setAbhaId(e.target.value)} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2" />
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">PAN Number</label>
-              <input value={panNumber} onChange={(e) => setPanNumber(e.target.value.toUpperCase())} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 font-mono" />
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">Aadhaar Number</label>
-              <input value={aadhaarNumber} onChange={(e) => setAadhaarNumber(e.target.value)} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 font-mono" />
-            </div>
-          </div>
-        </CollapsibleSection>
-
-        {/* C. Qualifications and Registration */}
-        <CollapsibleSection
-          code="C"
-          title="Qualifications and Registration"
-          complete={Boolean(watchedQual && registrationNo)}
-          partial={Boolean(watchedQual || specialization || medicalCouncil || registrationNo)}
-        >
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 text-xs">
-            <div>
-              <label className="block font-semibold mb-1">
-                Highest Qualification {isReq("qualification") && <span className="text-rose-500">*</span>}
-              </label>
-              <SearchableSelect
-                options={qualOptions}
-                value={watchedQual || ""}
-                onChange={(v) => setValue("qualification", v, { shouldDirty: true })}
-                placeholder="Select qualification..."
-              />
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">Specialization</label>
-              <select value={specialization} onChange={(e) => setSpecialization(e.target.value)} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
-                <option value="">Select specialization</option>
-                {specOptions.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">Medical Council</label>
-              <select value={medicalCouncil} onChange={(e) => setMedicalCouncil(e.target.value)} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
-                <option value="">Select council</option>
-                {councilOptions.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">Registration Type</label>
-              <select value={registrationType} onChange={(e) => setRegistrationType(e.target.value)} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
-                <option value="">Select registration type</option>
-                {regTypeOptions.map((r) => <option key={r.id} value={r.name}>{r.name}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">Registration Number</label>
-              <input value={registrationNo} onChange={(e) => setRegistrationNo(e.target.value)} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2" />
-            </div>
-          </div>
-        </CollapsibleSection>
-
-        {/* D. Previous Employment */}
-        <CollapsibleSection
-          code="D"
-          title="Previous Employment"
-          complete={prevEmployments.length > 0 && prevEmployments.every((p) => p.institution && p.from_date)}
-          partial={prevEmployments.length > 0}
-        >
-          <div className="space-y-3 text-xs">
-            {prevEmployments.map((row, idx) => (
-              <div key={idx} className="grid grid-cols-1 sm:grid-cols-5 gap-2 items-end rounded-lg bg-slate-50 dark:bg-slate-800/40 p-3">
-                <div className="sm:col-span-2">
-                  <label className="block font-semibold mb-1">Institution</label>
-                  <input
-                    value={row.institution}
-                    onChange={(e) => {
-                      const next = [...prevEmployments];
-                      next[idx].institution = e.target.value;
-                      setPrevEmployments(next);
-                    }}
-                    className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold mb-1">Designation</label>
-                  <input
-                    value={row.designation}
-                    onChange={(e) => {
-                      const next = [...prevEmployments];
-                      next[idx].designation = e.target.value;
-                      setPrevEmployments(next);
-                    }}
-                    className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold mb-1">From Date</label>
-                  <input
-                    type="date"
-                    value={row.from_date}
-                    onChange={(e) => {
-                      const next = [...prevEmployments];
-                      next[idx].from_date = e.target.value;
-                      setPrevEmployments(next);
-                    }}
-                    className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5"
-                  />
-                </div>
-                <div className="flex items-end gap-2">
-                  <div className="flex-1">
-                    <label className="block font-semibold mb-1">To Date</label>
-                    <input
-                      type="date"
-                      value={row.to_date}
-                      onChange={(e) => {
-                        const next = [...prevEmployments];
-                        next[idx].to_date = e.target.value;
-                        setPrevEmployments(next);
-                      }}
-                      className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setPrevEmployments(prevEmployments.filter((_, i) => i !== idx))}
-                    className="rounded border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
-            <button
-              type="button"
-              onClick={() => setPrevEmployments([...prevEmployments, { institution: "", designation: "", from_date: "", to_date: "" }])}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Add Previous Employment Row
-            </button>
-          </div>
-        </CollapsibleSection>
-
-        {/* E - K Optional Sections */}
-        <CollapsibleSection code="E" title="Teaching Experience" partial={Boolean(teachingExpNotes)}>
-          <textarea
-            rows={2}
-            value={teachingExpNotes}
-            onChange={(e) => setTeachingExpNotes(e.target.value)}
-            placeholder="Summary of designation-wise teaching experience (detailed intervals can be managed in Declaration section)."
-            className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
-          />
-        </CollapsibleSection>
-
-        <CollapsibleSection code="F" title="NMC Assessment" partial={Boolean(nmcAssessmentDate || nmcAssessmentLevel)}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-            <div>
-              <label className="block font-semibold mb-1">Last Assessment Date</label>
-              <input type="date" value={nmcAssessmentDate} onChange={(e) => setNmcAssessmentDate(e.target.value)} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2" />
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">Assessment Level</label>
-              <input value={nmcAssessmentLevel} onChange={(e) => setNmcAssessmentLevel(e.target.value)} placeholder="e.g. UG / PG Recognition" className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2" />
-            </div>
-          </div>
-        </CollapsibleSection>
-
-        <CollapsibleSection code="G" title="Medical Education Training" partial={Boolean(metAttended)}>
-          <input
-            value={metAttended}
-            onChange={(e) => setMetAttended(e.target.value)}
-            placeholder="e.g. rBCW / BCME / CISP / ACME details"
-            className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
-          />
-        </CollapsibleSection>
-
-        <CollapsibleSection code="H" title="Academic Activities" partial={Boolean(academicNotes)}>
-          <textarea
-            rows={2}
-            value={academicNotes}
-            onChange={(e) => setAcademicNotes(e.target.value)}
-            placeholder="UG/PG teacher recognition, inspections, CMEs, or academic responsibilities"
-            className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
-          />
-        </CollapsibleSection>
-
-        <CollapsibleSection code="I" title="Publications and Research" partial={Boolean(publicationsCount)}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-            <div>
-              <label className="block font-semibold mb-1">Total Indexed Publications</label>
-              <input type="number" min={0} value={publicationsCount} onChange={(e) => setPublicationsCount(e.target.value)} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2" />
-            </div>
-          </div>
-        </CollapsibleSection>
-
-        <CollapsibleSection code="J" title="Salary and Tax" partial={Boolean(salaryNotes)}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-            <div>
-              <label className="block font-semibold mb-1">Appointment Type</label>
-              <select value={appointmentType} onChange={(e) => setAppointmentType(e.target.value)} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2">
-                {apptTypeOptions.length > 0 ? apptTypeOptions.map((a) => <option key={a.id} value={a.name}>{a.name}</option>) : (
-                  <>
-                    <option value="Regular">Regular</option>
-                    <option value="Contractual">Contractual</option>
-                    <option value="Ad-hoc">Ad-hoc</option>
-                  </>
-                )}
-              </select>
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">Pay / Form 16 Remarks</label>
-              <input value={salaryNotes} onChange={(e) => setSalaryNotes(e.target.value)} placeholder="Optional remarks" className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2" />
-            </div>
-          </div>
-        </CollapsibleSection>
-
-        <CollapsibleSection code="K" title="Supporting Documents" partial={Boolean(docNotes)}>
-          <textarea
-            rows={2}
-            value={docNotes}
-            onChange={(e) => setDocNotes(e.target.value)}
-            placeholder="Notes on submitted certificates (upload files via Declaration section after saving)."
-            className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
-          />
-        </CollapsibleSection>
-
-        <CollapsibleSection code="L" title="Declaration Information" defaultOpen={Boolean(editId)}>
-          {editId && canAccessDeclarations ? (
-            <FacultyDeclarationSection employeeId={Number(editId)} />
-          ) : (
-            <div className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400">
-              <AlertCircle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
-              <span>
-                {editId
-                  ? "Declaration editing requires sensitive declaration access permission."
-                  : "Save the employee first to unlock full NMC Declaration checklists, photo upload, and A4 PDF generation. Incomplete declaration info will never block employee creation."}
-              </span>
-            </div>
-          )}
-        </CollapsibleSection>
-
-        {editId && (
-          <CollapsibleSection code="M" title="Institutional Reports, Unit, NMC TEQ &amp; Promotion History">
-            <EmployeeReportFieldsSection employeeId={Number(editId)} />
-          </CollapsibleSection>
-        )}
-
-        {/* Sticky Action Bar */}
-        <div className="sticky bottom-3 z-20 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-4 py-3 shadow-lg flex flex-wrap items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => (isDirty ? setCancelConfirm(true) : router.push("/employees"))}
-            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-          >
-            Cancel
-          </button>
-
-          {canWrite && (
-            <div className="flex flex-wrap items-center gap-2.5">
-              {!editId && (
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={handleSubmit((v) => submitEmployee(v, "draft"))}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500 px-3.5 py-2 text-xs font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 disabled:opacity-60"
-                >
-                  Save Draft
-                </button>
-              )}
-              {!editId && (
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={handleSubmit((v) => submitEmployee(v, "add_another"))}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#153e75] dark:border-blue-500 px-4 py-2 text-xs font-semibold text-[#153e75] dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-slate-800 disabled:opacity-60"
-                >
-                  <UserPlus className="h-3.5 w-3.5" />
-                  Save &amp; Add Another
-                </button>
-              )}
+            {step < 5 && (
               <button
                 type="button"
-                disabled={isSubmitting}
-                onClick={handleSubmit((v) => submitEmployee(v, "save"))}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#153e75] hover:bg-[#0f2d56] dark:bg-blue-600 dark:hover:bg-blue-700 px-5 py-2 text-xs font-semibold text-white disabled:opacity-60"
+                onClick={() => goToStep(step + 1)}
+                data-testid="wizard-next-btn"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#153e75] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0f2d56]"
               >
-                <Save className="h-3.5 w-3.5" />
-                {isSubmitting ? "Saving..." : editId ? "Update Employee" : "Save Employee"}
+                <span>Next: {STEPS[step].short}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
-      </form>
-
-      <ConfirmDialog
-        open={cancelConfirm}
-        title="Discard Unsaved Changes?"
-        description="You have unsaved changes in this form. Are you sure you want to leave?"
-        confirmLabel="Discard Changes"
-        variant="danger"
-        onConfirm={() => router.push("/employees")}
-        onCancel={() => setCancelConfirm(false)}
-      />
-    </div>
+      </div>
+    </AppShell>
   );
 }
 
 export default function EmployeeEntryPage() {
   return (
-    <AppShell>
-      <Suspense fallback={<div className="p-6 text-sm text-slate-500">Loading form...</div>}>
-        <EmployeeEntryInner />
-      </Suspense>
-    </AppShell>
+    <Suspense fallback={<AppShell><div className="p-6 text-xs">Loading Employee Registration...</div></AppShell>}>
+      <EmployeeEntryWizard />
+    </Suspense>
   );
 }

@@ -1,6 +1,14 @@
 from django.conf import settings
+from django.core.files.storage import FileSystemStorage
 from django.db import models
+from django.utils.deconstruct import deconstructible
 from core.models import Department, DepartmentUnit, Designation
+
+
+@deconstructible
+class PrivateEmployeeDocStorage(FileSystemStorage):
+    def __init__(self):
+        super().__init__(location=str(settings.BASE_DIR / "private_employee_docs"))
 
 
 class Employee(models.Model):
@@ -197,3 +205,82 @@ class EmployeeAttendance(models.Model):
             return ""
         pct = round((self.present_days / self.eligible_working_days) * 100)
         return f"{self.present_days} ({pct}%)"
+
+
+class EmployeeRegistrationDraft(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "Draft", "Draft"
+        SUBMITTED = "Submitted", "Submitted"
+        DISCARDED = "Discarded", "Discarded"
+
+    draft_ref = models.CharField(max_length=32, unique=True, db_index=True)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="employee_drafts"
+    )
+    target_employee = models.ForeignKey(
+        Employee, on_delete=models.SET_NULL, null=True, blank=True, related_name="registration_drafts"
+    )
+    source_application = models.ForeignKey(
+        "recruitment.Application",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="employee_drafts",
+    )
+    current_step = models.PositiveSmallIntegerField(default=1)
+    payload = models.JSONField(default=dict, blank=True)
+    reviewed_confirmed = models.BooleanField(default=False)
+    verification_snapshot_hash = models.CharField(max_length=64, blank=True, default="")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT, db_index=True)
+    version = models.PositiveIntegerField(default=1)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+
+    def __str__(self) -> str:
+        return f"{self.draft_ref} ({self.status})"
+
+
+class EmployeeDocument(models.Model):
+    class VerificationStatus(models.TextChoices):
+        UPLOADED = "Uploaded", "Uploaded"
+        VERIFIED = "Verified", "Verified"
+        REJECTED = "Rejected", "Rejected"
+
+    employee = models.ForeignKey(
+        Employee, on_delete=models.CASCADE, null=True, blank=True, related_name="documents"
+    )
+    draft = models.ForeignKey(
+        EmployeeRegistrationDraft,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="documents",
+    )
+    category = models.CharField(max_length=64, db_index=True)
+    document_name = models.CharField(max_length=150)
+    requirement = models.CharField(max_length=20, default="Optional")
+    file = models.FileField(storage=PrivateEmployeeDocStorage(), upload_to="uploads/%Y/%m/")
+    original_filename = models.CharField(max_length=255)
+    content_type = models.CharField(max_length=100, blank=True, default="")
+    file_size = models.PositiveIntegerField(default=0)
+    verification_status = models.CharField(
+        max_length=20, choices=VerificationStatus.choices, default=VerificationStatus.UPLOADED
+    )
+    verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    verified_at = models.DateTimeField(null=True, blank=True)
+    verification_remarks = models.TextField(blank=True, default="")
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["category", "-uploaded_at"]
+
+    def __str__(self) -> str:
+        return f"{self.document_name} ({self.verification_status})"

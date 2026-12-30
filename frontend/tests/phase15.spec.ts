@@ -29,12 +29,11 @@ test.describe("VMCH Phase 1.5 Verification", () => {
     await expect(page.getByText("Centralized Master Management (25 Masters)")).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "03-developer-console.png") });
 
-    // 4. Single-Page Employee Creation (NO 6-step wizard, 5 mandatory fields + collapsible sections A-L)
+    // 4. Five-Page Employee Registration Workflow
     await page.goto("/employees/entry");
-    await expect(page.getByText("Add Employee (Single-Page Entry)")).toBeVisible();
-    await expect(page.getByText("Step 1 of 6")).toHaveCount(0);
-    await expect(page.getByText("Contact and Address")).toBeVisible();
-    await expect(page.getByText("Declaration Information")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Employee Registration" })).toBeVisible();
+    await expect(page.getByText("Page 1 of 5")).toBeVisible();
+    await expect(page.getByText("Section A — Personal Information")).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "04-employee-single-page.png") });
 
     // 5. Public /apply Portal Branding
@@ -42,7 +41,7 @@ test.describe("VMCH Phase 1.5 Verification", () => {
     await expect(page.getByRole("heading", { name: "VMCH" })).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "05-public-apply-portal.png") });
 
-    // 6. Responsive viewports on Dashboard
+    // 6. Responsive viewports on Employee Entry
     for (const vp of [
       { width: 1440, height: 900 },
       { width: 1366, height: 768 },
@@ -51,7 +50,7 @@ test.describe("VMCH Phase 1.5 Verification", () => {
     ]) {
       await page.setViewportSize(vp);
       await page.goto("/employees/entry");
-      await expect(page.getByText("Core Identity")).toBeVisible();
+      await expect(page.getByText("Section A — Personal Information")).toBeVisible();
       await page.screenshot({
         path: path.join(SCREENSHOT_DIR, `06-employee-entry-${vp.width}x${vp.height}.png`),
       });

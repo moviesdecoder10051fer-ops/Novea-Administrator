@@ -10,6 +10,16 @@ from .hr_ops_views import (
     EmployeeNMCVerifyView,
     EmployeePromotionView,
 )
+from .registration_views import (
+    EmployeeDocumentDetailView,
+    EmployeeDocumentDownloadView,
+    EmployeeDocumentListCreateView,
+    EmployeeDocumentVerifyView,
+    EmployeeDraftDetailView,
+    EmployeeDraftFinalizeView,
+    EmployeeDraftListCreateView,
+    EmployeeRegistrationPDFView,
+)
 from .views import EmployeeViewSet
 
 router = DefaultRouter()
@@ -25,4 +35,12 @@ urlpatterns = [
     path("<int:employee_id>/promotions/", EmployeePromotionView.as_view()),
     path("<int:employee_id>/promote/", EmployeePromotionView.as_view()),
     path("<int:employee_id>/verify-nmc-teq/", EmployeeNMCVerifyView.as_view()),
+    path("drafts/", EmployeeDraftListCreateView.as_view()),
+    path("drafts/<int:pk>/", EmployeeDraftDetailView.as_view()),
+    path("drafts/<int:pk>/finalize/", EmployeeDraftFinalizeView.as_view()),
+    path("documents/", EmployeeDocumentListCreateView.as_view()),
+    path("documents/<int:pk>/", EmployeeDocumentDetailView.as_view()),
+    path("documents/<int:pk>/download/", EmployeeDocumentDownloadView.as_view()),
+    path("documents/<int:pk>/verify/", EmployeeDocumentVerifyView.as_view()),
+    path("registration-pdf/", EmployeeRegistrationPDFView.as_view()),
 ] + router.urls

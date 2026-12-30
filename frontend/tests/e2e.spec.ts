@@ -110,10 +110,10 @@ test.describe("VMCH Phase 1 End-to-End Browser Verification", () => {
     ]);
     expect(csvDl.suggestedFilename()).toContain(".csv");
 
-    // 4. Add Employee & Employee Report
+    // 4. Employee Registration (5-page workflow) & Employee Report
     await page.goto("/employees/entry");
-    await expect(page.getByRole("heading", { name: /Add Employee/i })).toBeVisible();
-    await expect(page.getByText("VMCH Exp:")).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Employee Registration/i })).toBeVisible();
+    await expect(page.getByText("Page 1 of 5")).toBeVisible();
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "05-employee-entry.png") });
 
     await page.goto("/employees/reports");

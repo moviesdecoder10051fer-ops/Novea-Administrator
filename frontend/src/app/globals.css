@@ -78,6 +78,24 @@ body {
   }
 }
 
+/* 60-unit Dynamic Form Grid */
+.vm-grid-60 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px 16px;
+}
+@media (min-width: 640px) {
+  .vm-grid-60 {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .vm-grid-60 {
+    grid-template-columns: repeat(60, minmax(0, 1fr));
+    gap: 16px 18px;
+  }
+}
+
 /* Print / A4 Report styles */
 @media print {
   body {

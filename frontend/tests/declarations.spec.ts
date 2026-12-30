@@ -90,8 +90,9 @@ test.describe("Employee Declarations Integration & RBAC", () => {
     const otherId = created.other.data.id as number;
 
     try {
-      // 1. Open Edit Employee page and expand Faculty Declaration Details
+      // 1. Open Edit Employee page (Page 4) and expand Faculty Declaration Details
       await page.goto(`/employees/entry?id=${martinId}`);
+      await page.getByTestId("step-tab-4").click();
       await expect(page.getByText("Faculty Declaration Details")).toBeVisible();
       await page.click('button:has-text("Faculty Declaration Details")');
       await expect(page.getByText("Contact & IDs")).toBeVisible();

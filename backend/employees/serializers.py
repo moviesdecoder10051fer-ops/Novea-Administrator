@@ -1,8 +1,15 @@
 from datetime import date
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from rest_framework import serializers
 from core.calculations import calculate_employee_experience
 from core.models import DeveloperConfig
+from core.validators import (
+    calculate_calendar_duration,
+    validate_email_address,
+    validate_mobile_number,
+    validate_person_name,
+)
 from .models import Employee, EmployeeAttendance, EmployeePromotionHistory
 
 
@@ -133,8 +140,25 @@ class EmployeeSerializer(serializers.ModelSerializer):
             "total_teaching_experience": f"{ty} years, {tm} months",
         }
 
+    def validate_full_name(self, value):
+        text = (value or "").strip()
+        if "<" in text or ">" in text:
+            raise serializers.ValidationError("Full name must not contain HTML markup.")
+        return text
+
+    def validate_contact_number(self, value):
+        if not value or not str(value).strip():
+            return ""
+        try:
+            return validate_mobile_number(value, "Contact number")
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages[0])
+
     def validate_email(self, value):
-        cleaned = (value or "").strip()
+        try:
+            cleaned = validate_email_address(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages[0])
         if not cleaned:
             return None
         qs = Employee.objects.filter(email__iexact=cleaned)
