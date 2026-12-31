@@ -614,8 +614,26 @@ export function CascadingLocationSelector({
         `${apiBase}/locations/cities/?${params.toString()}`,
         trimmed ? { signal: controller.signal } : {}
       )
-        .then((res) => {
-          if (!cancelled) setCities(res.results || []);
+        .then(async (res) => {
+          if (cancelled) return;
+          let rows = res.results || [];
+          // If state-scoped city search returns nothing (e.g., Karaikal in Puducherry when default is Tamil Nadu),
+          // automatically search across all states in the selected country.
+          if (rows.length === 0 && trimmed.length >= 3 && value.state_id && !value.district_id && value.country_id) {
+            const fallbackParams = new URLSearchParams({
+              page_size: "50",
+              country_id: String(value.country_id),
+              all_states: "1",
+              search: trimmed,
+            });
+            const fallback = await apiFetch<{ results: CityDto[] }>(
+              `${apiBase}/locations/cities/?${fallbackParams.toString()}`,
+              { signal: controller.signal }
+            );
+            if (cancelled) return;
+            rows = fallback.results || [];
+          }
+          setCities(rows);
         })
         .catch((err: unknown) => {
           if (cancelled || (err instanceof DOMException && err.name === "AbortError")) return;

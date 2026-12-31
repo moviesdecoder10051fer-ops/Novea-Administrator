@@ -15,7 +15,7 @@ import { TableDensity, VMCHDataTable } from "@/components/table/VMCHDataTable";
 import { formatEmptyCell, getColumnWidthConfig } from "@/components/table/tableColumnUtils";
 import { ExportFormat, ExportScope } from "./ReportExportMenu";
 import { ReportPaginationFooter } from "./ReportPaginationFooter";
-import { UnifiedReportToolbar } from "./UnifiedReportToolbar";
+import { ActiveFilterChip, UnifiedReportToolbar } from "./UnifiedReportToolbar";
 
 export interface SimpleReportColumn<T> {
   key: string;
@@ -69,11 +69,16 @@ interface SimpleReportTableProps<T> {
   onDateFromChange?: (val: string) => void;
   dateTo?: string;
   onDateToChange?: (val: string) => void;
+  showDateRange?: boolean;
   filters?: React.ReactNode;
   activeFilterCount?: number;
+  activeChips?: ActiveFilterChip[];
   hasActiveFilters?: boolean;
   onApplyFilters?: () => void;
   onClearFilters?: () => void;
+  onReset?: () => void;
+  onRefresh?: () => void;
+  onPrint?: () => void;
   selectedIds: (number | string)[];
   onSelectedIdsChange: (ids: (number | string)[]) => void;
   onExport?: (
@@ -102,10 +107,15 @@ export function SimpleReportTable<T>({
   onDateFromChange,
   dateTo = "",
   onDateToChange,
+  showDateRange = false,
   filters,
   activeFilterCount = 0,
+  activeChips = [],
   onApplyFilters,
   onClearFilters,
+  onReset,
+  onRefresh,
+  onPrint,
   selectedIds,
   onSelectedIdsChange,
   onExport,
@@ -126,7 +136,7 @@ export function SimpleReportTable<T>({
     defaultVisibleKeys.length > 0 ? defaultVisibleKeys : allColumnKeys
   );
   const [localPageSize, setLocalPageSize] = useState<number>(serverPagination?.pageSize || 30);
-  const [density, setDensity] = useState<TableDensity>("compact");
+  const [density, setDensity] = useState<TableDensity>("spacious");
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnSizing, setColumnSizing] = useState<ColumnSizingState>({});
   const prefsLoadedKeyRef = useRef<string | null>(null);
@@ -356,17 +366,23 @@ export function SimpleReportTable<T>({
   const currentCount = pageRows.length;
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-1.5">
+    <div className="space-y-4">
       <UnifiedReportToolbar
         search={search}
         onSearchChange={onSearchChange}
         dateFrom={dateFrom}
-        onDateFromChange={onDateFromChange || (() => {})}
+        onDateFromChange={onDateFromChange}
         dateTo={dateTo}
-        onDateToChange={onDateToChange || (() => {})}
+        onDateToChange={onDateToChange}
+        showDateRange={showDateRange || Boolean(onDateFromChange || onDateToChange)}
         activeFilterCount={activeFilterCount}
+        activeChips={activeChips}
         onApplyFilters={onApplyFilters}
         onClearFilters={onClearFilters || (() => {})}
+        onReset={onReset || onClearFilters}
+        onRefresh={onRefresh}
+        refreshing={loading}
+        onPrint={onPrint}
         filterContent={filters}
         columns={columns.map((c) => ({
           key: c.key,

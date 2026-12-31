@@ -203,8 +203,12 @@ class EmployeeDraftFinalizeView(APIView):
         else:
             draft = get_object_or_404(EmployeeRegistrationDraft, pk=pk, owner=request.user)
 
-        if draft.status == EmployeeRegistrationDraft.Status.SUBMITTED and draft.target_employee:
-            return Response(EmployeeSerializer(draft.target_employee).data)
+        allow_update = bool(
+            request.data.get("allow_update")
+            or (request.data.get("payload") or {}).get("allow_update")
+        )
+        if draft.status == EmployeeRegistrationDraft.Status.SUBMITTED and draft.target_employee and not allow_update:
+            return Response(EmployeeSerializer(draft.target_employee, context={"request": request}).data)
 
         payload = request.data.get("payload") or draft.payload or {}
         personal = payload.get("personal") or {}
@@ -251,6 +255,14 @@ class EmployeeDraftFinalizeView(APIView):
             msg = exc.messages[0] if hasattr(exc, "messages") else str(exc)
             return Response({"detail": msg}, status=status.HTTP_400_BAD_REQUEST)
 
+        existing_extra = dict(draft.target_employee.extra_fields or {}) if draft.target_employee else {}
+        existing_extra["registration_details"] = {
+            "personal": personal,
+            "contact": contact,
+            "address": address,
+            "declaration": declaration,
+        }
+
         emp_payload = {
             "employee_id": employment.get("employee_id") or "",
             "salutation": salutation,
@@ -292,14 +304,7 @@ class EmployeeDraftFinalizeView(APIView):
             "registration_date": profession.get("registration_date") or None,
             "registration_validity": profession.get("registration_validity") or None,
             "remarks": declaration.get("remarks") or "",
-            "extra_fields": {
-                "registration_details": {
-                    "personal": personal,
-                    "contact": contact,
-                    "address": address,
-                    "declaration": declaration,
-                }
-            },
+            "extra_fields": existing_extra,
         }
 
         if draft.target_employee:
@@ -329,10 +334,11 @@ class EmployeeDraftFinalizeView(APIView):
             prof.aadhaar = aadhaar
         prof.save()
 
-        # Replace qualifications & experiences if provided in payload
-        if isinstance(payload.get("qualifications"), list):
+        # Replace qualifications only when explicitly provided and non-empty (or explicitly cleared)
+        quals_in = payload.get("qualifications")
+        if isinstance(quals_in, list) and (len(quals_in) > 0 or bool(payload.get("confirm_clear_qualifications"))):
             emp.qualifications.all().delete()
-            for q in payload["qualifications"]:
+            for q in quals_in:
                 if q.get("degree_type") or q.get("subject"):
                     reg_d = None
                     if q.get("reg_date"):
@@ -352,15 +358,17 @@ class EmployeeDraftFinalizeView(APIView):
                         council=(q.get("council") or "")[:200],
                     )
 
-        if isinstance(payload.get("experiences"), list) and payload["experiences"]:
-            try:
-                validate_experience_periods(payload["experiences"])
-            except Exception as exc:
-                msg = exc.messages[0] if hasattr(exc, "messages") else str(exc)
-                return Response({"detail": msg}, status=status.HTTP_400_BAD_REQUEST)
+        exps_in = payload.get("experiences")
+        if isinstance(exps_in, list) and (len(exps_in) > 0 or bool(payload.get("confirm_clear_experiences"))):
+            if exps_in:
+                try:
+                    validate_experience_periods(exps_in)
+                except Exception as exc:
+                    msg = exc.messages[0] if hasattr(exc, "messages") else str(exc)
+                    return Response({"detail": msg}, status=status.HTTP_400_BAD_REQUEST)
             emp.experience_periods.all().delete()
             can_verify = bool(request.user.role == "admin" or getattr(request.user, "can_verify_nmc_teq", False))
-            for ex in payload["experiences"]:
+            for ex in exps_in:
                 if ex.get("from_date") and ex.get("institution"):
                     is_ongoing = bool(ex.get("is_ongoing"))
                     to_d = None
@@ -400,7 +408,7 @@ class EmployeeDraftFinalizeView(APIView):
         draft.save(update_fields=["target_employee", "status", "reviewed_confirmed", "updated_at"])
 
         log_audit(request, "EMPLOYEE_REGISTRATION_FINALIZED", "Employee", str(emp.id), "success", {"draft_ref": draft.draft_ref})
-        return Response(EmployeeSerializer(emp).data, status=status.HTTP_200_OK)
+        return Response(EmployeeSerializer(emp, context={"request": request}).data, status=status.HTTP_200_OK)
 
 
 class EmployeeDocumentListCreateView(APIView):

@@ -1,3 +1,4 @@
+import unicodedata
 from django.db.models import Q
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -16,6 +17,13 @@ from .models import (
     ProposedInstitution,
     StateMaster,
 )
+
+
+def _ascii_fold(text: str) -> str:
+    if not text:
+        return ""
+    norm = unicodedata.normalize("NFKD", str(text))
+    return "".join(ch for ch in norm if not unicodedata.combining(ch)).strip().lower()
 
 
 class LocationStatsView(APIView):
@@ -40,7 +48,13 @@ class CountryListView(APIView):
         qs = CountryMaster.objects.filter(is_active=True)
         search = (request.query_params.get("search") or "").strip()
         if search:
-            qs = qs.filter(Q(name__icontains=search) | Q(code__icontains=search) | Q(local_name__icontains=search))
+            folded = _ascii_fold(search)
+            qs = qs.filter(
+                Q(name__icontains=search)
+                | Q(code__icontains=search)
+                | Q(local_name__icontains=search)
+                | Q(search_name__icontains=folded)
+            )
         qs = qs.order_by("name")[:100]
         return Response([
             {
@@ -67,7 +81,13 @@ class StateListView(APIView):
             qs = qs.filter(country__code=country_code)
         search = (request.query_params.get("search") or "").strip()
         if search:
-            qs = qs.filter(Q(name__icontains=search) | Q(local_name__icontains=search) | Q(code__icontains=search))
+            folded = _ascii_fold(search)
+            qs = qs.filter(
+                Q(name__icontains=search)
+                | Q(local_name__icontains=search)
+                | Q(code__icontains=search)
+                | Q(search_name__icontains=folded)
+            )
         qs = qs.order_by("name")[:150]
         return Response([
             {
@@ -97,7 +117,12 @@ class DistrictListView(APIView):
             qs = qs.filter(country_id=country_id)
         search = (request.query_params.get("search") or "").strip()
         if search:
-            qs = qs.filter(Q(name__icontains=search) | Q(local_name__icontains=search))
+            folded = _ascii_fold(search)
+            qs = qs.filter(
+                Q(name__icontains=search)
+                | Q(local_name__icontains=search)
+                | Q(search_name__icontains=folded)
+            )
         qs = qs.order_by("name")[:150]
         return Response([
             {
@@ -122,17 +147,22 @@ class LocationCityListView(APIView):
         district_id = request.query_params.get("district_id")
         state_id = request.query_params.get("state_id")
         country_id = request.query_params.get("country_id")
+        all_states = request.query_params.get("all_states") in ("1", "true", "yes")
         if district_id:
             qs = qs.filter(district_id=district_id)
-        elif state_id:
+        elif state_id and not all_states:
             qs = qs.filter(state_id=state_id)
         elif country_id:
             qs = qs.filter(country_id=country_id)
 
         search = (request.query_params.get("search") or "").strip()
         if search:
-            qs = qs.filter(Q(name__icontains=search) | Q(local_name__icontains=search))
-
+            folded = _ascii_fold(search)
+            qs = qs.filter(
+                Q(name__icontains=search)
+                | Q(local_name__icontains=search)
+                | Q(search_name__icontains=folded)
+            )
         try:
             page = max(1, int(request.query_params.get("page", 1)))
         except ValueError:

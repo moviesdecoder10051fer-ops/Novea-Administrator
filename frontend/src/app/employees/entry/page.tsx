@@ -2,7 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -343,24 +343,29 @@ function EmployeeEntryWizard() {
   const { user } = useAuth();
   const { toast } = useToast();
 
+  const router = useRouter();
   const editIdParam = searchParams.get("id");
   const fromAppParam = searchParams.get("from_application");
   const editEmpId = editIdParam ? Number(editIdParam) : null;
   const sourceAppId = fromAppParam ? Number(fromAppParam) : null;
-  const isEditMode = Boolean(editEmpId);
+  const [savedEmployeeId, setSavedEmployeeId] = useState<number | null>(editEmpId);
+  const activeEmpId = editEmpId || savedEmployeeId;
+  const isEditMode = Boolean(activeEmpId);
 
   const [step, setStep] = useState(1);
   const [payload, setPayload] = useState<RegistrationPayload>(EMPTY_PAYLOAD);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [units, setUnits] = useState<DepartmentUnit[]>([]);
   const [designations, setDesignations] = useState<Designation[]>([]);
+  const [departmentsError, setDepartmentsError] = useState<string | null>(null);
+  const [unitsError, setUnitsError] = useState<string | null>(null);
+  const [designationsError, setDesignationsError] = useState<string | null>(null);
   const [titleOptions, setTitleOptions] = useState<string[]>(DEFAULT_TITLES);
   const [extraRequired, setExtraRequired] = useState<string[]>([]);
   const [masterItems, setMasterItems] = useState<Record<string, MasterItemDto[]>>({});
   const [indiaStates, setIndiaStates] = useState<{ id: number; name: string }[]>([]);
   const [institutionsDir, setInstitutionsDir] = useState<InstitutionDirDto[]>([]);
   const [expSummary, setExpSummary] = useState<ExpSummaryDto | null>(null);
-  const [savedEmployeeId, setSavedEmployeeId] = useState<number | null>(editEmpId);
 
   const [draftId, setDraftId] = useState<number | null>(null);
   const [draftRef, setDraftRef] = useState<string>("");
@@ -422,21 +427,34 @@ function EmployeeEntryWizard() {
       .catch(() => {});
   }, [editEmpId, sourceAppId]);
 
-  useEffect(() => {
+  const loadReferenceData = useCallback(() => {
+    setDepartmentsError(null);
+    setUnitsError(null);
+    setDesignationsError(null);
     apiFetch<{ results: Department[] } | Department[]>("/departments/")
       .then((d) => setDepartments(Array.isArray(d) ? d : d.results || []))
-      .catch(() => {});
+      .catch(() => setDepartmentsError("Unable to load departments. Refresh or retry."));
     apiFetch<{ results: DepartmentUnit[] } | DepartmentUnit[]>("/units/")
       .then((d) => setUnits(Array.isArray(d) ? d : d.results || []))
-      .catch(() => {});
+      .catch(() => setUnitsError("Unable to load units. Refresh or retry."));
     apiFetch<{ results: Designation[] } | Designation[]>("/designations/")
       .then((d) => setDesignations(Array.isArray(d) ? d : d.results || []))
-      .catch(() => {});
+      .catch(() => setDesignationsError("Unable to load designations. Refresh or retry."));
     apiFetch<{
+      departments?: Department[];
+      designations?: Designation[];
       configs?: { form_field_config?: { employee_required_fields?: string[] } };
       masters?: Record<string, MasterItemDto[]>;
     }>("/masters/options/")
       .then((res) => {
+        if (Array.isArray(res.departments) && res.departments.length > 0) {
+          setDepartments((prev) => (prev.length > 0 ? prev : res.departments || []));
+          setDepartmentsError(null);
+        }
+        if (Array.isArray(res.designations) && res.designations.length > 0) {
+          setDesignations((prev) => (prev.length > 0 ? prev : res.designations || []));
+          setDesignationsError(null);
+        }
         setExtraRequired(res.configs?.form_field_config?.employee_required_fields || []);
         setMasterItems(res.masters || {});
         const salOpts = (res.masters?.salutation || res.masters?.title || []).map((m) => m.name);
@@ -454,6 +472,13 @@ function EmployeeEntryWizard() {
       .catch(() => {});
     refreshDraftsList();
   }, [refreshDraftsList]);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      loadReferenceData();
+    }, 0);
+    return () => clearTimeout(t);
+  }, [loadReferenceData]);
 
   useEffect(() => {
     if (payload.experiences.length === 0) return;
@@ -477,34 +502,82 @@ function EmployeeEntryWizard() {
         const sal = emp.salutation || "";
         const fName = emp.first_name || stripDuplicateTitle(sal, emp.full_name || "");
         const lName = emp.last_name || "";
+        const reg = ((emp.extra_fields as Record<string, unknown> | undefined)?.registration_details ||
+          {}) as Partial<RegistrationPayload>;
+        const regPersonal = (reg.personal || {}) as Partial<RegistrationPayload["personal"]>;
+        const regContact = (reg.contact || {}) as Partial<RegistrationPayload["contact"]>;
+        const regAddress = (reg.address || {}) as Partial<RegistrationPayload["address"]>;
+        const regDecl = (reg.declaration || {}) as Partial<RegistrationPayload["declaration"]>;
+        const prof = emp.declaration_profile;
+
+        const hydratedQuals: QualificationRow[] = Array.isArray(emp.qualifications)
+          ? emp.qualifications.map((q) => ({
+              degree_type: q.degree_type || "md_ms",
+              subject: q.subject || "",
+              passing_year: q.passing_year || (q.year ? String(q.year) : ""),
+              college_name: q.college_name || q.college || "",
+              university_name: q.university_name || q.university || "",
+              reg_no: q.reg_no || "",
+              reg_date: q.reg_date || "",
+              council: q.council || "",
+            }))
+          : [];
+
+        const hydratedExps: ExperienceRow[] = Array.isArray(emp.experience_periods)
+          ? emp.experience_periods.map((ex) => ({
+              role_key: ex.role_key || "other",
+              designation: ex.designation_title || ex.role_key || "",
+              designation_title: ex.designation_title || "",
+              department: ex.department || "",
+              institution: ex.institution || "",
+              institution_code: ex.institution_code || "",
+              institution_location: ex.institution_location || "",
+              from_date: ex.from_date || "",
+              to_date: ex.to_date || "",
+              is_ongoing: Boolean(ex.is_ongoing),
+              appointment_type: ex.appointment_type || "",
+              is_teaching: ex.is_teaching ?? true,
+              pg_residency_type: ex.pg_residency_type || "",
+              verification_status: ex.verification_status || "Pending",
+              is_verified_eligible: ex.is_verified_eligible ?? null,
+              certificate_document_id: ex.certificate_document_id ?? null,
+              remarks: ex.remarks || "",
+            }))
+          : [];
+
         setPayload((prev) => ({
           ...prev,
           personal: {
             ...prev.personal,
-            salutation: sal,
-            first_name: fName,
-            last_name: lName,
+            ...regPersonal,
+            salutation: sal || regPersonal.salutation || "",
+            first_name: fName || regPersonal.first_name || "",
+            last_name: lName || regPersonal.last_name || "",
             full_name: emp.full_name || composeFullName(sal, fName, lName),
-            guardian_name: (emp as unknown as { guardian_name?: string }).guardian_name || "",
-            guardian_relationship: (emp as unknown as { guardian_relationship?: string }).guardian_relationship || "",
-            mother_tongue: (emp as unknown as { mother_tongue?: string }).mother_tongue || "",
-            languages_known_list: Array.isArray((emp as unknown as { languages_known?: LanguageSelection[] }).languages_known)
-              ? ((emp as unknown as { languages_known?: LanguageSelection[] }).languages_known || [])
-              : [],
-            date_of_birth: emp.date_of_birth || "",
-            gender: emp.gender || "",
+            guardian_name: emp.guardian_name || regPersonal.guardian_name || "",
+            guardian_relationship: emp.guardian_relationship || regPersonal.guardian_relationship || "",
+            mother_tongue: emp.mother_tongue || regPersonal.mother_tongue || "",
+            languages_known_list: Array.isArray(emp.languages_known) && emp.languages_known.length > 0
+              ? (emp.languages_known as unknown as LanguageSelection[])
+              : regPersonal.languages_known_list || [],
+            date_of_birth: emp.date_of_birth || regPersonal.date_of_birth || "",
+            gender: emp.gender || regPersonal.gender || "",
           },
           contact: {
             ...prev.contact,
-            contact_number: emp.contact_number || "",
-            email: emp.email || "",
+            ...regContact,
+            contact_number: emp.contact_number || regContact.contact_number || "",
+            email: emp.email || regContact.email || "",
           },
           address: {
             ...prev.address,
-            present_address: emp.address || "",
+            ...regAddress,
+            present_address: emp.address || prof?.present_address || regAddress.present_address || "",
+            permanent_address: prof?.permanent_address || regAddress.permanent_address || "",
           },
           profession: {
             ...prev.profession,
+            profession: emp.profession || prev.profession.profession || "",
             highest_qualification: emp.qualification || "",
             specialisation: emp.specialization || "",
             medical_council_name: emp.medical_council_name || "",
@@ -532,9 +605,20 @@ function EmployeeEntryWizard() {
             faculty_category: emp.faculty_category || "",
             report_eligible: emp.report_eligible ?? true,
           },
+          identifiers: {
+            ...prev.identifiers,
+            aebas_id: prof?.aebas_id || prev.identifiers.aebas_id,
+            hpr_id: prof?.hpr_id || prev.identifiers.hpr_id,
+            abha_id: prof?.abha_id || prev.identifiers.abha_id,
+            pan: prof?.pan || prev.identifiers.pan,
+            aadhaar: prof?.aadhaar || prev.identifiers.aadhaar,
+          },
+          qualifications: hydratedQuals,
+          experiences: hydratedExps,
           declaration: {
             ...prev.declaration,
-            remarks: emp.remarks || "",
+            ...regDecl,
+            remarks: emp.remarks || regDecl.remarks || "",
           },
         }));
         loadDocuments(editEmpId, null);
@@ -671,6 +755,18 @@ function EmployeeEntryWizard() {
         const p = nextSec as RegistrationPayload["personal"];
         p.full_name = composeFullName(p.salutation, p.first_name, p.last_name);
       }
+      if (section === "address") {
+        const a = nextSec as RegistrationPayload["address"];
+        if (a.same_as_present) {
+          a.permanent_address = a.present_address;
+          a.permanent_city = a.present_city;
+          a.permanent_district = a.present_district;
+          a.permanent_state = a.present_state;
+          a.permanent_pin = a.present_pin;
+          a.permanent_country = a.present_country;
+          a.permanent_location = { ...(a.present_location || {}) };
+        }
+      }
       return { ...prev, [section]: nextSec };
     });
   };
@@ -724,7 +820,7 @@ function EmployeeEntryWizard() {
             body: JSON.stringify({
               current_step: step,
               payload,
-              target_employee: editEmpId || undefined,
+              target_employee: activeEmpId || undefined,
               source_application: sourceAppId || undefined,
             }),
           });
@@ -746,7 +842,7 @@ function EmployeeEntryWizard() {
         setSavingDraft(false);
       }
     },
-    [draftId, step, payload, reviewedConfirmed, draftVersion, editEmpId, sourceAppId, refreshDraftsList, toast]
+    [draftId, step, payload, reviewedConfirmed, draftVersion, activeEmpId, sourceAppId, refreshDraftsList, toast]
   );
 
   const resumeDraft = (d: DraftSummary) => {
@@ -880,6 +976,7 @@ function EmployeeEntryWizard() {
   };
 
   const handleFinalize = async () => {
+    if (finalizing) return;
     if (missingMandatory.length > 0) {
       toast({ title: "Missing mandatory fields", description: missingMandatory.join(", "), type: "error" });
       return;
@@ -891,10 +988,27 @@ function EmployeeEntryWizard() {
 
       const saved = await apiFetch<Employee>(`/employees/drafts/${activeDraftId}/finalize/`, {
         method: "POST",
-        body: JSON.stringify({ payload }),
+        body: JSON.stringify({
+          allow_update: isEditMode,
+          payload: {
+            ...payload,
+            confirm_clear_qualifications: isEditMode && payload.qualifications.length === 0,
+            confirm_clear_experiences: isEditMode && payload.experiences.length === 0,
+          },
+        }),
       });
       setSavedEmployeeId(saved.id);
+      setDraftId(null);
       setDirty(false);
+      setPayload((prev) => ({
+        ...prev,
+        employment: { ...prev.employment, employee_id: saved.employee_id || prev.employment.employee_id },
+      }));
+      refreshDraftsList();
+      loadDocuments(saved.id, null);
+      if (!editEmpId) {
+        router.replace(`/employees/entry?id=${saved.id}`);
+      }
       toast({
         title: isEditMode ? "Employee updated" : "Employee registered",
         description: `${saved.employee_id} · ${saved.full_name} — Declaration preview refreshed.`,
@@ -1748,6 +1862,7 @@ function EmployeeEntryWizard() {
                     id="emp-department"
                     label="Department"
                     required
+                    error={departmentsError}
                     value={payload.employment.department}
                     onChange={(v) => updateSection("employment", { department: v, unit: "" })}
                     options={departments.map((d) => ({ value: String(d.id), label: d.name }))}
@@ -1758,6 +1873,7 @@ function EmployeeEntryWizard() {
                     id="emp-designation"
                     label="Designation"
                     required
+                    error={designationsError}
                     value={payload.employment.designation}
                     onChange={(v) => updateSection("employment", { designation: v })}
                     options={designations.map((d) => ({ value: String(d.id), label: d.title }))}
@@ -1766,6 +1882,12 @@ function EmployeeEntryWizard() {
                 <GridField width="third">
                   <MasterDropdown
                     label="Unit"
+                    error={unitsError}
+                    placeholder={
+                      !unitsError && payload.employment.department && filteredUnits.length === 0
+                        ? "No units configured for this department."
+                        : "Select..."
+                    }
                     value={payload.employment.unit}
                     onChange={(v) => updateSection("employment", { unit: v })}
                     options={filteredUnits.map((u) => ({ value: String(u.id), label: u.unit_name }))}

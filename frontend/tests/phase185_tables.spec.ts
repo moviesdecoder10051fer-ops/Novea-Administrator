@@ -19,6 +19,10 @@ test.describe("Phase 1.8.5 Professional Enterprise Table UI & Geometry Verificat
     // 1. NMC Full-Time Faculty Report — geometry, headings, uniform row height, sticky header
     await page.goto("/reports/employees/nmc-faculty");
     await expect(page.getByTestId("vmch-data-table")).toBeVisible({ timeout: 15000 });
+    await page.getByTestId("columns-visibility-button").click();
+    await page.getByTestId("density-spacious").click();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(150);
     await expect(page.locator("th", { hasText: "Medical Council Reg. No." })).toBeVisible();
     await expect(page.locator("th", { hasText: "Employment Nature" })).toBeVisible();
     await page.screenshot({ path: path.join(SHOT_DIR, "02-nmc-after.png") });
@@ -36,9 +40,9 @@ test.describe("Phase 1.8.5 Professional Enterprise Table UI & Geometry Verificat
         colWidthDiffs: ths.map((h, i) => (firstRowTds[i] ? Math.abs(h.width - firstRowTds[i].width) : 0)),
       };
     });
-    expect(nmcGeometry.headerHeights.every((h) => Math.abs(h - 36) <= 2)).toBeTruthy();
+    expect(nmcGeometry.headerHeights.every((h) => Math.abs(h - 52) <= 2)).toBeTruthy();
     if (nmcGeometry.rowHeights.length > 0) {
-      expect(nmcGeometry.rowHeights.every((h) => Math.abs(h - 26) <= 2)).toBeTruthy();
+      expect(nmcGeometry.rowHeights.every((h) => Math.abs(h - 44) <= 2)).toBeTruthy();
     }
     expect(nmcGeometry.colLeftDiffs.every((d) => d <= 1.5)).toBeTruthy();
     expect(nmcGeometry.colWidthDiffs.every((d) => d <= 1.5)).toBeTruthy();

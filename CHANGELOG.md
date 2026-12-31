@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.8.8-phase188-unified-reports-and-persistence] - 2026-12-31
+### Fixed & Improved
+- **Employee Data Persistence & Edit Hydration**: Updated `EmployeeSerializer` (`backend/employees/serializers.py`), `EmployeeViewSet` (`backend/employees/views.py`), and `EmployeeDraftFinalizeView` (`backend/employees/registration_views.py`) to serialize and preserve `qualifications`, `experience_periods`, `declaration_profile`, and `extra_fields.registration_details` without wiping nested records on partial updates; updated `frontend/src/app/employees/entry/page.tsx` to hydrate all 5 steps on edit, synchronize `Same as Present Address` live on every change, switch `Save Employee` to `Update Employee` with URL binding and double-submit protection, and display explicit retry/empty states for Department & Unit dropdowns.
+- **Teaching Experience Precision**: Aligned `declarations/services.py` `_duration_from_intervals` with `core.calculations.duration_from_intervals(..., inclusive_end=True)` so inclusive periods (e.g. `01.12.2019–30.11.2022` + `01.12.2022–30.11.2026`) calculate as `7 years, 0 months`.
+- **Accent-Insensitive Location Search**: Added `search_name` (`ascii_fold_location`) + migration `core/0008` on `CountryMaster`, `StateMaster`, `DistrictMaster`, and `LocationMaster`, plus `all_states=1` fallback in `CascadingLocationSelector` so `Karaikal` resolves `Kāraikāl` (Puducherry).
+- **Unified Report UI**: Matched all 6 report routes (`/reports/employees`, `/reports/students`, `/reports/employees/unit-wise`, `/reports/employees/nmc-faculty`, `/reports/employees/annexure-a`, `/reports/hr`) to the approved Employee Management layout (`AppShell` breadcrumb/spacing, `UnifiedReportToolbar` with `Filters` popover, `Reset`, `Refresh`, `Columns`, `Export`, `Print`, and `spacious` default density while preserving `Compact` 15-row mode).
+- **Session Reliability & View Details**: Updated `AppProviders.tsx` so transient `429`/`502`/`503`/`504` errors do not clear an authenticated session or redirect to `/login`; expanded Employee View Details modal in `frontend/src/app/employees/page.tsx`; removed duplicate `DepartmentUnit` definition in `backend/core/models.py`.
+
 ## [1.7.2-phase172-themes] - 2026-12-29
 ### Added & Changed
 - Completed **60 three-colour institutional themes** across **10 categories** (`180` palette × display-mode combinations) with `frontend/src/lib/theme.ts`, `frontend/src/components/ui/palettes.json`, and `frontend/src/app/themes.css`.

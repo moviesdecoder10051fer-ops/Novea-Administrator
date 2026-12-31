@@ -119,8 +119,8 @@ async function executeFetch<T>(
       credentials: "include",
     });
 
-    if (res.status === 429 && attempt < maxRetries) {
-      const waitMs = parseRetryAfterMs(res);
+    if ((res.status === 429 || (method === "GET" && (res.status === 502 || res.status === 503 || res.status === 504))) && attempt < maxRetries) {
+      const waitMs = res.status === 429 ? parseRetryAfterMs(res) : Math.min(800 * (attempt + 1), 2500);
       await sleep(waitMs, options.signal);
       continue;
     }

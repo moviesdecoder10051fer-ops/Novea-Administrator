@@ -1,5 +1,14 @@
+import unicodedata
 from django.conf import settings
 from django.db import models
+
+
+def ascii_fold_location(text: str) -> str:
+    """Return lowercase ASCII-folded text for accent-insensitive location search."""
+    if not text:
+        return ""
+    norm = unicodedata.normalize("NFKD", str(text))
+    return "".join(ch for ch in norm if not unicodedata.combining(ch)).strip().lower()
 
 
 class Department(models.Model):
@@ -97,31 +106,6 @@ class Course(models.Model):
 
     def __str__(self) -> str:
         return f"{self.name} ({self.code})"
-
-
-class DepartmentUnit(models.Model):
-    unit_code = models.CharField(max_length=32, unique=True, db_index=True)
-    unit_name = models.CharField(max_length=120)
-    department = models.ForeignKey(Department, on_delete=models.PROTECT, related_name="units")
-    unit_head = models.CharField(max_length=150, blank=True, default="")
-    display_order = models.PositiveIntegerField(default=0)
-    is_active = models.BooleanField(default=True, db_index=True)
-    effective_date = models.DateField(null=True, blank=True)
-    created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
-    )
-    updated_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
-    )
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        ordering = ["department__display_order", "display_order", "unit_name"]
-        unique_together = [("department", "unit_name")]
-
-    def __str__(self) -> str:
-        return f"{self.department.name} - {self.unit_name}"
 
 
 class AcademicYear(models.Model):
@@ -479,6 +463,7 @@ class CountryMaster(models.Model):
     geoname_id = models.PositiveBigIntegerField(unique=True, null=True, blank=True)
     name = models.CharField(max_length=150, db_index=True)
     local_name = models.CharField(max_length=150, blank=True, default="")
+    search_name = models.CharField(max_length=150, db_index=True, blank=True, default="")
     has_districts = models.BooleanField(default=True)
     source = models.CharField(max_length=40, default="geonames")
     source_version = models.CharField(max_length=40, blank=True, default="")
@@ -487,6 +472,10 @@ class CountryMaster(models.Model):
 
     class Meta:
         ordering = ["name"]
+
+    def save(self, *args, **kwargs):
+        self.search_name = ascii_fold_location(self.name)
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         return f"{self.name} ({self.code})"
@@ -499,6 +488,7 @@ class StateMaster(models.Model):
     geoname_id = models.PositiveBigIntegerField(null=True, blank=True, db_index=True)
     name = models.CharField(max_length=180, db_index=True)
     local_name = models.CharField(max_length=180, blank=True, default="")
+    search_name = models.CharField(max_length=180, db_index=True, blank=True, default="")
     location_type = models.CharField(max_length=40, default="State")
     source = models.CharField(max_length=40, default="geonames")
     source_version = models.CharField(max_length=40, blank=True, default="")
@@ -510,6 +500,10 @@ class StateMaster(models.Model):
         indexes = [
             models.Index(fields=["country", "is_active", "name"]),
         ]
+
+    def save(self, *args, **kwargs):
+        self.search_name = ascii_fold_location(self.name)
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         return f"{self.name} ({self.country.code})"
@@ -523,6 +517,7 @@ class DistrictMaster(models.Model):
     geoname_id = models.PositiveBigIntegerField(null=True, blank=True, db_index=True)
     name = models.CharField(max_length=180, db_index=True)
     local_name = models.CharField(max_length=180, blank=True, default="")
+    search_name = models.CharField(max_length=180, db_index=True, blank=True, default="")
     location_type = models.CharField(max_length=40, default="District")
     source = models.CharField(max_length=40, default="geonames")
     source_version = models.CharField(max_length=40, blank=True, default="")
@@ -536,6 +531,10 @@ class DistrictMaster(models.Model):
             models.Index(fields=["country", "is_active", "name"]),
         ]
 
+    def save(self, *args, **kwargs):
+        self.search_name = ascii_fold_location(self.name)
+        super().save(*args, **kwargs)
+
     def __str__(self) -> str:
         return f"{self.name} ({self.full_code})"
 
@@ -548,6 +547,7 @@ class LocationMaster(models.Model):
     geoname_id = models.PositiveBigIntegerField(unique=True, null=True, blank=True)
     name = models.CharField(max_length=200, db_index=True)
     local_name = models.CharField(max_length=200, blank=True, default="")
+    search_name = models.CharField(max_length=200, db_index=True, blank=True, default="")
     location_type = models.CharField(max_length=40, default="City")  # City / Town / Village / Locality
     population = models.BigIntegerField(default=0)
     source = models.CharField(max_length=40, default="geonames")
@@ -561,7 +561,13 @@ class LocationMaster(models.Model):
             models.Index(fields=["district", "is_active", "name"]),
             models.Index(fields=["state", "is_active", "name"]),
             models.Index(fields=["country", "is_active", "name"]),
+            models.Index(fields=["state", "is_active", "search_name"]),
+            models.Index(fields=["country", "is_active", "search_name"]),
         ]
+
+    def save(self, *args, **kwargs):
+        self.search_name = ascii_fold_location(self.name)
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         return f"{self.name} ({self.settlement_code})"

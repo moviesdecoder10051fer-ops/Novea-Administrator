@@ -1,5 +1,9 @@
 # Report Field Mapping
 
+## Report 04–06 — Employee, Student & HR Reports (Phase 1.8.8 Unified Toolbar & Spacious Default)
+- **All 6 Report Routes** (`/reports/employees`, `/reports/students`, `/reports/employees/unit-wise`, `/reports/employees/nmc-faculty`, `/reports/employees/annexure-a`, `/reports/hr`) share `UnifiedReportToolbar` (`Search`, `Filters` popover with `From Date`/`To Date` and report-specific filters, `Reset`, `Refresh`, `Columns` with `Spacious`/`Comfortable`/`Compact` density, `Export` with `xlsx`/`pdf`/`csv`/`docx`, `Print`) and `ReportPaginationFooter` (server-side pagination, default `30` per page).
+- **Student Report Batch vs Study Year**: `Batch` (`2023–2026`, `2025–2028`), `Current Study Year` (`Year 1`..`Year 5` / `Completed`), and `Current Academic Year` (`2026–2027`) are stored and exported as separate columns.
+
 ## Report 01 — Unit-wise (`Unit-wise faculty and Senior Resident details:`)
 - **A (`Sr. No.`)**: Continuous serial number after sorting (`Department -> Unit -> Designation Priority -> Position Joining -> Name -> Employee ID`).
 - **B (`Designation`)**: `Employee.designation.title` (or historical `EmployeePromotionHistory` on `as_of_date`).

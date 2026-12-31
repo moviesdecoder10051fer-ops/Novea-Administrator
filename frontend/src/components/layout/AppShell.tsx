@@ -217,11 +217,7 @@ export function AppShell({
     crumbs: ["Home", pathname.replace("/", "")],
   };
 
-  const isReportRoute =
-    pathname.startsWith("/reports") ||
-    pathname.startsWith("/employees/reports") ||
-    pathname.startsWith("/students/reports") ||
-    pathname.startsWith("/hr/reports");
+  const isReportRoute = false;
 
   const handleLogout = async () => {
     await logout();

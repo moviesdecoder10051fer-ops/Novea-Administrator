@@ -4,7 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { ThemeProvider, useTheme } from "next-themes";
 import { MotionConfig, AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, AlertCircle, Info, X } from "lucide-react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, ApiError } from "@/lib/api";
 import {
   DEFAULT_PALETTE_ID,
   applyPalette,
@@ -181,8 +181,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     try {
       const data = await apiFetch<{ user: User }>("/auth/me/");
       setUser(data.user);
-    } catch {
-      setUser(null);
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        setUser(null);
+      }
     } finally {
       setLoading(false);
     }

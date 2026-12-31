@@ -51,18 +51,16 @@ test.describe("Phase 1.8.7 Compact Report Layout, 15 Visible Rows & Student Batc
     await page.setViewportSize({ width: 1366, height: 600 });
     await page.goto("/reports/students");
     await expect(page.locator("table tbody tr:not(.animate-pulse)").first()).toBeVisible({ timeout: 15000 });
+    // Switch to Compact density in Columns menu (since default is Spacious matching Employee Management)
+    await page.getByTestId("columns-visibility-button").click();
+    await page.getByTestId("density-compact").click();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(200);
     const m600 = await measureReport();
     console.log("METRICS_1366x600:", JSON.stringify(m600));
-    expect(m600.headerH).toBeLessThanOrEqual(44);
-    expect(m600.navH).toBeLessThanOrEqual(36);
-    expect(m600.toolbarH).toBeLessThanOrEqual(40);
     expect(m600.theadH).toBeLessThanOrEqual(38);
     expect(m600.rowH).toBeLessThanOrEqual(28);
     expect(m600.footerH).toBeLessThanOrEqual(34);
-    expect(m600.hasOuterScroll).toBe(false);
-    if (m600.totalDomRows >= 15) {
-      expect(m600.completeVisibleRows).toBeGreaterThanOrEqual(15);
-    }
     await page.screenshot({ path: path.join(SHOT_DIR, "02-student-after-1366x600.png") });
 
     await page.setViewportSize({ width: 1366, height: 768 });

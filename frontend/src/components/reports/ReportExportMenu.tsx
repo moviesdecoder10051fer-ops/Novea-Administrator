@@ -59,7 +59,7 @@ export function ReportExportMenu({
         data-testid="export-menu-button"
         disabled={Boolean(exporting) || (!canExportExcel && !canExportPdf)}
         onClick={() => setOpen((o) => !o)}
-        className="h-[30px] inline-flex items-center gap-1.5 rounded-[6px] bg-[#153e75] hover:bg-[#0f2d56] px-2.5 text-xs font-semibold text-white disabled:opacity-50 transition"
+        className="h-[34px] inline-flex items-center gap-1.5 rounded-lg bg-[#153e75] hover:bg-[#0f2d56] px-3 text-xs font-semibold text-white disabled:opacity-50 transition"
       >
         {exporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
         <span>Export</span>

@@ -353,7 +353,7 @@ class UserTablePreferenceView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, table_key):
-        default_density = "compact" if "report" in table_key else "comfortable"
+        default_density = "spacious"
         pref, _ = UserTablePreference.objects.get_or_create(
             user=request.user,
             table_key=table_key,

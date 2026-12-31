@@ -94,12 +94,10 @@ def _merge_intervals(intervals: list[tuple[date, date]]) -> list[tuple[date, dat
 
 
 def _duration_from_intervals(intervals: list[tuple[date, date]]) -> tuple[int, int]:
-    merged = _merge_intervals(intervals)
-    total_months = 0
-    for s, e in merged:
-        exp = calculate_employee_experience(s, as_of=e)
-        total_months += exp["total_months"]
-    return total_months // 12, total_months % 12
+    from core.calculations import duration_from_intervals
+
+    res = duration_from_intervals(intervals, inclusive_end=True)
+    return res["years"], res["months"]
 
 
 def _load_validated_photo_data_uri(profile: EmployeeDeclarationProfile | None, employee: Employee | None = None) -> str:

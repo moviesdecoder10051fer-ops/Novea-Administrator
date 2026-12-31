@@ -913,40 +913,124 @@ export default function EmployeeListingPage() {
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.96 }}
-              className="relative z-10 w-full max-w-xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 shadow-xl"
+              className="relative z-10 w-full max-w-3xl max-h-[88vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 shadow-xl space-y-4"
             >
-              <div className="flex items-start justify-between">
+              <div className="flex items-start justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
                 <div>
                   <p className="font-mono text-xs font-semibold text-blue-600 dark:text-blue-400">
                     {viewEmployee.employee_id}
                   </p>
                   <h3 className="text-lg font-bold">{viewEmployee.full_name}</h3>
+                  <p className="text-xs text-slate-500">
+                    {viewEmployee.designation_title} · {viewEmployee.department_name}
+                    {viewEmployee.unit_name ? ` · ${viewEmployee.unit_name}` : ""}
+                  </p>
                 </div>
+                <div className="flex items-center gap-2">
+                  <StatusBadge status={viewEmployee.employment_status} />
+                  <button
+                    type="button"
+                    onClick={() => setViewEmployee(null)}
+                    aria-label="Close details"
+                    className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Personal & Contact */}
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Personal, Contact &amp; Address</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+                  <div><span className="text-slate-500">DOB:</span> <strong>{viewEmployee.date_of_birth || "—"}</strong></div>
+                  <div><span className="text-slate-500">Age:</span> <strong>{viewEmployee.calculated_age ?? "—"}</strong></div>
+                  <div><span className="text-slate-500">Gender:</span> <strong>{viewEmployee.gender || "—"}</strong></div>
+                  <div><span className="text-slate-500">Mobile:</span> <strong>{viewEmployee.contact_number || "—"}</strong></div>
+                  <div><span className="text-slate-500">Email:</span> <strong>{viewEmployee.email || "—"}</strong></div>
+                  <div><span className="text-slate-500">Mother Tongue:</span> <strong>{viewEmployee.mother_tongue || "—"}</strong></div>
+                  <div className="sm:col-span-2 lg:col-span-3">
+                    <span className="text-slate-500">Present Address:</span> {viewEmployee.address || viewEmployee.declaration_profile?.present_address || "—"}
+                  </div>
+                  {viewEmployee.declaration_profile?.permanent_address && (
+                    <div className="sm:col-span-2 lg:col-span-3">
+                      <span className="text-slate-500">Permanent Address:</span> {viewEmployee.declaration_profile.permanent_address}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Current Employment & Experience Summary */}
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Current Employment &amp; Experience</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+                  <div><span className="text-slate-500">Category:</span> <strong>{viewEmployee.employee_category || "—"}</strong></div>
+                  <div><span className="text-slate-500">Nature:</span> <strong>{viewEmployee.nature_of_employment || viewEmployee.employment_type || "—"}</strong></div>
+                  <div><span className="text-slate-500">NMC TEQ:</span> <strong>{viewEmployee.nmc_teq_status || "Pending Verification"}</strong></div>
+                  <div><span className="text-slate-500">College Joining:</span> <strong>{viewEmployee.date_of_joining || "—"}</strong></div>
+                  <div><span className="text-slate-500">Current Position:</span> <strong>{viewEmployee.current_position_joining_date || "—"}</strong></div>
+                  <div><span className="text-slate-500">Current Service:</span> <strong>{viewEmployee.calculated_experience?.display || "—"}</strong></div>
+                  <div><span className="text-slate-500">Prev. Experience:</span> <strong>{viewEmployee.experience_summary?.previous_experience || "—"}</strong></div>
+                  <div><span className="text-slate-500">Total Teaching Exp.:</span> <strong>{viewEmployee.experience_summary?.total_teaching_experience || "—"}</strong></div>
+                  <div><span className="text-slate-500">Total Prof. Exp.:</span> <strong>{viewEmployee.experience_summary?.total_professional_experience || "—"}</strong></div>
+                </div>
+              </div>
+
+              {/* Qualifications & Medical Registration */}
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Qualifications &amp; Registration</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  <div><span className="text-slate-500">Highest Qualification:</span> <strong>{viewEmployee.qualification || "—"}</strong></div>
+                  <div><span className="text-slate-500">Specialisation:</span> <strong>{viewEmployee.specialization || "—"}</strong></div>
+                  <div><span className="text-slate-500">Medical Council:</span> <strong>{viewEmployee.medical_council_name || "—"}</strong></div>
+                  <div><span className="text-slate-500">Reg. No.:</span> <strong>{viewEmployee.medical_council_reg_no || "—"}</strong></div>
+                </div>
+                {Array.isArray(viewEmployee.qualifications) && viewEmployee.qualifications.length > 0 && (
+                  <div className="pt-1 space-y-1">
+                    {viewEmployee.qualifications.map((q, i) => (
+                      <div key={q.id || i} className="rounded bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1.5 text-[11px]">
+                        <strong>{q.degree_type.toUpperCase()}</strong> {q.subject ? `— ${q.subject}` : ""}
+                        {q.college_name || q.college ? ` · ${q.college_name || q.college}` : ""}
+                        {q.university_name || q.university ? ` (${q.university_name || q.university})` : ""}
+                        {q.passing_year || q.year ? ` · ${q.passing_year || q.year}` : ""}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Teaching & Previous Experience Periods */}
+              {Array.isArray(viewEmployee.experience_periods) && viewEmployee.experience_periods.length > 0 && (
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3 space-y-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Teaching &amp; Previous Experience ({viewEmployee.experience_periods.length})</h4>
+                  <div className="space-y-1">
+                    {viewEmployee.experience_periods.map((ex, i) => (
+                      <div key={ex.id || i} className="rounded bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1.5 text-[11px] flex flex-wrap justify-between gap-2">
+                        <span>
+                          <strong>{ex.designation_title || ex.role_key}</strong> · {ex.institution}
+                          {ex.department ? ` (${ex.department})` : ""}
+                        </span>
+                        <span className="font-mono text-slate-600 dark:text-slate-300">
+                          {ex.from_date} → {ex.is_ongoing ? "Ongoing" : ex.to_date || "—"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {viewEmployee.remarks && (
+                <div className="text-xs"><span className="text-slate-500">Remarks:</span> {viewEmployee.remarks}</div>
+              )}
+
+              <div className="pt-2 flex flex-wrap justify-end gap-2 border-t border-slate-200 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setViewEmployee(null)}
-                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="rounded-lg border border-slate-300 dark:border-slate-700 px-3.5 py-2 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
-                  <X className="h-4 w-4" />
+                  Close
                 </button>
-              </div>
-              <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
-                <div><span className="text-slate-500">Department:</span> <strong>{viewEmployee.department_name}</strong></div>
-                <div><span className="text-slate-500">Designation:</span> <strong>{viewEmployee.designation_title}</strong></div>
-                <div><span className="text-slate-500">Category:</span> <strong>{viewEmployee.employee_category}</strong></div>
-                <div><span className="text-slate-500">Status:</span> <StatusBadge status={viewEmployee.employment_status} /></div>
-                <div><span className="text-slate-500">Joining Date:</span> <strong>{viewEmployee.date_of_joining}</strong></div>
-                <div><span className="text-slate-500">DOB:</span> <strong>{viewEmployee.date_of_birth}</strong></div>
-                <div><span className="text-slate-500">Contact:</span> <strong>{viewEmployee.contact_number}</strong></div>
-                <div><span className="text-slate-500">Email:</span> <strong>{viewEmployee.email}</strong></div>
-                <div><span className="text-slate-500">Qualification:</span> <strong>{viewEmployee.qualification}</strong></div>
-                <div><span className="text-slate-500">Experience:</span> <strong>{viewEmployee.calculated_experience?.display || "N/A"}</strong></div>
-                <div className="col-span-2"><span className="text-slate-500">Address:</span> {viewEmployee.address}</div>
-                {viewEmployee.remarks && (
-                  <div className="col-span-2"><span className="text-slate-500">Remarks:</span> {viewEmployee.remarks}</div>
-                )}
-              </div>
-              <div className="mt-5 flex justify-end gap-2">
                 {canAccessDeclarations && (
                   <button
                     type="button"
@@ -957,7 +1041,7 @@ export default function EmployeeListingPage() {
                     }}
                     className="rounded-lg border border-emerald-600 text-emerald-700 dark:text-emerald-400 px-3.5 py-2 text-xs font-semibold hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
                   >
-                    Declarations
+                    View Declaration
                   </button>
                 )}
                 <button
@@ -981,7 +1065,7 @@ export default function EmployeeListingPage() {
                     }}
                     className="rounded-lg bg-[#1e3a5f] dark:bg-blue-600 px-4 py-2 text-xs font-semibold text-white"
                   >
-                    Edit Record
+                    Edit Employee
                   </button>
                 )}
               </div>

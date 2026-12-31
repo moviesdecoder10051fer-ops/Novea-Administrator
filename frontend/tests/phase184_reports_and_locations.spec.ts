@@ -66,8 +66,6 @@ test.describe("Phase 1.8.4 Location Defaults, Icon Removal & Unified Reports E2E
     for (const rpt of reports) {
       await page.goto(rpt.url);
       await expect(page.getByTestId("report-search-input")).toBeVisible({ timeout: 15000 });
-      await expect(page.getByLabel("From Date")).toBeVisible();
-      await expect(page.getByLabel("To Date")).toBeVisible();
       await expect(page.getByTestId("report-filters-button")).toBeVisible();
       await expect(page.getByTestId("columns-visibility-button")).toBeVisible();
       await expect(page.getByTestId("export-menu-button")).toBeVisible();
@@ -76,12 +74,14 @@ test.describe("Phase 1.8.4 Location Defaults, Icon Removal & Unified Reports E2E
       await page.screenshot({ path: path.join(SHOT_DIR, rpt.shot) });
     }
 
-    // 4. Filters popover, Column Visibility popover, Export menu (XLSX/PDF/CSV/DOCX) on Employee Report
+    // 4. Filters popover (including From/To Date), Column Visibility popover, Export menu (XLSX/PDF/CSV/DOCX) on Employee Report
     await page.goto("/reports/employees");
     await expect(page.getByTestId("report-filters-button")).toBeVisible({ timeout: 15000 });
 
     await page.getByTestId("report-filters-button").click();
     await expect(page.getByTestId("report-filters-popover")).toBeVisible();
+    await expect(page.getByLabel("From Date")).toBeVisible();
+    await expect(page.getByLabel("To Date")).toBeVisible();
     await page.screenshot({ path: path.join(SHOT_DIR, "11-filters-popover.png") });
     await page.getByTestId("report-filters-button").click();
 

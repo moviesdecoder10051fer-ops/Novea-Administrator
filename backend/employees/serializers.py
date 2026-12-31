@@ -24,6 +24,9 @@ class EmployeeSerializer(serializers.ModelSerializer):
     calculated_experience = serializers.SerializerMethodField()
     calculated_age = serializers.SerializerMethodField()
     experience_summary = serializers.SerializerMethodField()
+    qualifications = serializers.SerializerMethodField()
+    experience_periods = serializers.SerializerMethodField()
+    declaration_profile = serializers.SerializerMethodField()
 
     class Meta:
         model = Employee
@@ -79,6 +82,9 @@ class EmployeeSerializer(serializers.ModelSerializer):
             "calculated_experience",
             "calculated_age",
             "experience_summary",
+            "qualifications",
+            "experience_periods",
+            "declaration_profile",
             "remarks",
             "extra_fields",
             "is_archived",
@@ -146,6 +152,86 @@ class EmployeeSerializer(serializers.ModelSerializer):
             "total_professional_experience": f"{fy} years, {fm} months",
             "total_teaching_experience": f"{ty} years, {tm} months",
         }
+
+    def get_qualifications(self, obj):
+        return [
+            {
+                "id": q.id,
+                "degree_type": q.degree_type,
+                "subject": q.subject,
+                "passing_year": str(q.year) if q.year else "",
+                "year": q.year,
+                "college_name": q.college,
+                "college": q.college,
+                "university_name": q.university,
+                "university": q.university,
+                "reg_no": q.reg_no,
+                "reg_date": q.reg_date.isoformat() if q.reg_date else "",
+                "council": q.council,
+            }
+            for q in obj.qualifications.all()
+        ]
+
+    def get_experience_periods(self, obj):
+        return [
+            {
+                "id": p.id,
+                "role_key": p.role_key,
+                "designation_title": p.designation_title,
+                "department": p.department,
+                "institution": p.institution,
+                "institution_code": p.institution_code,
+                "institution_location": p.institution_location,
+                "from_date": p.from_date.isoformat() if p.from_date else "",
+                "to_date": p.to_date.isoformat() if p.to_date else "",
+                "is_ongoing": p.is_ongoing,
+                "appointment_type": p.appointment_type,
+                "is_teaching": p.is_teaching,
+                "pg_residency_type": p.pg_residency_type,
+                "verification_status": p.verification_status,
+                "is_verified_eligible": p.is_verified_eligible,
+                "certificate_document_id": p.certificate_document_id,
+                "remarks": p.remarks,
+            }
+            for p in obj.experience_periods.all()
+        ]
+
+    def get_declaration_profile(self, obj):
+        prof = getattr(obj, "declaration_profile", None)
+        if not prof:
+            return None
+        req = self.context.get("request")
+        user = getattr(req, "user", None)
+        can_sensitive = bool(
+            user
+            and getattr(user, "is_authenticated", False)
+            and (
+                getattr(user, "role", "") == "admin"
+                or getattr(user, "can_write_records", False)
+                or getattr(user, "can_view_sensitive_ids", False)
+            )
+        )
+        data = {
+            "present_address": prof.present_address,
+            "permanent_address": prof.permanent_address,
+            "alternative_address": prof.alternative_address,
+            "hostel_room": prof.hostel_room,
+            "office_phone": prof.office_phone,
+            "home_phone": prof.home_phone,
+            "appointment_type": prof.appointment_type,
+            "time_type": prof.time_type,
+        }
+        if can_sensitive:
+            data.update(
+                {
+                    "aebas_id": prof.aebas_id or "",
+                    "hpr_id": prof.hpr_id or "",
+                    "abha_id": prof.abha_id or "",
+                    "pan": prof.pan or "",
+                    "aadhaar": prof.aadhaar or "",
+                }
+            )
+        return data
 
     def validate_full_name(self, value):
         text = (value or "").strip()

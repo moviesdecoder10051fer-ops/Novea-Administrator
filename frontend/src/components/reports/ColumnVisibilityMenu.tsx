@@ -81,7 +81,7 @@ export function ColumnVisibilityMenu({
         aria-expanded={open}
         aria-haspopup="true"
         data-testid="columns-visibility-button"
-        className="h-[30px] inline-flex items-center gap-1.5 rounded-[6px] border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+        className="h-[34px] inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
       >
         <Columns3 className="h-3.5 w-3.5 text-[#153e75] dark:text-blue-400" />
         <span>Column Visibility</span>

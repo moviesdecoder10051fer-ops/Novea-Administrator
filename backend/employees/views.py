@@ -27,9 +27,19 @@ ALLOWED_ORDERING = {
 
 
 class EmployeeViewSet(viewsets.ModelViewSet):
-    queryset = Employee.objects.select_related(
-        "department", "designation", "created_by", "updated_by"
-    ).all()
+    queryset = (
+        Employee.objects.select_related(
+            "department",
+            "unit",
+            "designation",
+            "created_by",
+            "updated_by",
+            "nmc_teq_verified_by",
+            "declaration_profile",
+        )
+        .prefetch_related("qualifications", "experience_periods")
+        .all()
+    )
     serializer_class = EmployeeSerializer
     permission_classes = [CanWriteRecords]
 

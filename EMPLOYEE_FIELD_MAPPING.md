@@ -1,0 +1,11 @@
+# Employee Registration Field Mapping Audit (Phase 1.8.8)
+
+| Step / Section | UI Fields | Backend Storage | Retrieval & Edit Hydration |
+|---|---|---|---|
+| **1. Personal & Contact** | `salutation`, `first_name`, `last_name`, `full_name`, `father_name`, `mother_name`, `guardian_name`, `guardian_relationship`, `mother_tongue`, `languages_known`, `date_of_birth`, `gender`, `contact_number`, `email`, `emergency_*` | `employees.Employee` + `extra_fields.registration_details.{personal,contact}` | `EmployeeSerializer` + `entry/page.tsx` hydrates both top-level and `registration_details` |
+| **1. Address** | `same_as_present`, `present_*`, `permanent_*` | `Employee.address` + `EmployeeDeclarationProfile.{present_address,permanent_address}` + `extra_fields.registration_details.address` | Synced live in `updateSection("address")` when `same_as_present` is true; hydrated on edit |
+| **2. Profession & Qualifications** | `profession`, `highest_qualification`, `specialisation`, `medical_council_*`, `qualifications[]` | `Employee` + `declarations.EmployeeQualification` | `EmployeeSerializer.qualifications` (never wiped on partial update unless explicitly cleared) |
+| **2. Experience History** | `experiences[]` (`role_key`, `designation_title`, `department`, `institution`, `from_date`, `to_date`, `is_ongoing`, `is_teaching`) | `declarations.EmployeeExperiencePeriod` | `EmployeeSerializer.experience_periods` + `experience_summary` (`duration_from_intervals(..., inclusive_end=True)`) |
+| **3. Current Employment** | `employee_id`, `department`, `unit`, `designation`, `date_of_joining`, `current_position_joining_date`, `nature_of_employment`, `nmc_teq_status` | `employees.Employee` | `EmployeeSerializer` (`select_related` on `department`, `unit`, `designation`) |
+| **4. Identifiers & Docs** | `aebas_id`, `hpr_id`, `abha_id`, `pan`, `aadhaar`, `documents[]` | `EmployeeDeclarationProfile` (Fernet-encrypted) + `EmployeeDocument` | `EmployeeSerializer.declaration_profile` (redacted for unauthorized viewers) + `/employees/documents/` |
+| **5. Summary & Save** | `Save Employee` -> `Update Employee` | `EmployeeDraftFinalizeView.post` (`allow_update`) | Updates URL to `/employees/entry?id=<id>`, clears draft, prevents duplicate creation |
