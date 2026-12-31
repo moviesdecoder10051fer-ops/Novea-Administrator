@@ -28,9 +28,9 @@ def backfill_search_names(apps, schema_editor):
     try:
         with schema_editor.connection.cursor() as cur:
             cur.execute("UPDATE core_locationmaster SET search_name = LOWER(name) WHERE search_name = ''")
-        # Now fold any non-ASCII names (e.g. Kāraikāl -> karaikal)
+        # Fold any non-ASCII names (e.g. Kāraikāl -> karaikal) using PostgreSQL/SQLite-safe regex
         batch = []
-        for obj in LocationMaster.objects.exclude(name__regex=r"^[\x00-\x7F]*$").only("id", "name").iterator(chunk_size=2000):
+        for obj in LocationMaster.objects.filter(name__regex=r"[^ -~]").only("id", "name").iterator(chunk_size=2000):
             obj.search_name = _fold(obj.name)
             batch.append(obj)
             if len(batch) >= 2000:

@@ -186,7 +186,7 @@ export async function apiFetch<T = unknown>(
     if (existing) {
       return existing as Promise<T>;
     }
-    const promise = executeFetch<T>(url, method, options, 2)
+    const promise = executeFetch<T>(url, method, options, 3)
       .then((data) => {
         if (canCache) {
           getResponseCache.set(url, { expiresAt: Date.now() + MASTER_CACHE_TTL_MS, data });
@@ -200,7 +200,7 @@ export async function apiFetch<T = unknown>(
     return promise;
   }
 
-  const data = await executeFetch<T>(url, method, options, 2);
+  const data = await executeFetch<T>(url, method, options, 3);
   if (canCache) {
     getResponseCache.set(url, { expiresAt: Date.now() + MASTER_CACHE_TTL_MS, data });
   }

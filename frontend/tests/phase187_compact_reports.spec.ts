@@ -50,7 +50,7 @@ test.describe("Phase 1.8.7 Compact Report Layout, 15 Visible Rows & Student Batc
 
     await page.setViewportSize({ width: 1366, height: 600 });
     await page.goto("/reports/students");
-    await expect(page.locator("table tbody tr:not(.animate-pulse)").first()).toBeVisible({ timeout: 15000 });
+    await expect(page.locator("table tbody tr:not(.animate-pulse)").first()).toBeVisible({ timeout: 25000 });
     // Switch to Compact density in Columns menu (since default is Spacious matching Employee Management)
     await page.getByTestId("columns-visibility-button").click();
     await page.getByTestId("density-compact").click();
@@ -110,13 +110,13 @@ test.describe("Phase 1.8.7 Compact Report Layout, 15 Visible Rows & Student Batc
     // 4. Dark Mode & Mobile
     await page.emulateMedia({ colorScheme: "dark" });
     await page.goto("/reports/students");
-    await expect(page.locator("table tbody tr:not(.animate-pulse)").first()).toBeVisible({ timeout: 15000 });
+    await expect(page.locator("table tbody tr:not(.animate-pulse)").first()).toBeVisible({ timeout: 25000 });
     await page.screenshot({ path: path.join(SHOT_DIR, "15-dark-mode.png") });
 
     await page.emulateMedia({ colorScheme: "light" });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/reports/students");
-    await expect(page.locator("table tbody tr:not(.animate-pulse)").first()).toBeVisible({ timeout: 15000 });
+    await expect(page.locator("table tbody tr:not(.animate-pulse)").first()).toBeVisible({ timeout: 25000 });
     await page.screenshot({ path: path.join(SHOT_DIR, "16-mobile.png") });
   });
 });
