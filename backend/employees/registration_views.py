@@ -264,7 +264,7 @@ class EmployeeDraftFinalizeView(APIView):
         }
 
         emp_payload = {
-            "employee_id": employment.get("employee_id") or "",
+            "employee_id": employment.get("employee_id") or (draft.target_employee.employee_id if draft.target_employee else ""),
             "salutation": salutation,
             "first_name": first_name,
             "last_name": last_name,
